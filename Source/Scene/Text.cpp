@@ -375,8 +375,7 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
                 if ((block.flags & 7) != 0) throw std::runtime_error("text: a block that is not 4 bits a pixel: its cache is not modelled");
                 const int32_t cellW = (block.width + 2 + 7) & ~7, cellH = (block.height + 2 + 3) & ~3;
                 if (!(m_cache.format == 0x14 && m_cache.cellW == cellW && m_cache.cellH == cellH)) {
-                    for (const bool drawn : m_drawn)
-                        if (drawn) throw std::runtime_error("text: the cache is laid out again after a glyph of this frame was drawn from it");
+                    if (std::ranges::any_of(m_drawn, [](bool drawn) { return drawn; })) m_layouts.push_back(glyphs());
                     const int32_t pages = static_cast<int32_t>((m_cache.memory + 0x7ff) >> 11);
                     int32_t across = A::toInt(A::sqrt(static_cast<float>(pages)));
                     while (pages % across != 0) across -= 1;
@@ -448,6 +447,7 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
     const Mat4 screen{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {originXs, originYs, 0, 1}}};
     TextDraw draw;
     draw.kind = TextDraw::Kind::Glyph;
+    draw.layout = static_cast<int32_t>(m_layouts.size());
     draw.glyph.region = {s0 - 1, s0 + block.width, t0 - 1, t0 + block.height};
     for (size_t k = 0; k < placed.size(); ++k) {
         const Vec4 on = Matrix<A>::apply(screen, placed[k]);
@@ -546,7 +546,7 @@ TextFrame Text<A>::frame(const TextFrameInputs& in) {
     const ProgramImage& p = *m_program;
     m_width = in.width;
     m_height = in.height;
-    if (!m_afterPages) m_drawn.assign(m_cells.size(), false);
+    if (!m_afterPages) startFrame();
     m_afterPages = false;
     const TextRamps& ramps = in.ramps ? *in.ramps : m_ramps;
     m_panel8 = ramps.panel8Ids;
@@ -881,7 +881,7 @@ template <class A>
 PagesFrame Text<A>::pages(const PagesInputs& in) {
     m_width = in.width;
     m_height = in.height;
-    m_drawn.assign(m_cells.size(), false);
+    startFrame();
     m_afterPages = true;
     PagesFrame out;
     mainMenuItems(in, out.text);
@@ -955,11 +955,54 @@ template <class A>
 TextFrame Text<A>::drawString(const std::string& text, int32_t width, int32_t height) {
     m_width = width;
     m_height = height;
-    m_drawn.assign(m_cells.size(), false);
+    startFrame();
     TextFrame out;
     putString(text, false, out);
     finish(out);
     return out;
+}
+
+template <class A>
+void Text<A>::beginFrame(int32_t width, int32_t height) {
+    m_width = width;
+    m_height = height;
+    startFrame();
+    m_afterPages = false;
+}
+
+template <class A>
+void Text<A>::putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out) {
+    setRatio(ratio);
+    setColour(r, g, b, a);
+    setLocate(x, y);
+    putString(text, false, out);
+}
+
+template <class A>
+int32_t Text<A>::widthAt(const std::string& text, float ratio) {
+    setRatio(ratio);
+    return stringWidth(text);
+}
+
+template <class A>
+GlyphCache Text<A>::glyphs() const {
+    TextFrame frame;
+    finish(frame);
+    return frame.glyphs;
+}
+
+template <class A>
+void Text<A>::startFrame() {
+    m_drawn.assign(m_cells.size(), false);
+    m_layouts.clear();
+}
+
+template <class A>
+void Text<A>::assignGlyphs(Frame& frame) const {
+    std::vector<GlyphCache> all = m_layouts;
+    all.push_back(glyphs());
+    frame.glyphs = all.front();
+    frame.laterGlyphs.assign(all.begin() + 1, all.end());
 }
 
 // The cache as GS memory holds it once the frame's text is drawn.

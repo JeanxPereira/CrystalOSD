@@ -17,7 +17,7 @@ enum class PassTopology { Triangles, Lines, Sprites };
 // FixedOver (Cs - Cd)*constant + Cd; FixedAdd Cs*constant + Cd. As and the constant are over 128. The opening adds
 // AddDestinationAlpha Cs*Ad + Cd and SubtractFixed Cd - Cs*constant (facts/opening.md section 4; the list the audit closed).
 enum class BlendOp { Opaque, Add, AlphaOver, Subtract, FixedOver, FixedAdd, AddDestinationAlpha, SubtractFixed };
-enum class TextureSet { Clock, Opening };
+enum class TextureSet { Clock, Opening, Browser };
 enum class DepthTest { Always, GreaterEqual, Greater };
 enum class SourceKind { None, Texture, Target };
 enum class CoordinateKind { Texel, Projective };
@@ -87,7 +87,8 @@ struct GlyphCache {
 };
 
 // `displayIndex`: which of the two display buffers is drawn; `textAt`: the first pass of the date, time and button
-// hint (the passes before it are the bars); `glyphs`: the glyph cache the text's passes sample.
+// hint (the passes before it are the bars); `glyphs`: the glyph cache the text's passes sample; `laterGlyphs`: the
+// cache laid out again within the frame (a glyph of another font block), layout n sampled as kGlyphTexture + n.
 struct Frame {
     int32_t width = 640, height = 224;
     int32_t field = 0;
@@ -95,6 +96,7 @@ struct Frame {
     std::vector<Pass> passes;
     size_t textAt = 0;
     GlyphCache glyphs;
+    std::vector<GlyphCache> laterGlyphs;
     TextureSet textureSet = TextureSet::Clock;
     int32_t depthBits = 32;
 };

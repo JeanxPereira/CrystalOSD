@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 
 namespace app {
 
@@ -21,6 +22,7 @@ struct StoredSettings {
     std::optional<int> language, aspect, timeZone, dateFormat, timeFormat;
     std::optional<bool> summerTime;
     std::optional<int64_t> clockOffset;
+    std::optional<std::string> memoryCard1, memoryCard2;
 };
 
 StoredSettings readStored(const std::filesystem::path& path);

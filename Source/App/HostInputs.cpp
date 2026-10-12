@@ -29,6 +29,15 @@ int checked(const char* key, int value, Range range, const char* origin) {
 
 }
 
+CardPaths cardPaths(const HostOptions& options, const StoredSettings& stored) {
+    const auto pick = [](const std::optional<std::filesystem::path>& flag, const std::optional<std::string>& key) -> std::optional<std::filesystem::path> {
+        if (flag) return flag;
+        if (key) return std::filesystem::path(std::u8string(key->begin(), key->end()));
+        return std::nullopt;
+    };
+    return {pick(options.card1, stored.memoryCard1), pick(options.card2, stored.memoryCard2)};
+}
+
 scene::ColdInputs hostInputs(const HostOptions& options, std::chrono::system_clock::time_point now, const std::filesystem::path& settings, const std::chrono::time_zone& zone) {
     return hostInputs(options, now, readStored(settings), zone);
 }

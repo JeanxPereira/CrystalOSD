@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "Assets/BrowserTextures.hpp"
 #include "Assets/ClockTextures.hpp"
 
 namespace app {
@@ -34,6 +35,19 @@ void uploadClockTextures(render::NativeRenderer& renderer, const assets::AssetSe
             throw std::runtime_error("clock texture " + std::string(info.name) + ": not " + std::to_string(info.width) + " x " + std::to_string(info.height));
         renderer.setTexture(int32_t(n), texture->width, texture->height, texture->data);
     }
+}
+
+bool uploadBrowserTextures(render::NativeRenderer& renderer, const assets::AssetSet& set) {
+    bool all = true;
+    for (const assets::BrowserTextureInfo& info : assets::kBrowserTextures) {
+        const assets::Asset* texture = set.find(info.name);
+        if (!texture || texture->kind != assets::AssetKind::TextureRgba32) {
+            all = false;
+            continue;
+        }
+        renderer.setTexture(scene::TextureSet::Browser, info.index, texture->width, texture->height, texture->data);
+    }
+    return all;
 }
 
 void uploadOpeningTextures(render::NativeRenderer& renderer, const assets::AssetSet& set) {

@@ -338,6 +338,7 @@ void emitCubes(Builder& out, const std::vector<CubeDraw>& draws, int32_t width, 
 void emitText(Builder& out, const TextFrame& text) {
     for (const TextDraw& d : text.draws) {
         if (d.kind == TextDraw::Kind::Glyph) {
+            if (d.layout != 0) throw std::runtime_error("text: the cache is laid out again after a glyph of this frame was drawn from it");
             Material m = fromTexture(kGlyphTexture, CoordinateKind::Projective, Sampling::ClampToRegion);
             m.region = d.glyph.region;
             m.blend = BlendOp::AlphaOver;

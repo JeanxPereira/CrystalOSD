@@ -49,8 +49,8 @@ public:
     // The ten clock textures (References/textures, written by References/scripts/extract_textures.mjs and
     // checked against the ROM by extract_rom_textures.mjs), texture n at its 640 x 224 address.
     void loadClockTextures(const std::filesystem::path& directory);
-    // The glyph cache (scene::kGlyphTexture) a frame's text samples; made again only when its cells change.
-    void setGlyphCache(const scene::Font& font, const scene::GlyphCache& cache);
+    // The glyph cache layouts (scene::kGlyphTexture + n) a frame's text samples; made again only when their cells change.
+    void setGlyphCache(const scene::Font& font, const scene::Frame& frame);
 
     void configure(const NativeOutput& output);
     const NativeOutput& output() const { return m_output; }
@@ -133,7 +133,8 @@ private:
     uint32_t m_slot{0};
     std::vector<GpuVertex> m_staging;
     std::vector<std::pair<uint32_t, uint32_t>> m_ranges;
-    scene::GlyphCache m_glyphs;
+    std::vector<scene::GlyphCache> m_glyphs;
+    bool glyphLayoutIs(const scene::Frame& frame, int32_t layout) const;
 };
 
 }  // namespace render

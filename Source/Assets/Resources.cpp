@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 
+#include "Assets/BrowserTextures.hpp"
 #include "Assets/ClockTextures.hpp"
 #include "Assets/ElfImage.hpp"
 #include "Assets/Expand.hpp"
@@ -21,7 +22,7 @@ namespace assets {
 namespace {
 
 // The files the decode reads, in this order.
-constexpr std::array<std::string_view, 4> kDecoded{"TEXIMAGE", "FNTOSD", kProgramName, "SNDIMAGE"};
+constexpr std::array<std::string_view, 5> kDecoded{"TEXIMAGE", "FNTOSD", kProgramName, "SNDIMAGE", "ICOIMAGE"};
 
 // The rod mesh in HDD OSD 1.10U's data (facts/data/rod-mesh.json): 64 positions, 16 normals, 64 texture coordinates.
 constexpr uint32_t kFaces = 16, kPositions = 0x002b4b90, kNormals = 0x002b5390, kCoordinates = 0x002b4f90;
@@ -109,6 +110,7 @@ AssetSet decodeFolder(const fs::path& folder) {
         if (raw.size != need) throw std::runtime_error(std::string(info.name) + ": " + std::to_string(raw.size) + " bytes, its form needs " + std::to_string(need));
         set.assets.push_back({std::string(info.name), AssetKind::TextureRgba32, info.width, info.height, *texImage, convertTexture(raw.out, info.width, info.height, info.form)});
     }
+    for (Asset& texture : decodeBrowserTextures(container, *texImage)) set.assets.push_back(std::move(texture));
     if (const auto font = index("FNTOSD")) set.assets.push_back({"FNTOSD", AssetKind::Font, 0, 0, *font, files[*font].data});
     if (program) {
         set.assets.push_back({"PROGRAM", AssetKind::Program, 0, 0, *program, files[*program].data});
@@ -132,6 +134,16 @@ AssetSet decodeFolder(const fs::path& folder) {
         }
         if (readable) set.assets.push_back({"SNDIMAGE", AssetKind::SoundContainer, 0, 0, *sound, std::move(sounds)});
         else std::fprintf(stderr, "assets: SNDIMAGE holds no directory, plain or decrypted: the sound is not read\n");
+    }
+    if (const auto icons = index("ICOIMAGE")) {
+        Bytes image = files[*icons].data;
+        bool readable = romdirStart(image) >= 0;
+        if (!readable && elf) {
+            image = decryptImage(image, CipherTables::fromProgram(*elf));
+            readable = romdirStart(image) >= 0;
+        }
+        if (readable) set.assets.push_back({"ICOIMAGE", AssetKind::IconContainer, 0, 0, *icons, std::move(image)});
+        else std::fprintf(stderr, "assets: ICOIMAGE holds no directory, plain or decrypted: the Browser icons are not read\n");
     }
     return set;
 }

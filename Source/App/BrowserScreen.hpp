@@ -1,0 +1,62 @@
+#pragma once
+#include <memory>
+#include <optional>
+#include <vector>
+
+#include "App/HostInputs.hpp"
+#include "App/Screen.hpp"
+#include "Scene/MenuTypes.hpp"
+#include "Scene/Text.hpp"
+#include "Scene/browser/Chrome.hpp"
+#include "Scene/browser/Devices.hpp"
+#include "Scene/browser/Shell.hpp"
+
+namespace app {
+
+struct BrowserText {
+    std::shared_ptr<const scene::Font> font;
+    std::shared_ptr<const scene::ProgramImage> program;
+    scene::TextInputs inputs;
+};
+
+class BrowserScreen : public FrameSource {
+public:
+    BrowserScreen(bool pal, const CardPaths& cards, const BrowserText& text);
+
+    void setPad(const scene::PadWords& pad) { m_pad = pad; }
+    void setRootCircleReady(bool ready) { m_rootCircleReady = ready; }
+    void step() override;
+    scene::Frame& frame() override { return m_frame; }
+    bool done() const override { return m_leave; }
+
+    const std::vector<scene::SoundCommand>& sounds() const { return m_sounds; }
+    bool spdifPushed() const { return m_spdif; }
+    int previousModule() const { return m_previousModule; }
+    const scene::browser::Shell<scene::NativeArithmetic>& shell() const { return m_shell; }
+    const CardPaths& cards() const { return m_cards; }
+    const scene::browser::Devices<scene::NativeArithmetic>& devices() const { return m_devices; }
+    void setIconDrawer(scene::browser::IconDrawer drawer) { m_iconDrawer = std::move(drawer); }
+
+private:
+    void compose(int fadeCounter, int fadeAlpha);
+
+    bool m_pal;
+    CardPaths m_cards;
+    scene::browser::DeviceSlots m_slots;
+    scene::browser::Shell<scene::NativeArithmetic> m_shell;
+    scene::browser::Devices<scene::NativeArithmetic> m_devices;
+    scene::browser::IconDrawer m_iconDrawer;
+    std::optional<scene::Text<scene::NativeArithmetic>> m_text;
+    std::optional<scene::browser::Chrome<scene::NativeArithmetic>> m_chrome;
+    scene::PadWords m_pad;
+    bool m_rootCircleReady = true;
+    bool m_leave = false;
+    bool m_spdif = false;
+    int m_previousModule = 0;
+    int32_t m_display = 0;
+    int32_t m_steps = 0;
+    std::vector<scene::SoundCommand> m_sounds;
+    scene::Frame m_frame;
+};
+
+}
