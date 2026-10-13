@@ -9,6 +9,20 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
 
 public class SweepList extends GhidraScript {
+    private boolean intrinsic(String c) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])(_[a-z][a-z0-9]*)\\(").matcher(c);
+        while (m.find()) {
+            boolean isFunction = false;
+            for (var symbol : currentProgram.getSymbolTable().getSymbols(m.group(1))) {
+                isFunction |= getFunctionAt(symbol.getAddress()) != null;
+            }
+            if (!isFunction) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     protected void run() throws Exception {
         String[] args = getScriptArgs();
@@ -43,7 +57,7 @@ public class SweepList extends GhidraScript {
                         || c.contains("Could not recover") || c.contains("Unable to")) {
                     bad++;
                     writer.println(text + " BAD " + function.getName());
-                } else if (java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])_[a-z][a-z0-9]*\\(").matcher(c).find()) {
+                } else if (intrinsic(c)) {
                     opaque++;
                     writer.println(text + " OPAQUE " + function.getName());
                 } else {
