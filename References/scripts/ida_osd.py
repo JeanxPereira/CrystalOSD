@@ -236,6 +236,7 @@ def main(argv):
     ap.add_argument("--build", default="hdd", choices=sorted(BUILDS))
     ap.add_argument("--raw", action="store_true")
     a = ap.parse_args(argv)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     if a.command == "build":
         build(a.build)
         return 0
@@ -248,13 +249,20 @@ def main(argv):
         if not ida_hexrays.init_hexrays_plugin():
             raise SystemExit("no decompiler for this processor")
         if not a.raw:
-            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import ida_ee
             ida_ee.install()
         if a.command == "sweep":
             sweep(a.out)
         for text in a.functions:
-            sys.stdout.write(decompile(resolve(text)))
+            ea = resolve(text)
+            body = decompile(ea)
+            sys.stdout.write(body)
+            if "__asm" in body or "DECOMPILE FAILED" in body:
+                import ghidra_osd
+                second = ghidra_osd.exported(a.build, ea)
+                if second:
+                    sys.stdout.write("// Ghidra (ghidra-emotionengine-reloaded): the IDA output above has inline asm\n")
+                    sys.stdout.write(second + "\n")
     finally:
         ida.close_database(False)
         shutil.rmtree(work, ignore_errors=True)
