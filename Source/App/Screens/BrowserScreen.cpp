@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "App/Screens/BrowserSaves.hpp"
 #include "Assets/MemoryCard.hpp"
 #include "Scene/opening/Flat.hpp"
 
@@ -26,7 +27,10 @@ scene::browser::DeviceSlot readCard(const std::optional<std::filesystem::path>& 
     } else if (info.state == assets::CardInfo::Formatted) {
         slot.state = scene::browser::CardState::Formatted;
         slot.kb = info.displayKb;
-        slot.hasSaves = info.rootEntries > 2;
+        const scene::browser::SaveList list = scene::browser::listSaves(cardDirectory(*card), 0, 0);
+        slot.hasSaves = list.listCount > 0;
+        slot.listCount = list.listCount;
+        slot.saves = scene::browser::makeRecords(list, 0, cardFiles(*card));
     }
     return slot;
 }

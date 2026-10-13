@@ -12,6 +12,7 @@
 #include "Scene/Sound.hpp"
 #include "Scene/Text/Text.hpp"
 #include "Scene/browser/Dialog.hpp"
+#include "Scene/browser/Saves.hpp"
 #include "Scene/browser/Shell.hpp"
 
 namespace scene::browser {
@@ -22,6 +23,8 @@ struct DeviceSlot {
     CardState state = CardState::None;
     uint32_t kb = 0;
     bool hasSaves = false;
+    int32_t listCount = 0;
+    std::vector<SaveRecord> saves;
 };
 
 using DeviceSlots = std::array<DeviceSlot, 8>;
@@ -35,6 +38,12 @@ constexpr int32_t kFlagUnformatted = 8;
 struct PageLayout {
     int32_t cols = 1, rows = 1;
     float f0 = 0, f4 = 0, d8 = 0;
+};
+
+struct SaveItem {
+    int32_t index = 0;
+    float x = 0, y = 0;
+    const SaveRecord* record = nullptr;
 };
 
 struct StatusLine {
@@ -78,6 +87,8 @@ struct DevicesOutput {
     bool popped = false;
 };
 
+template <class A>
+PageLayout pageLayout(int32_t n);
 FreeText freeText(uint32_t kb);
 std::vector<int32_t> titleIds(int32_t device);
 std::string formatFree(const std::string& format, const FreeText& text);
@@ -102,6 +113,8 @@ public:
 
     std::vector<int32_t> leftTitleIds() const;
     std::vector<int32_t> rightTitleIds() const;
+    PageLayout saveLayout() const;
+    std::vector<SaveItem> saveItems() const;
     std::vector<DeviceIcon> icons() const;
     void drawIcons(Frame& frame, const IconDrawer& drawer) const;
     std::optional<StatusLine> statusLine() const;
@@ -115,8 +128,8 @@ private:
     };
 
     const DeviceSlot* slotOf(const Item& item) const;
-    float itemX(int32_t index) const;
-    float itemY(int32_t index) const;
+    static float itemX(const PageLayout& layout, int32_t index);
+    static float itemY(const PageLayout& layout, int32_t index);
     void cursorAndPage(const DevicesInput& in, DevicesOutput& out);
     bool selectedIsCard() const;
 

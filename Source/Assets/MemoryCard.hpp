@@ -48,11 +48,13 @@ public:
 
     const CardInfo& info() const { return info_; }
     std::vector<DirEntry> readDir(std::string_view path) const;
+    std::optional<Bytes> readFile(std::string_view directory, std::string_view name) const;
 
 private:
     MemoryCard() = default;
     bool parse(std::string& error);
     View cluster(uint32_t index) const;
+    bool findDirectory(std::string_view path, uint32_t& first, uint32_t& count) const;
     Bytes directoryBytes(uint32_t first) const;
 
     Bytes pages_;

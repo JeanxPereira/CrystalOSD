@@ -35,19 +35,6 @@ constexpr int32_t kIdUnformatted = 0x2d;
 constexpr int32_t kIdNoData = 0x50;
 constexpr int32_t kIdStatusUnformatted = 0x51;
 
-// HDD OSD 0x2551B0: columns, rows and the three page floats of a page of n items without scrolling.
-template <class A>
-PageLayout pageLayout(int32_t n) {
-    PageLayout out;
-    out.cols = n >= 2 ? 2 : 1;
-    out.rows = std::max((n + out.cols - 1) / out.cols, 1);
-    const auto f = [](int32_t v) { return static_cast<float>(v); };
-    out.f0 = A::mul(A::add(A::mul(f(out.cols), 24.0f), 6.0f), 0.5f);
-    out.f4 = A::mul(A::add(A::mul(f(out.rows), 24.0f), 4.0f), 0.5f);
-    out.d8 = A::add(A::mul(f(out.rows - 1), 40.0f), 160.0f);
-    return out;
-}
-
 class TextEmitter {
 public:
     explicit TextEmitter(Frame& frame) : m_frame(frame) {}
@@ -102,6 +89,20 @@ std::string concat(Text<A>& text, const std::vector<int32_t>& ids) {
     return out;
 }
 
+}
+
+// HDD OSD 0x2551B0: columns, rows and the three page floats of a page of n items without a scroll top.
+template <class A>
+PageLayout pageLayout(int32_t n) {
+    PageLayout out;
+    if (n < 16) out.cols = n < 9 ? (n < 5 ? (n >= 2 ? 2 : 1) : 3) : 4;
+    else out.cols = 5;
+    out.rows = std::clamp((n + out.cols - 1) / out.cols, 1, 4);
+    const auto f = [](int32_t v) { return static_cast<float>(v); };
+    out.f0 = A::mul(A::add(A::mul(f(out.cols), 24.0f), 6.0f), 0.5f);
+    out.f4 = A::mul(A::add(A::mul(f(out.rows), 24.0f), 4.0f), 0.5f);
+    out.d8 = A::add(A::mul(f(out.rows - 1), 40.0f), 160.0f);
+    return out;
 }
 
 // HDD OSD 0x253FA0: the format id and numbers of a free count.
@@ -167,15 +168,15 @@ const DeviceSlot* Devices<A>::slotOf(const Item& item) const {
 
 // HDD OSD 0x257860: the grid position of an item.
 template <class A>
-float Devices<A>::itemX(int32_t index) const {
-    const float col = static_cast<float>(index % m_layout.cols);
-    return A::add(A::mul(col, 24.0f), A::add(A::add(-m_layout.f0, 3.0f), 12.0f));
+float Devices<A>::itemX(const PageLayout& layout, int32_t index) {
+    const float col = static_cast<float>(index % layout.cols);
+    return A::add(A::mul(col, 24.0f), A::add(A::add(-layout.f0, 3.0f), 12.0f));
 }
 
 template <class A>
-float Devices<A>::itemY(int32_t index) const {
-    const float row = static_cast<float>(index / m_layout.cols);
-    return A::add(A::mul(row, 24.0f), A::add(A::add(-m_layout.f4, 2.0f), 12.0f));
+float Devices<A>::itemY(const PageLayout& layout, int32_t index) {
+    const float row = static_cast<float>(index / layout.cols);
+    return A::add(A::mul(row, 24.0f), A::add(A::add(-layout.f4, 2.0f), 12.0f));
 }
 
 template <class A>
@@ -287,6 +288,26 @@ std::vector<int32_t> Devices<A>::rightTitleIds() const {
     return titleIds(m_items[static_cast<size_t>(m_cursor)].device);
 }
 
+// HDD OSD 0x2551B0 with n = the list count minus the first record (the first is 0 on entering the page).
+template <class A>
+PageLayout Devices<A>::saveLayout() const {
+    if (m_page == 0) return m_layout;
+    return pageLayout<A>(m_slots[static_cast<size_t>(m_cardSlot)].listCount);
+}
+
+template <class A>
+std::vector<SaveItem> Devices<A>::saveItems() const {
+    std::vector<SaveItem> out;
+    if (m_page == 0) return out;
+    const PageLayout layout = saveLayout();
+    const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+    for (size_t i = 0; i < slot.saves.size(); ++i) {
+        const int32_t index = static_cast<int32_t>(i);
+        out.push_back({index, itemX(layout, index), itemY(layout, index), &slot.saves[i]});
+    }
+    return out;
+}
+
 template <class A>
 std::vector<DeviceIcon> Devices<A>::icons() const {
     std::vector<DeviceIcon> out;
@@ -313,8 +334,8 @@ std::vector<DeviceIcon> Devices<A>::icons() const {
         const DeviceSlot* slot = slotOf(item);
         icon.state = slot ? slot->state : CardState::None;
         icon.selected = i == m_cursor;
-        icon.x = itemX(i);
-        icon.y = itemY(i);
+        icon.x = itemX(m_layout, i);
+        icon.y = itemY(m_layout, i);
         icon.phase = m_phase;
         icon.previousPhase = m_previousPhase;
         icon.lightIndex = i;
@@ -371,8 +392,10 @@ void Devices<A>::drawText(Text<A>& text, Frame& frame, int32_t width) const {
 }
 
 #ifndef SCENE_NATIVE_ONLY
+template PageLayout pageLayout<EeArithmetic>(int32_t);
 template class Devices<EeArithmetic>;
 #endif
+template PageLayout pageLayout<NativeArithmetic>(int32_t);
 template class Devices<NativeArithmetic>;
 
 }

@@ -43,7 +43,7 @@ std::optional<MemoryCard> MemoryCard::open(const std::filesystem::path& path, st
         return std::nullopt;
     }
     try {
-        const Bytes image = readFile(path);
+        const Bytes image = assets::readFile(path);
         return fromImage(image, error);
     } catch (const std::exception&) {
         setError(error, "cannot read the card file");
@@ -165,34 +165,41 @@ Bytes MemoryCard::directoryBytes(uint32_t first) const {
     return bytes;
 }
 
+bool MemoryCard::findDirectory(std::string_view path, uint32_t& first, uint32_t& count) const {
+    first = rootCluster_;
+    count = info_.rootEntries;
+    size_t at = 0;
+    while (at < path.size()) {
+        if (path[at] == '/') {
+            ++at;
+            continue;
+        }
+        size_t end = path.find('/', at);
+        if (end == std::string_view::npos) end = path.size();
+        const std::string_view part = path.substr(at, end - at);
+        at = end;
+        const Bytes bytes = directoryBytes(first);
+        bool found = false;
+        for (uint32_t i = 0; i < count && (size_t(i) + 1) * PageData <= bytes.size(); ++i) {
+            const View e = View(bytes).subspan(size_t(i) * PageData, PageData);
+            const uint16_t mode = le16(e, 0);
+            if (!(mode & ModeExists) || !(mode & ModeDirectory) || nameAt(e) != part) continue;
+            first = le32(e, 0x10);
+            count = le32(e, 4);
+            found = true;
+            break;
+        }
+        if (!found || first >= allocEnd_) return false;
+    }
+    return true;
+}
+
 std::vector<DirEntry> MemoryCard::readDir(std::string_view path) const {
     if (info_.state != CardInfo::Formatted) return {};
     try {
-        uint32_t first = rootCluster_;
-        uint32_t count = info_.rootEntries;
-        size_t at = 0;
-        while (at < path.size()) {
-            if (path[at] == '/') {
-                ++at;
-                continue;
-            }
-            size_t end = path.find('/', at);
-            if (end == std::string_view::npos) end = path.size();
-            const std::string_view part = path.substr(at, end - at);
-            at = end;
-            const Bytes bytes = directoryBytes(first);
-            bool found = false;
-            for (uint32_t i = 0; i < count && (size_t(i) + 1) * PageData <= bytes.size(); ++i) {
-                const View e = View(bytes).subspan(size_t(i) * PageData, PageData);
-                const uint16_t mode = le16(e, 0);
-                if (!(mode & ModeExists) || !(mode & ModeDirectory) || nameAt(e) != part) continue;
-                first = le32(e, 0x10);
-                count = le32(e, 4);
-                found = true;
-                break;
-            }
-            if (!found || first >= allocEnd_) return {};
-        }
+        uint32_t first = 0;
+        uint32_t count = 0;
+        if (!findDirectory(path, first, count)) return {};
         const Bytes bytes = directoryBytes(first);
         std::vector<DirEntry> out;
         for (uint32_t i = 0; i < count && (size_t(i) + 1) * PageData <= bytes.size(); ++i) {
@@ -211,6 +218,31 @@ std::vector<DirEntry> MemoryCard::readDir(std::string_view path) const {
         return out;
     } catch (const std::exception&) {
         return {};
+    }
+}
+
+std::optional<Bytes> MemoryCard::readFile(std::string_view directory, std::string_view name) const {
+    if (info_.state != CardInfo::Formatted) return std::nullopt;
+    try {
+        uint32_t first = 0;
+        uint32_t count = 0;
+        if (!findDirectory(directory, first, count)) return std::nullopt;
+        const Bytes bytes = directoryBytes(first);
+        for (uint32_t i = 0; i < count && (size_t(i) + 1) * PageData <= bytes.size(); ++i) {
+            const View e = View(bytes).subspan(size_t(i) * PageData, PageData);
+            const uint16_t mode = le16(e, 0);
+            if (!(mode & ModeExists) || (mode & ModeDirectory) || nameAt(e) != name) continue;
+            const uint32_t length = le32(e, 4);
+            const uint32_t start = le32(e, 0x10);
+            if (start >= allocEnd_) return std::nullopt;
+            Bytes data = directoryBytes(start);
+            if (data.size() < length) return std::nullopt;
+            data.resize(length);
+            return data;
+        }
+        return std::nullopt;
+    } catch (const std::exception&) {
+        return std::nullopt;
     }
 }
 
