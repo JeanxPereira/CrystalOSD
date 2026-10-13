@@ -1,7 +1,7 @@
 # Browser saves: the save detail page (scout reading)
 
-Read, not verified. HDD OSD 1.10U addresses; no ROM 2.30 counterpart was checked (`find_in_rom.mjs` reads
-`../../../hddosd-recomp-artifacts/hddosd.elf`, absent beside this worktree). Read with `ida_osd.py decompile` and
+Read, not verified. HDD OSD 1.10U addresses; no ROM 2.30 counterpart was checked yet.
+Read with `ida_osd.py decompile` and
 checked against `asm.mjs`. Follows `browser-saves-scout.md`.
 
 ## Chain

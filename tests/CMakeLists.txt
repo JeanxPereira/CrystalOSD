@@ -291,7 +291,10 @@ target_link_libraries(AssetFrameTest PRIVATE ClockAssets ClockRender ClockSceneN
 set(ASSETS_SCRATCH ${CMAKE_BINARY_DIR}/assets-scratch)
 add_test(NAME AssetsRobustTest COMMAND AssetsTest robust ${ASSETS_SCRATCH}/robust)
 # The original HDD OSD 1.10U ELF (SHA-1 e932f350...), beside the host copy in CLOCK_DUMPS, for the program check.
-get_filename_component(CLOCK_HDDOSD_ELF_DEFAULT ${CMAKE_SOURCE_DIR}/../hddosd-recomp-artifacts/hddosd.elf ABSOLUTE)
+set(CLOCK_HDDOSD_ELF_DEFAULT "$ENV{CRYSTALOSD_HDDOSD_ELF}")
+if(NOT CLOCK_HDDOSD_ELF_DEFAULT)
+    set(CLOCK_HDDOSD_ELF_DEFAULT D:/CodingProjects/hddosd-recomp-artifacts/hddosd.elf)
+endif()
 set(CLOCK_HDDOSD_ELF ${CLOCK_HDDOSD_ELF_DEFAULT} CACHE FILEPATH "HDD OSD 1.10U's original hddosd.elf")
 if(EXISTS ${CLOCK_HDDOSD_ELF} AND EXISTS ${CLOCK_DUMPS}/TEXIMAGE AND EXISTS ${CLOCK_DUMPS}/hddosd.elf)
     add_test(NAME AssetsProgramTest COMMAND AssetsTest program ${CLOCK_DUMPS} ${CLOCK_HDDOSD_ELF} ${ASSETS_SCRATCH}/program)

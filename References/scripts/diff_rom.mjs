@@ -2,9 +2,9 @@
 // targets, upper immediates and gp-relative offsets. Prints every word that still differs.
 // node References/scripts/diff_rom.mjs <hdd hex> <rom hex> <length hex> ...
 import fs from 'node:fs';
-import { dataPath } from '../lib/data.mjs';
+import { ORIGINAL_ELF, dataPath } from '../lib/data.mjs';
 const dump = fs.readFileSync(dataPath('dumps/rom-0230A-clock-ee-00100000.bin')); const base = 0x100000;
-const elf = fs.readFileSync(new URL('../../../hddosd-recomp-artifacts/hddosd.elf', import.meta.url));
+const elf = fs.readFileSync(ORIGINAL_ELF);
 const phoff = elf.readUInt32LE(28), phentsize = elf.readUInt16LE(42), phnum = elf.readUInt16LE(44);
 const segs = []; for (let i = 0; i < phnum; i++) { const at = phoff + i * phentsize; if (elf.readUInt32LE(at) === 1) segs.push({ off: elf.readUInt32LE(at + 4), va: elf.readUInt32LE(at + 8), fsz: elf.readUInt32LE(at + 16) }); }
 const ew = (a) => { for (const s of segs) if (a >= s.va && a + 4 <= s.va + s.fsz) return elf.readUInt32LE(s.off + a - s.va); return null; };
