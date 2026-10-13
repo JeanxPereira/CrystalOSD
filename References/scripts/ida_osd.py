@@ -70,6 +70,9 @@ def annotate(name):
     first, last = ida_idp.ph_get_reg_first_sreg(), ida_idp.ph_get_reg_last_sreg()
     gp = next(r for r in range(first, last + 1) if ida_idp.get_reg_name(r, 4) == GP_SREG)
     ida_segregs.set_default_sreg_value(None, gp, GP[name])
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ida_ee
+    ida_ee.add_vu0_state()
     named = failed = 0
     for symbol, ea in symbols(name):
         if ida_name.set_name(ea, symbol, ida_name.SN_NOWARN | ida_name.SN_FORCE):
@@ -124,9 +127,53 @@ def decompile(ea):
     return f"// func {f.start_ea:#x}..{f.end_ea:#x}  {idc.get_func_name(f.start_ea)}\n{body}\n"
 
 
+def sweep(out):
+    import collections
+    import ida_funcs
+    import ida_hexrays
+    import idautils
+    total = failed = opaque = 0
+    mnemonics = collections.Counter()
+    failures = collections.Counter()
+    with open(out, "w", encoding="utf-8") as fh:
+        for ea in idautils.Functions():
+            total += 1
+            failure = ida_hexrays.hexrays_failure_t()
+            try:
+                cfunc = ida_hexrays.decompile(ea, failure)
+                reason = failure.desc()
+            except Exception as e:
+                cfunc = None
+                reason = repr(e)
+            if not cfunc:
+                failed += 1
+                failures[reason.split(":")[0]] += 1
+                fh.write(f"{ea:#x} FAILED {reason}\n")
+                continue
+            text = str(cfunc)
+            if "__asm" in text:
+                opaque += 1
+                block = False
+                for line in text.splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("__asm {"):
+                        mnemonics[stripped[7:].split()[0]] += 1
+                    elif stripped == "__asm":
+                        block = True
+                    elif block and stripped == "}":
+                        block = False
+                    elif block and stripped not in ("{",):
+                        mnemonics[stripped.split()[0]] += 1
+                fh.write(f"{ea:#x} ASM {ida_funcs.get_func_name(ea)}\n")
+    print(f"functions {total}: failed {failed}, with __asm {opaque}, clean {total - failed - opaque}")
+    print("failures:", dict(failures.most_common(8)))
+    print("opaque:", dict(mnemonics.most_common(20)))
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="ida_osd.py")
-    ap.add_argument("command", choices=["build", "annotate", "decompile"])
+    ap.add_argument("command", choices=["build", "annotate", "decompile", "sweep"])
+    ap.add_argument("--out", default="lab/ida-sweep.txt")
     ap.add_argument("functions", nargs="*")
     ap.add_argument("--build", default="hdd", choices=sorted(BUILDS))
     ap.add_argument("--raw", action="store_true")
@@ -146,6 +193,8 @@ def main(argv):
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import ida_ee
             ida_ee.install()
+        if a.command == "sweep":
+            sweep(a.out)
         for text in a.functions:
             sys.stdout.write(decompile(resolve(text)))
     finally:
