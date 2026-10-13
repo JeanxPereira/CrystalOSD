@@ -5,7 +5,7 @@
 
 #include "Scene/Math/Arithmetic.hpp"
 #include "Scene/Sound.hpp"
-#include "Scene/browser/Dialog.hpp"
+#include "Scene/Browser/Dialog.hpp"
 
 namespace scene::browser {
 

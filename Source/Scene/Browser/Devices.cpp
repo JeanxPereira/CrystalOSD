@@ -1,9 +1,9 @@
-#include "Scene/browser/Devices.hpp"
+#include "Scene/Browser/Devices.hpp"
 
 #include <algorithm>
 #include <optional>
 
-#include "Scene/browser/Chrome.hpp"
+#include "Scene/Browser/Chrome.hpp"
 
 namespace scene::browser {
 

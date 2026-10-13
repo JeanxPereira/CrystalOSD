@@ -1,4 +1,4 @@
-#include "Scene/browser/Dialog.hpp"
+#include "Scene/Browser/Dialog.hpp"
 
 #include <algorithm>
 

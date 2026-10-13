@@ -11,9 +11,9 @@
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Sound.hpp"
 #include "Scene/Text/Text.hpp"
-#include "Scene/browser/Dialog.hpp"
-#include "Scene/browser/Saves.hpp"
-#include "Scene/browser/Shell.hpp"
+#include "Scene/Browser/Dialog.hpp"
+#include "Scene/Browser/Saves.hpp"
+#include "Scene/Browser/Shell.hpp"
 
 namespace scene::browser {
 

@@ -1,4 +1,4 @@
-#include "Scene/browser/Shell.hpp"
+#include "Scene/Browser/Shell.hpp"
 
 namespace scene::browser {
 

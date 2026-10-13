@@ -7,9 +7,9 @@
 #include "App/Screens/Screen.hpp"
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Text/Text.hpp"
-#include "Scene/browser/Chrome.hpp"
-#include "Scene/browser/Devices.hpp"
-#include "Scene/browser/Shell.hpp"
+#include "Scene/Browser/Chrome.hpp"
+#include "Scene/Browser/Devices.hpp"
+#include "Scene/Browser/Shell.hpp"
 
 namespace app {
 

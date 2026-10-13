@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "App/Screens/BrowserSaves.hpp"
-#include "Scene/browser/Devices.hpp"
-#include "Scene/browser/Saves.hpp"
+#include "Scene/Browser/Devices.hpp"
+#include "Scene/Browser/Saves.hpp"
 #include "../Check.hpp"
 
 using namespace scene::browser;

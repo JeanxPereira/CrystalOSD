@@ -1,11 +1,11 @@
-#include "Scene/browser/Chrome.hpp"
+#include "Scene/Browser/Chrome.hpp"
 
 #include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <utility>
 
-#include "Scene/browser/Dialog.hpp"
+#include "Scene/Browser/Dialog.hpp"
 
 namespace scene::browser {
 
