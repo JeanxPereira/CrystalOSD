@@ -10,8 +10,11 @@ DATA_HOME = os.environ.get("CRYSTALOSD_DATA", "D:/CodingProjects/CrystalOSD-Data
 ASM_HOME = os.environ.get("CRYSTALOSD_ASM", "D:/CodingProjects/CrystalOSD-Decomp-Legacy/asm").replace("\\", "/").rstrip("/")
 BUILDS = {
     "hdd": ("dumps/hddosd-host/hddosd.elf", "hddosd-110U"),
+    "rom": ("dumps/rom-0230A-clock-ee-00100000.bin", "rom-0230A"),
 }
-GP = {"hdd": 0x377970}
+BINARY_BASE = {"rom": 0x100000}
+SPLITS = {"rom": (0x200000,)}
+GP = {"hdd": {0x200000: 0x377970}, "rom": {0x100000: 0x160570, 0x200000: 0x2CFEF0}}
 SYMBOLS = {"hdd": os.path.join(os.path.dirname(ASM_HOME), "symbol_addrs.txt")}
 GP_SREG = "gp"
 PROCESSOR = "r5900l"
@@ -39,14 +42,62 @@ def build(name):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     ida = idapro()
     started = time.time()
-    rc = ida.open_database(source(name), True, args=f'-p{PROCESSOR} -o"{out[:-4]}"')
+    args = f'-p{PROCESSOR} -o"{out[:-4]}"'
+    if name in BINARY_BASE:
+        args = f'-p{PROCESSOR} -T"Binary file" -b{BINARY_BASE[name] >> 4:X} -o"{out[:-4]}"'
+    rc = ida.open_database(source(name), True, args=args)
     if rc != 0:
         raise SystemExit(f"open_database rc={rc}")
     import ida_ida
     print(f"processor {ida_ida.inf_get_procname()}")
+    if name in BINARY_BASE:
+        import ida_segment
+        ida_ida.inf_set_64bit(False)
+        ida_ida.inf_set_32bit(True)
+        seg = ida_segment.get_first_seg()
+        while seg:
+            ida_segment.set_segm_addressing(seg, 1)
+            seg.perm = ida_segment.SEGPERM_READ | ida_segment.SEGPERM_WRITE | ida_segment.SEGPERM_EXEC
+            seg.update()
+            seg = ida_segment.get_next_seg(seg.start_ea)
+        print(f"functions seeded: {seed_functions()}")
     ida.close_database(True)
     print(f"built {out} in {time.time() - started:.0f}s")
     return out
+
+
+def seed_functions():
+    import ida_auto
+    import ida_bytes
+    import ida_funcs
+    import ida_segment
+    starts = set()
+    seg = ida_segment.get_first_seg()
+    while seg:
+        for ea in range(seg.start_ea, seg.end_ea - 3, 4):
+            word = ida_bytes.get_dword(ea)
+            if word >> 26 == 3:
+                target = ((word & 0x3FFFFFF) << 2) | (ea & 0xF0000000)
+                if ida_segment.getseg(target):
+                    starts.add(target)
+            elif word >> 16 == 0x27BD and word & 0x8000:
+                starts.add(ea)
+        seg = ida_segment.get_next_seg(seg.start_ea)
+    for ea in sorted(starts):
+        ida_funcs.add_func(ea)
+    ida_auto.auto_wait()
+    return len(starts)
+
+
+def split_segments(name):
+    import ida_segment
+    for at in SPLITS.get(name, ()):
+        seg = ida_segment.getseg(at)
+        if seg and seg.start_ea != at:
+            upper = ida_segment.segment_t()
+            upper.start_ea, upper.end_ea, upper.bitness = at, seg.end_ea, 1
+            upper.perm = seg.perm
+            ida_segment.add_segm_ex(upper, f"seg{at:X}", "CODE", 0)
 
 
 def symbols(name):
@@ -69,19 +120,22 @@ def annotate(name):
     import ida_segregs
     first, last = ida_idp.ph_get_reg_first_sreg(), ida_idp.ph_get_reg_last_sreg()
     gp = next(r for r in range(first, last + 1) if ida_idp.get_reg_name(r, 4) == GP_SREG)
-    ida_segregs.set_default_sreg_value(None, gp, GP[name])
+    split_segments(name)
+    import ida_segment
+    for start, value in GP[name].items():
+        ida_segregs.set_default_sreg_value(ida_segment.getseg(start), gp, value)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import ida_ee
     ida_ee.add_vu0_state()
     named = failed = 0
-    for symbol, ea in symbols(name):
+    for symbol, ea in (symbols(name) if name in SYMBOLS else ()):
         if ida_name.set_name(ea, symbol, ida_name.SN_NOWARN | ida_name.SN_FORCE):
             named += 1
         else:
             failed += 1
     ida_auto.auto_wait()
     ida.close_database(True)
-    print(f"gp {GP[name]:#x}; names {named} set, {failed} refused")
+    print(f"gp {', '.join(f'{k:#x}:{v:#x}' for k, v in GP[name].items())}; names {named} set, {failed} refused")
 
 
 def open_copy(name):
@@ -116,6 +170,10 @@ def decompile(ea):
     import ida_hexrays
     import idc
     f = ida_funcs.get_func(ea)
+    if not f and ida_funcs.add_func(ea):
+        import ida_auto
+        ida_auto.auto_wait()
+        f = ida_funcs.get_func(ea)
     if not f:
         return f"// {ea:#x}: no function\n"
     failure = ida_hexrays.hexrays_failure_t()

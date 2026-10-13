@@ -94,7 +94,6 @@ def move(cdg, source, target):
     ins.d = target
     cdg.mb.insert_into_block(ins, cdg.mb.tail)
 
-SUPPRESSED = set()
 NARROW = {ida_allins.MIPS_sd: ida_allins.MIPS_sw, ida_allins.MIPS_ld: ida_allins.MIPS_lw}
 SAVED = {f"s{n}" for n in range(8)} | {"ra", "fp", "gp"}
 
@@ -109,10 +108,6 @@ class NarrowSpills(ida_idp.IDP_Hooks):
         self.busy = False
 
     def ev_ana_insn(self, insn):
-        if insn.ea in SUPPRESSED:
-            insn.itype = ida_allins.MIPS_nop
-            insn.size = 4
-            return 4
         if self.busy:
             return 0
         self.busy = True
@@ -121,21 +116,42 @@ class NarrowSpills(ida_idp.IDP_Hooks):
             size = ida_ua.decode_insn(plain, insn.ea)
         finally:
             self.busy = False
-        if size <= 0 or plain.itype not in NARROW:
+        if size <= 0:
+            return 0
+        if plain.itype in LOW_HALF and low_half_exact(plain):
+            return self.become(insn, plain, LOW_HALF[plain.itype])
+        if plain.itype not in NARROW:
             return 0
         value, base = plain.Op1, plain.Op2
         if value.type != ida_ua.o_reg or base.type not in (ida_ua.o_displ, ida_ua.o_phrase):
             return 0
         if register_name(base.phrase) != "sp" or register_name(value.reg) not in SAVED:
             return 0
-        insn.size = plain.size
-        insn.itype = NARROW[plain.itype]
-        insn.flags = plain.flags
-        for n in range(2):
-            insn.ops[n].assign(plain.ops[n])
+        size = self.become(insn, plain, NARROW[plain.itype])
         insn.Op1.dtype = ida_ua.dt_dword
         insn.Op2.dtype = ida_ua.dt_dword
+        return size
+
+    def become(self, insn, plain, itype):
+        insn.size = plain.size
+        insn.itype = itype
+        insn.flags = plain.flags
+        for n in range(3):
+            insn.ops[n].assign(plain.ops[n])
+            if insn.ops[n].type == ida_ua.o_reg:
+                insn.ops[n].dtype = ida_ua.dt_dword
         return insn.size
+
+
+LOW_HALF = {ida_allins.MIPS_daddu: ida_allins.MIPS_addu, ida_allins.MIPS_dsubu: ida_allins.MIPS_subu,
+            ida_allins.MIPS_daddiu: ida_allins.MIPS_addiu, ida_allins.MIPS_dsll: ida_allins.MIPS_sll}
+
+
+def low_half_exact(insn):
+    if insn.itype != ida_allins.MIPS_dsll:
+        return True
+    shift = insn.Op3 if insn.Op3.type == ida_ua.o_imm else insn.Op2
+    return shift.type == ida_ua.o_imm and shift.value < 32
 
 
 def touches(insn, reg):
@@ -169,23 +185,6 @@ STORES = {ida_allins.MIPS_sb, ida_allins.MIPS_sh, ida_allins.MIPS_sw, ida_allins
           ida_allins.MIPS_swc1, ida_allins.MIPS_sqc2}
 
 
-def in_delay_slot(ea):
-    import ida_xref
-    import idaapi
-    branch = ida_ua.insn_t()
-    if ida_ua.decode_insn(branch, ea - 4) <= 0:
-        return False
-    return ida_idp.is_call_insn(branch) or ida_xref.get_first_fcref_from(branch.ea) != idaapi.BADADDR
-
-
-def between(start, end):
-    insn = ida_ua.insn_t()
-    ea = start
-    while ea < end and ida_ua.decode_insn(insn, ea) > 0:
-        yield insn
-        ea += insn.size
-
-
 def paired_store(lq_ea, reg, base, store_itype, window=8):
     block = block_of(lq_ea)
     if not block:
@@ -196,13 +195,7 @@ def paired_store(lq_ea, reg, base, store_itype, window=8):
         if ea >= block[1] or ida_ua.decode_insn(insn, ea) <= 0:
             return None
         if insn.itype == store_itype and insn.Op1.type == ida_ua.o_reg and insn.Op1.reg == reg:
-            if not in_delay_slot(ea):
-                return ea, False
-            target_base = insn.Op2.phrase
-            for mid in between(lq_ea + 4, ea):
-                if mid.itype in STORES or writes_reg(mid, target_base):
-                    return None
-            return ea, True
+            return ea
         if touches(insn, reg) or writes_reg(insn, base):
             return None
         ea += insn.size
@@ -229,13 +222,10 @@ class WideCopy(ida_hexrays.microcode_filter_t):
         insn = cdg.insn
         operands = load_operands(insn, self.load_itype)
         if operands:
-            pair = paired_store(insn.ea, *operands, self.store_itype)
-            if pair is None:
+            store = paired_store(insn.ea, *operands, self.store_itype)
+            if store is None:
                 return False
-            store, early = pair
-            self.pending[(cdg.mba.entry_ea, insn.ea)] = (store, early)
-            if not early:
-                self.pending[(cdg.mba.entry_ea, store)] = (insn.ea, False)
+            self.pending[(cdg.mba.entry_ea, store)] = insn.ea
             return True
         if insn.itype == self.store_itype:
             return (cdg.mba.entry_ea, insn.ea) in self.pending
@@ -243,18 +233,10 @@ class WideCopy(ida_hexrays.microcode_filter_t):
 
     def apply(self, cdg):
         insn = cdg.insn
-        key = (cdg.mba.entry_ea, insn.ea)
         if insn.itype == self.load_itype:
-            store_ea, early = self.pending.pop(key)
-            if not early:
-                cdg.emit(ida_hexrays.m_nop, 0, 0, 0, 0, 0)
-                return ida_hexrays.MERR_OK
-            load = ida_ua.insn_t()
-            load.assign(insn)
-            store = ida_ua.insn_t()
-            ida_ua.decode_insn(store, store_ea)
-            return self.copy(cdg, load, store)
-        load_ea, _ = self.pending.pop(key)
+            cdg.emit(ida_hexrays.m_nop, 0, 0, 0, 0, 0)
+            return ida_hexrays.MERR_OK
+        load_ea = self.pending.pop((cdg.mba.entry_ea, insn.ea))
         store = ida_ua.insn_t()
         store.assign(insn)
         load = ida_ua.insn_t()
@@ -636,8 +618,8 @@ def install():
     hook.hook()
     HOOKS.append(hook)
     macro, memory, fpu, transfer = Vu0Macro(), Vu0Memory(), FpuArithmetic(), Vu0Transfer()
-    for f in (WideCopy(ida_allins.MIPS_lq, ida_allins.MIPS_sq, 4), WideCopy(ida_allins.MIPS_ld, ida_allins.MIPS_sd, 2),
-              SignExtend(), macro, memory, fpu, transfer, DelaySlot([memory, macro, fpu])):
+    quad, double = WideCopy(ida_allins.MIPS_lq, ida_allins.MIPS_sq, 4), WideCopy(ida_allins.MIPS_ld, ida_allins.MIPS_sd, 2)
+    for f in (quad, double, SignExtend(), macro, memory, fpu, transfer, DelaySlot([memory, macro, fpu, quad, double])):
         ida_hexrays.install_microcode_filter(f, True)
         FILTERS.append(f)
     return HOOKS
