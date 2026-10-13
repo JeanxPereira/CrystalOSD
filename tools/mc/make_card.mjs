@@ -53,7 +53,94 @@ export function superblockPage() {
   return d;
 }
 
-export function formattedEmpty(time) {
+const FILE_MODE = 0x8497;
+const ENTRIES_PER_CLUSTER = CLUSTER / PAGE;
+const FREE = 0x7fffffff;
+const LAST = 0xffffffff;
+
+function entryBuffer({ mode, length, created, modified, cluster = 0, dirEntry = 0, name }) {
+  const e = Buffer.alloc(PAGE);
+  e.writeUInt16LE(mode, 0);
+  e.writeUInt32LE(length, 4);
+  putTime(e, 8, created);
+  e.writeUInt32LE(cluster, 0x10);
+  e.writeUInt32LE(dirEntry, 0x14);
+  putTime(e, 0x18, modified);
+  e.write(name, 0x40, 'latin1');
+  return e;
+}
+
+export function newCard(time) {
+  const fat = new Uint32Array(CLUSTERS);
+  for (let c = 0; c < CLUSTERS; c++) fat[c] = c === 0 || c >= ALLOC_END ? LAST : FREE;
+  const root = [
+    entryBuffer({ mode: DIR_MODE, length: 2, created: time, modified: time, name: '.' }),
+    entryBuffer({ mode: PARENT_MODE, length: 0, created: time, modified: time, name: '..' }),
+  ];
+  const card = { time, fat, data: new Map(), root, rootChain: [0] };
+  writeEntries(card, root, card.rootChain);
+  return card;
+}
+
+function allocate(card) {
+  for (let c = 1; c < ALLOC_END; c++) {
+    if (card.fat[c] === FREE) {
+      card.fat[c] = LAST;
+      return c;
+    }
+  }
+  throw new Error('card full');
+}
+
+function extend(card, chain, clusters) {
+  while (chain.length < clusters) {
+    const c = allocate(card);
+    card.fat[chain[chain.length - 1]] = 0x80000000 | c;
+    chain.push(c);
+  }
+}
+
+function writeEntries(card, entries, chain) {
+  extend(card, chain, Math.ceil(entries.length / ENTRIES_PER_CLUSTER));
+  chain.forEach((c, i) => {
+    const bytes = Buffer.alloc(CLUSTER);
+    for (let k = 0; k < ENTRIES_PER_CLUSTER && i * ENTRIES_PER_CLUSTER + k < entries.length; k++) entries[i * ENTRIES_PER_CLUSTER + k].copy(bytes, k * PAGE);
+    card.data.set(c, bytes);
+  });
+}
+
+function writeFile(card, bytes) {
+  if (bytes.length === 0) throw new Error('empty file');
+  const first = allocate(card);
+  const chain = [first];
+  extend(card, chain, Math.ceil(bytes.length / CLUSTER));
+  chain.forEach((c, i) => {
+    const part = Buffer.alloc(CLUSTER);
+    bytes.copy(part, 0, i * CLUSTER, Math.min(bytes.length, (i + 1) * CLUSTER));
+    card.data.set(c, part);
+  });
+  return first;
+}
+
+/** Adds a directory to the root holding files [{ name, data, created?, modified? }]; clusters come from the FAT. */
+export function addDirectory(card, { name, files, mode = DIR_MODE, created = card.time, modified = created }) {
+  const index = card.root.length;
+  const count = 2 + files.length;
+  const dirChain = [allocate(card)];
+  const self = { mode, length: count, created, modified, dirEntry: index, name: '.' };
+  const entries = [entryBuffer(self), entryBuffer({ mode: PARENT_MODE, length: 0, created, modified, name: '..' })];
+  for (const f of files) {
+    const first = writeFile(card, f.data);
+    entries.push(entryBuffer({ mode: FILE_MODE, length: f.data.length, created: f.created ?? created, modified: f.modified ?? modified, cluster: first, name: f.name }));
+  }
+  writeEntries(card, entries, dirChain);
+  card.root.push(entryBuffer({ mode, length: count, created, modified, cluster: dirChain[0], name }));
+  card.root[0].writeUInt32LE(card.root.length, 4);
+  writeEntries(card, card.root, card.rootChain);
+  return card;
+}
+
+export function renderCard(card) {
   const image = blankImage();
   const logical = new Map();
   const cluster = (n, bytes) => {
@@ -63,21 +150,10 @@ export function formattedEmpty(time) {
   };
 
   logical.set(0, superblockPage());
-
-  const root = Buffer.alloc(CLUSTER);
-  const entry = (at, mode, length, name) => {
-    root.writeUInt16LE(mode, at);
-    root.writeUInt32LE(length, at + 4);
-    putTime(root, at + 8, time);
-    putTime(root, at + 0x18, time);
-    root.write(name, at + 0x40, 'latin1');
-  };
-  entry(0, DIR_MODE, 2, '.');
-  entry(PAGE, PARENT_MODE, 0, '..');
-  cluster(ALLOC_OFFSET, root);
+  for (const [c, bytes] of card.data) cluster(ALLOC_OFFSET + c, bytes);
 
   const entries = Buffer.alloc(FAT_CLUSTERS * CLUSTER);
-  for (let c = 0; c < CLUSTERS; c++) entries.writeUInt32LE(c === 0 || c >= ALLOC_END ? 0xffffffff : 0x7fffffff, c * FAT_ENTRY);
+  for (let c = 0; c < CLUSTERS; c++) entries.writeUInt32LE(card.fat[c], c * FAT_ENTRY);
   const ifc = Buffer.alloc(CLUSTER, 0xff);
   for (let i = 0; i < FAT_CLUSTERS; i++) {
     ifc.writeUInt32LE(IFC_CLUSTER + 1 + i, i * FAT_ENTRY);
@@ -91,10 +167,14 @@ export function formattedEmpty(time) {
     image.fill(0, page * RAW_PAGE + PAGE + 12, (page + 1) * RAW_PAGE);
   };
   const erased = Buffer.alloc(PAGE, 0xff);
-  for (let p = 0; p < 6 * 16; p++) put(p, logical.get(p) ?? erased);
+  const blocks = new Set([0, 1, 2, 3, 4, 5]);
+  for (const page of logical.keys()) blocks.add(Math.floor(page / 16));
+  for (const block of blocks) for (let p = block * 16; p < block * 16 + 16; p++) put(p, logical.get(p) ?? erased);
   for (let p = 0; p < 16; p++) put(1023 * 16 + p, logical.get(p) ?? erased);
   return image;
 }
+
+export const formattedEmpty = (time) => renderCard(newCard(time));
 
 if (process.argv[2] && process.argv[1].endsWith('make_card.mjs')) {
   const dir = process.argv[2];

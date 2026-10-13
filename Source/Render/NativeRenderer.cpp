@@ -160,6 +160,11 @@ void appendVertices(std::vector<GpuVertex>& out, const scene::Pass& pass, int32_
 constexpr float kTargetTextureWidth = 1024.0f, kTargetTextureHeight = 256.0f;
 constexpr int32_t kClockSet = static_cast<int32_t>(scene::TextureSet::Clock);
 
+std::pair<int32_t, int32_t> textureKey(scene::TextureSet set, int32_t number) {
+    if (set == scene::TextureSet::Browser && number >= scene::kGlyphTexture) set = scene::TextureSet::Clock;
+    return {static_cast<int32_t>(set), number};
+}
+
 constexpr const char* kClockTextures[10] = {
     "tbp-2bc0-64x64.png", "tbp-2c00-128x128.png", "tbp-2d00-64x64.png", "tbp-2d40-64x64.png", "tbp-2d80-64x64.png",
     "tbp-2dc0-64x64.png", "tbp-2e00-64x64.png", "tbp-2e40-64x64.png", "tbp-2e80-64x64.png", "tbp-2ec0-64x64.png",
@@ -358,11 +363,24 @@ void NativeRenderer::setTexture(scene::TextureSet set, int32_t number, uint32_t 
 
 // facts/text.md sections 1 and 2: 4-bit pictures through the block's colour table. The GS looks a texel's colour up
 // before it filters, so the table is applied here, once, and the pass samples the colours.
-void NativeRenderer::setGlyphCache(const scene::Font& font, const scene::GlyphCache& cache) {
-    if (cache == m_glyphs && m_textures.contains({kClockSet, scene::kGlyphTexture})) return;
-    const std::vector<uint8_t> image = scene::glyphCacheImage(font, cache);
-    setTexture(scene::kGlyphTexture, 1u << cache.logWidth, 1u << cache.logHeight, image);
-    m_glyphs = cache;
+void NativeRenderer::setGlyphCache(const scene::Font& font, const scene::Frame& frame) {
+    std::vector<scene::GlyphCache> layouts{frame.glyphs};
+    layouts.insert(layouts.end(), frame.laterGlyphs.begin(), frame.laterGlyphs.end());
+    for (size_t n = 0; n < layouts.size(); ++n) {
+        const int32_t number = scene::kGlyphTexture + static_cast<int32_t>(n);
+        if (n < m_glyphs.size() && layouts[n] == m_glyphs[n] && m_textures.contains({kClockSet, number})) continue;
+        const std::vector<uint8_t> image = scene::glyphCacheImage(font, layouts[n]);
+        setTexture(number, 1u << layouts[n].logWidth, 1u << layouts[n].logHeight, image);
+        if (n >= m_glyphs.size()) m_glyphs.resize(n + 1);
+        m_glyphs[n] = layouts[n];
+    }
+}
+
+bool NativeRenderer::glyphLayoutIs(const scene::Frame& frame, int32_t layout) const {
+    const size_t n = static_cast<size_t>(layout);
+    if (n >= m_glyphs.size()) return false;
+    if (n == 0) return frame.glyphs == m_glyphs[0];
+    return n - 1 < frame.laterGlyphs.size() && frame.laterGlyphs[n - 1] == m_glyphs[n];
 }
 
 void NativeRenderer::loadClockTextures(const std::filesystem::path& directory) {
@@ -570,7 +588,7 @@ uint32_t NativeRenderer::writtenAlphaWith(const scene::Pass& pass, scene::Textur
     uint32_t vertex = 0;
     for (const scene::Vertex& v : pass.vertices) vertex = std::max<uint32_t>(vertex, v.a);
     if (m.source == scene::SourceKind::Texture) {
-        const auto found = m_textures.find({static_cast<int32_t>(set), m.texture});
+        const auto found = m_textures.find(textureKey(set, m.texture));
         return found == m_textures.end() ? vertex : vertex * found->second.largestAlpha / 128;
     }
     if (m.source == scene::SourceKind::Target) return vertex * (m.colourOnly ? 0x7fu : bounds[static_cast<size_t>(m.sourceTarget)]) / 128;
@@ -682,9 +700,9 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
         push.scene[3] = float(m_output.height);
         VkImageView view = m_blank.view;
         if (m.source == scene::SourceKind::Texture) {
-            const auto found = m_textures.find({static_cast<int32_t>(frame.textureSet), m.texture});
+            const auto found = m_textures.find(textureKey(frame.textureSet, m.texture));
             if (found == m_textures.end()) throw std::runtime_error("pass " + pass.name + ": no texture " + std::to_string(m.texture));
-            if (frame.textureSet == scene::TextureSet::Clock && m.texture == scene::kGlyphTexture && !(frame.glyphs == m_glyphs)) throw std::runtime_error("pass " + pass.name + ": the glyph cache set is not the frame's");
+            if (frame.textureSet != scene::TextureSet::Opening && m.texture >= scene::kGlyphTexture && !glyphLayoutIs(frame, m.texture - scene::kGlyphTexture)) throw std::runtime_error("pass " + pass.name + ": the glyph cache set is not the frame's");
             const Image& image = found->second.image;
             view = image.view;
             push.source[0] = push.source[2] = float(image.width);

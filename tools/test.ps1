@@ -47,7 +47,7 @@ foreach ($t in $closure) {
         }
     }
 }
-$targets.Remove('CrystalClock')
+$targets.Remove('CrystalOSD')
 $targets.Remove('cmake')
 $targets.Remove('node')
 

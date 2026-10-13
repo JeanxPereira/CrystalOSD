@@ -538,6 +538,76 @@
   }
  },
  {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-1",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-1000",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-25",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-3",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-9",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-bad",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-dots",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-iconlimits",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-icons",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_saves.mjs",
+  "capture": "hddosd-110U-browser-saves-titles",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
   "verifier": "verify_camera.mjs",
   "capture": "hddosd-110U-clock-c",
   "env": {

@@ -18,6 +18,7 @@ constexpr uint32_t kEditor = 0x00227ad0, kAdjustString = 0x00227420, kItemString
 enum class Slot { Enter, Confirm, Cancel };
 
 constexpr uint16_t kMenuSound = 0x6300;
+constexpr SoundCommand kLeaveSound{0x6150, 2, 0, 0};
 
 void send(std::vector<SoundCommand>* sounds, uint16_t a2, uint16_t a3 = kPlaceholderA3, bool carriedA3 = false) {
     if (sounds) sounds->push_back({kMenuSound, 1, a2, a3, false, carriedA3});
@@ -577,6 +578,7 @@ void Menus::between(MenuWorld& w, const MenuExternals& ext, std::vector<std::str
         if (ramp.state == 3 && ramp.changed != 0) {
             if (w.menus.screenCode != 0x74) w.menus.screenCode = 9999;
             w.clock.scene.leaving = 1;
+            if (w.sounds) w.sounds->push_back(kLeaveSound);
         }
     } else notes.push_back("the disc state changed: the thread branches for a disc are not modelled");
 }

@@ -9,7 +9,6 @@ hddosd-110U-sound-menu-config-entry0|frame 2004: a3 only: console 6300(1,6,6), n
 hddosd-110U-sound-menu-config-entry1|frame 1928: a3 only: console 6300(1,5,384), native 6300(1,5,0) (a3 is ignored by the driver)
 hddosd-110U-sound-menu-config-list|frame 1913: a3 only: console 6300(1,5,384), native 6300(1,5,0) (a3 is ignored by the driver)
 hddosd-110U-sound-menu-config-list|frame 1933: a3 only: console 6300(1,5,87), native 6300(1,5,0) (a3 is ignored by the driver)
-hddosd-110U-sound-menu-cross-browser|frame 1632: console 6150(2,0,0); native
 hddosd-110U-sound-menu-version-edges|frame 1741: console 6300(1,4,87); native
 hddosd-110U-sound-menu-version-rising|frame 1666: a3 only: console 6300(1,10,87), native 6300(1,10,0) (a3 is ignored by the driver)
 hddosd-110U-sound-menu-version|frame 1755: a3 only: console 6300(1,10,1), native 6300(1,10,0) (a3 is ignored by the driver)

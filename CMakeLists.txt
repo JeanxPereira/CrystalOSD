@@ -152,6 +152,8 @@ target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdFont.cpp)
 target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdState.cpp)
 target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdConfig.cpp)
 target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdStart.cpp)
+target_sources(ClockScene PRIVATE Source/Scene/Browser/Shell.cpp Source/Scene/Browser/Dialog.cpp Source/Scene/Browser/Chrome.cpp Source/Scene/Browser/Devices.cpp Source/Scene/Browser/Saves.cpp)
+target_sources(ClockSceneNative PRIVATE Source/Scene/Browser/Shell.cpp Source/Scene/Browser/Dialog.cpp Source/Scene/Browser/Chrome.cpp Source/Scene/Browser/Devices.cpp Source/Scene/Browser/Saves.cpp)
 
 add_library(ClockRender STATIC Source/Render/Device.cpp Source/Render/NativeRenderer.cpp)
 add_dependencies(ClockRender Shaders)
@@ -160,7 +162,7 @@ target_link_libraries(ClockRender PUBLIC ClockVma ClockStb vk-bootstrap VulkanMe
 
 # The clock's assets from the console's own resource files (Source/Assets: no Vulkan), and their decoded cache.
 add_library(ClockAssets STATIC Source/Assets/Bytes.cpp Source/Assets/Expand.cpp Source/Assets/Romdir.cpp Source/Assets/ElfImage.cpp Source/Assets/ImageCipher.cpp
-    Source/Assets/ClockTextures.cpp Source/Assets/Resources.cpp Source/Assets/Program.cpp)
+    Source/Assets/ClockTextures.cpp Source/Assets/BrowserTextures.cpp Source/Assets/Ico.cpp Source/Assets/IconImage.cpp Source/Assets/Resources.cpp Source/Assets/Program.cpp Source/Assets/MemoryCard.cpp)
 target_include_directories(ClockAssets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 
 include(cmake/Audio.cmake)
@@ -184,8 +186,8 @@ target_compile_definitions(OpeningSceneNative PRIVATE SCENE_NATIVE_ONLY)
 target_link_libraries(OpeningSceneNative PUBLIC ClockSceneNative)
 target_compile_options(OpeningSceneNative PRIVATE -ffp-model=strict -ffp-contract=off)
 
-add_library(BootScreens STATIC Source/App/Screens/OpeningScreen.cpp Source/App/Screens/BootChain.cpp)
-target_link_libraries(BootScreens PUBLIC OpeningSceneNative ClockScreen)
+add_library(BootScreens STATIC Source/App/Screens/OpeningScreen.cpp Source/App/Screens/BootChain.cpp Source/App/Screens/BrowserScreen.cpp Source/App/Screens/BrowserSaves.cpp)
+target_link_libraries(BootScreens PUBLIC OpeningSceneNative ClockScreen HostInputs ClockAssets)
 
 if(NOT CLOCK_BUILD_TESTS)
 add_executable(CrystalOSD Source/App/Main.cpp Source/App/Golden/Golden.cpp Source/App/Golden/GoldenScenario.cpp Source/App/Debug/DebugPanel.cpp Source/App/Debug/Png.cpp Source/App/Debug/Profile.cpp Source/App/ClockAssets.cpp)

@@ -30,6 +30,7 @@
 #include "App/Debug/DebugPanel.hpp"
 #include "App/Screens/BootChain.hpp"
 #include "App/Screens/ClockScreen.hpp"
+#include "App/Screens/BrowserScreen.hpp"
 #include "App/NativeFrames.hpp"
 #include "App/Screens/BootChain.hpp"
 #include "App/Host/Input.hpp"
@@ -54,13 +55,14 @@ using Clock = scene::Clock<scene::NativeArithmetic>;
 
 class FunctionScreen : public app::FrameSource {
 public:
-    explicit FunctionScreen(std::function<scene::Frame()> step) : m_step(std::move(step)) {}
+    FunctionScreen(std::function<scene::Frame()> step, std::function<bool()> done) : m_step(std::move(step)), m_done(std::move(done)) {}
     void step() override { m_frame = m_step(); }
     scene::Frame& frame() override { return m_frame; }
-    bool done() const override { return false; }
+    bool done() const override { return m_done(); }
 
 private:
     std::function<scene::Frame()> m_step;
+    std::function<bool()> m_done;
     scene::Frame m_frame;
 };
 using std::chrono::system_clock;
@@ -72,6 +74,9 @@ struct Options {
     double soak = 0;
     bool profile = false;
     bool boot = true;
+    bool browser = false;
+    bool browserTrip = false;
+    std::optional<std::filesystem::path> card1, card2;
     bool towersDemo = false;
     std::optional<uint32_t> lightsPhase;
     std::filesystem::path openingTextures;
@@ -187,6 +192,10 @@ int main(int argc, char** argv) {
         else if (arg == "--settings" && more) options.settings = argv[++i], options.settingsGiven = true;
         else if (arg == "--no-save") options.noSave = true;
         else if (arg == "--clock") options.clockStart = true, options.boot = false;
+        else if (arg == "--browser") options.browser = true, options.boot = false;
+        else if (arg == "--browser-trip") options.browserTrip = true;
+        else if (arg == "--card1" && more) options.card1 = std::filesystem::path(argv[++i]);
+        else if (arg == "--card2" && more) options.card2 = std::filesystem::path(argv[++i]);
         else if (arg == "--pal") options.pal = true;
         else if (arg == "--language" && more) options.language = std::atoi(argv[++i]);
         else if (arg == "--aspect" && more) options.aspect = std::atoi(argv[++i]);
@@ -205,7 +214,7 @@ int main(int argc, char** argv) {
         else if (arg == "--golden" && i + 2 < argc && (std::string(argv[i + 1]) == "record" || std::string(argv[i + 1]) == "check")) options.golden = argv[i + 1], options.goldenFile = argv[i + 2], i += 2;
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--no-validation] [--validate sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--no-validation] [--validate sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return 1;
         }
@@ -219,6 +228,9 @@ int main(int argc, char** argv) {
         options.aspect.reset();
         options.mute = true;
         options.boot = true;
+        options.browser = false;
+        options.card1.reset();
+        options.card2.reset();
     }
     if (options.settings.empty())
         options.settings = options.soak > 0 || options.smoke ? std::filesystem::path("out") / "golden" / "no-settings.json" : assets::userDataDirectory() / "settings.json";
@@ -228,6 +240,14 @@ int main(int argc, char** argv) {
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());
         return 1;
+    }
+    const app::CardPaths cards = app::cardPaths({options.pal, options.language, options.aspect, options.card1, options.card2}, storedAtStart);
+    for (const auto& card : {cards.slot1, cards.slot2}) {
+        std::error_code error;
+        if (card && !std::filesystem::is_regular_file(*card, error)) {
+            std::fprintf(stderr, "memory card: %s is not a file\n", card->string().c_str());
+            return 1;
+        }
     }
     const bool save = !golden && !options.noSave && (options.soak == 0 || options.settingsGiven);
     const std::chrono::time_zone* hostZone = nullptr;
@@ -326,6 +346,9 @@ int main(int argc, char** argv) {
             std::printf("opening textures: %s\n", openingFiles ? ("PNG files in " + openingDirectory.string()).c_str() : sourceOf(*decoded->find(assets::kOpeningTextures[0].name)).c_str());
         }
 
+        const bool browserTextures = app::uploadBrowserTextures(renderer, *decoded);
+        std::printf("browser textures: %s\n", browserTextures ? "decoded" : "missing: the Browser draws no chrome");
+
         // The clock starts as the console's does: the program's initial values, the init functions, the host's inputs (scene/ColdStart.cpp).
         const scene::RodMesh cubeMesh = cubeAsset ? app::rodMeshOf(*cubeAsset) : scene::loadRodMesh(options.cubeMesh);
         const std::shared_ptr<const scene::ProgramImage> program = std::make_shared<const scene::ProgramImage>(std::move(programFile));
@@ -418,12 +441,26 @@ int main(int argc, char** argv) {
         if (!options.traceFile.empty()) trace.open(options.traceFile, std::ios::trunc);
         app::BootPhase lastPhase = app::BootPhase::Opening;
         bool emptyWarned = false;
-        const auto phaseName = [](app::BootPhase phase) { return phase == app::BootPhase::Opening ? "opening" : phase == app::BootPhase::Gap ? "black gap" : "clock"; };
+        const auto phaseName = [](app::BootPhase phase) {
+            switch (phase) {
+            case app::BootPhase::Opening: return "opening";
+            case app::BootPhase::Gap: return "black gap";
+            case app::BootPhase::Clock: return "clock";
+            case app::BootPhase::ToBrowser: return "to browser";
+            case app::BootPhase::Browser: return "browser";
+            case app::BootPhase::FromBrowser: return "from browser";
+            }
+            return "";
+        };
         const auto queueSounds = [&](const std::vector<scene::SoundCommand>& sounds) {
             if (!audio) return;
             for (const scene::SoundCommand& c : sounds) audio->queue({c.id, c.a1, c.a2, c.a3}, c.carriedA2, c.carriedA3);
         };
         bool clockThreadDone = false;
+        bool clockEnded = false, clockStarted = false;
+        const bool browserExpected = options.browserTrip;
+        int browserTrips = 0;
+        std::optional<uint32_t> nextRand;
         uint32_t setUpIn = 0;
         const auto clockThreadStarts = [&] {
             if (clockThreadDone) return;
@@ -480,8 +517,9 @@ int main(int argc, char** argv) {
                 items = clockPtr->items();
                 const app::Screen screen = app::screenOf(*menus, clockPtr->state().menuRamp);
                 if (visited.empty() || visited.back() != app::screenName(screen)) visited.push_back(app::screenName(screen));
-                if (clockPtr->state().mode == 3 || clockPtr->state().scene.leaving != 0 || menus->screenCode == 9999) soakFailed = true;
+                if ((clockPtr->state().mode == 3 || clockPtr->state().scene.leaving != 0 || menus->screenCode == 9999) && !browserExpected) soakFailed = true;
             }
+            if (clockPtr->state().mode == 3 && clockPtr->state().overlayLevel == 0) clockEnded = true;
             scene::fillTime(inputs);
             inputs.threadStep = true;
             app::nextFrame(inputs);
@@ -490,17 +528,21 @@ int main(int argc, char** argv) {
         std::unique_ptr<app::BootChain> chain;
         app::OpeningScreen* bootOpening = nullptr;
         const auto startClock = [&](bool wide, std::optional<uint32_t> randState) {
-            scene::ColdInputs cold = app::hostInputs({options.pal, options.language, options.aspect}, wallNow(), storedAtStart, *hostZone);
-            if (storedAtStart.clockOffset && !cold.clockOffset) core::log(core::Level::Warn, core::Subsystem::Clock, "clockOffset {} s puts the clock outside 2000..2099: dropped", *storedAtStart.clockOffset);
+            app::StoredSettings stored = storedAtStart;
+            if (clockStarted) stored.clockOffset = std::chrono::duration_cast<std::chrono::seconds>(offset).count();
+            scene::ColdInputs cold = app::hostInputs({options.pal, options.language, options.aspect}, wallNow(), stored, *hostZone);
+            if (stored.clockOffset && !cold.clockOffset) core::log(core::Level::Warn, core::Subsystem::Clock, "clockOffset {} s puts the clock outside 2000..2099: dropped", *stored.clockOffset);
             offset = std::chrono::seconds(cold.clockOffset.value_or(0));
             core::log(core::Level::Info, core::Subsystem::Clock, "start: console RTC {:04}-{:02}-{:02} {:02}:{:02}:{:02}, offset {} s", cold.rtc.year, cold.rtc.month, cold.rtc.day,
                       cold.rtc.hour, cold.rtc.minute, cold.rtc.second, cold.clockOffset.value_or(0));
             cold.wide = wide;
             if (randState) cold.randState = *randState;
+            nextRand = cold.randState;
+            for (int draw = 0; draw < 7; ++draw) *nextRand = *nextRand * 0x41C64E6Du + 12345u;
+            clockStarted = true;
             cold.gsAllocator = assets::clockTexturesEnd();
             scene::ColdStartOut start = scene::coldStart<scene::NativeArithmetic>(coldAssets, cold);
             clockInputs = std::move(start.clock);
-            if (clockInputs.menus) clockInputs.menus->options.browserEnters = false;
             clockInputs.passNames = device.labels() || !options.traceFile.empty();
             clockPtr = std::make_unique<Clock>(clockInputs);
             inputs = start.frame;
@@ -508,6 +550,40 @@ int main(int argc, char** argv) {
             app::firstFrame(inputs);
             inputs.threadStep = false;
             items = clockInputs.menus->items;
+        };
+        const auto makeClockScreen = [&] {
+            return std::make_unique<FunctionScreen>(
+                [&] {
+                    if (!clockPtr) {
+                        if (!clockStarted && bootOpening) startClock(true, bootOpening->randState());
+                        else startClock(false, nextRand);
+                    }
+                    return stepClock();
+                },
+                [&] { return clockEnded; });
+        };
+        const auto attachModules = [&] {
+            app::ModuleHooks hooks;
+            hooks.fromBrowserFrames = scene::browser::kHandOffFrames(options.pal);
+            hooks.toBrowserFrames = scene::browser::kHandOffFrames(options.pal);
+            hooks.makeBrowser = [&]() -> std::unique_ptr<app::FrameSource> {
+                app::BrowserText text;
+                if (browserTextures && coldAssets.font) {
+                    scene::ColdInputs cold = app::hostInputs({options.pal, options.language, options.aspect}, wallNow(), storedAtStart, *hostZone);
+                    cold.gsAllocator = assets::clockTexturesEnd();
+                    text.font = coldAssets.font;
+                    text.program = coldAssets.program;
+                    text.inputs = scene::coldStart<scene::NativeArithmetic>(coldAssets, cold).clock.text;
+                }
+                return std::make_unique<app::BrowserScreen>(options.pal, cards, text);
+            };
+            hooks.handOffBegins = [&] { clockSetsUp(false); };
+            hooks.clockRestarts = [&] {
+                clockPtr.reset();
+                clockEnded = false;
+                ++browserTrips;
+            };
+            chain->setModules(std::move(hooks));
         };
         const auto buildBoot = [&] {
             scene::opening::BootOptions boot;
@@ -531,11 +607,9 @@ int main(int argc, char** argv) {
             threadStartIn = 0;
             queueSounds(bootOpening->startCommands());
             clockPtr.reset();
-            auto clockScreen = std::make_unique<FunctionScreen>([&] {
-                if (!clockPtr) startClock(true, bootOpening->randState());
-                return stepClock();
-            });
-            chain = std::make_unique<app::BootChain>(std::move(opening), std::move(clockScreen), scene::opening::kFramesToClock);
+            clockStarted = false;
+            chain = std::make_unique<app::BootChain>(std::move(opening), makeClockScreen(), scene::opening::kFramesToClock);
+            attachModules();
         };
         const auto settle = [&](const auto& done) {
             for (int n = 0; !done() && n < 2000; ++n) {
@@ -552,6 +626,12 @@ int main(int argc, char** argv) {
         }
         if (options.boot) {
             buildBoot();
+        } else if (options.browser) {
+            chain = std::make_unique<app::BootChain>(nullptr, makeClockScreen(), 0);
+            attachModules();
+            chain->startInBrowser();
+            lastPhase = chain->phase();
+            std::printf("start: Browser\n");
         } else {
             startClock(false, std::nullopt);
             settle([&] { return clockPtr->state().mode == 0 && clockPtr->menus()->mainMenu.ramp.state == 2; });
@@ -576,6 +656,10 @@ int main(int argc, char** argv) {
             }
             clockThreadStarts();
             std::printf("start: frame %d, mode %d, menu ramp state %d\n", clockPtr->state().counter, clockPtr->state().mode, clockPtr->state().menuRamp.state);
+            chain = std::make_unique<app::BootChain>(nullptr, makeClockScreen(), 0);
+            attachModules();
+            chain->jumpToClock();
+            lastPhase = chain->phase();
         }
         app::Profile profile;
         const auto screenKey = [&]() -> std::string {
@@ -594,17 +678,21 @@ int main(int argc, char** argv) {
             if (setUpIn > 0 && --setUpIn == 0) clockSetsUp(bootClockForced);
             if (threadStartIn > 0 && --threadStartIn == 0) clockThreadStarts();
             if (chain) {
-                const bool inOpening = chain->phase() == app::BootPhase::Opening;
+                const app::BootPhase before = chain->phase();
+                auto* browserScreen = dynamic_cast<app::BrowserScreen*>(chain->browser());
+                if (before == app::BootPhase::Browser && browserScreen) browserScreen->setPad(reader.frame());
                 chain->step();
                 frame = std::move(chain->frame());
                 if (chain->phase() != lastPhase) {
-                    const scene::opening::HandOff* h = bootOpening->handOff();
-                    core::log(core::Level::Info, core::Subsystem::Boot, "phase {} -> {}, opening counter {}, hand-off {}", phaseName(lastPhase), chain->name(), bootOpening->counter(),
+                    const bool booting = bootOpening && (lastPhase == app::BootPhase::Opening || lastPhase == app::BootPhase::Gap);
+                    const scene::opening::HandOff* h = booting ? bootOpening->handOff() : nullptr;
+                    core::log(core::Level::Info, core::Subsystem::Boot, "phase {} -> {}, opening counter {}, hand-off {}", phaseName(lastPhase), chain->name(), booting ? bootOpening->counter() : 0,
                               h ? std::format("module {} execute type {}", h->module, h->executeAppType) : std::string("none"));
-                    if (chain->phase() != app::BootPhase::Opening) threadStartIn = scene::kThreadStartLagFrames;
+                    if (booting && chain->phase() != app::BootPhase::Opening) threadStartIn = scene::kThreadStartLagFrames;
                     lastPhase = chain->phase();
                 }
-                if (inOpening) queueSounds(bootOpening->commands());
+                if (before == app::BootPhase::Opening) queueSounds(bootOpening->commands());
+                if (before == app::BootPhase::Browser && browserScreen) queueSounds(browserScreen->sounds());
             } else {
                 frame = stepClock();
             }
@@ -671,6 +759,27 @@ int main(int argc, char** argv) {
             press(14.0, app::PadButton::Cross);
             script.push_back({17.0, shot("boot-menu-next")});
             for (double at = 25.0; at < options.soak - 1.0; at += 10.0) script.push_back({at, shot("boot-t" + std::to_string(int(at)))});
+        } else if (options.soak > 0 && options.browser) {
+            const auto press = [&](double at, app::PadButton button) {
+                const uint32_t bit = app::bitOf(button);
+                script.push_back({at, [&reader, bit] { reader.down(0, bit); }});
+                script.push_back({at + 0.1, [&reader, bit] { reader.up(0, bit); }});
+            };
+            script.push_back({1.0, shot("browser-dialog")});
+            press(2.0, app::PadButton::Circle);
+            script.push_back({3.0, shot("browser-root")});
+            press(4.0, app::PadButton::Circle);
+        } else if (options.soak > 0 && options.browserTrip) {
+            const auto press = [&](double at, app::PadButton button) {
+                const uint32_t bit = app::bitOf(button);
+                script.push_back({at, [&reader, bit] { reader.down(0, bit); }});
+                script.push_back({at + 0.1, [&reader, bit] { reader.up(0, bit); }});
+            };
+            press(1.0, app::PadButton::Cross);
+            script.push_back({4.5, shot("trip-browser")});
+            press(5.5, app::PadButton::Circle);
+            press(8.0, app::PadButton::Circle);
+            script.push_back({12.0, shot("trip-back")});
         } else if (options.soak > 0 && !options.clockStart) {
             const auto press = [&](double at, app::PadButton button) {
                 const uint32_t bit = app::bitOf(button);
@@ -687,7 +796,7 @@ int main(int argc, char** argv) {
             press(7.25, PadButton::Up);
             script.push_back({7.5, shot("version")});
             press(7.7, PadButton::Circle);
-            press(8.0, PadButton::Cross);
+            press(8.0, PadButton::Up);
             press(10.0, PadButton::Down);
             press(11.5, PadButton::Cross);
             script.push_back({17.0, shot("configuration")});
@@ -792,7 +901,7 @@ int main(int argc, char** argv) {
                     if (press.afterClock + 6 == clockFrames) reader.up(0, app::bitOf(press.button));
                 }
                 produce();
-                if (font && frame.textureSet == scene::TextureSet::Clock) renderer.setGlyphCache(*font, frame.glyphs);
+                if (font && frame.textureSet != scene::TextureSet::Opening) renderer.setGlyphCache(*font, frame);
                 renderer.draw(frame);
                 app::GoldenLine line;
                 line.frame = logicFrames;
@@ -889,11 +998,13 @@ int main(int argc, char** argv) {
             info.clock = text;
             if (chain && chain->phase() != app::BootPhase::Clock) {
                 info.screen = chain->name();
-                info.counter = bootOpening->counter();
-                info.stage = bootOpening->stage();
-                info.cameraZ = bootOpening->cameraZ();
-                if (const scene::opening::HandOff* h = bootOpening->handOff()) info.handOff = "module " + std::to_string(h->module) + ", execute type " + std::to_string(h->executeAppType);
-                info.sounds = bootOpening->sounds().size();
+                if (bootOpening) {
+                    info.counter = bootOpening->counter();
+                    info.stage = bootOpening->stage();
+                    info.cameraZ = bootOpening->cameraZ();
+                    if (const scene::opening::HandOff* h = bootOpening->handOff()) info.handOff = "module " + std::to_string(h->module) + ", execute type " + std::to_string(h->executeAppType);
+                    info.sounds = bootOpening->sounds().size();
+                }
             }
             info.logicFrames = logicFrames;
             info.phase = chain ? chain->name() : "clock";
@@ -917,7 +1028,7 @@ int main(int argc, char** argv) {
             app::drawPanel(panel, info);
             ImGui::Render();
 
-            if (font && frame.textureSet == scene::TextureSet::Clock) renderer.setGlyphCache(*font, frame.glyphs);
+            if (font && frame.textureSet != scene::TextureSet::Opening) renderer.setGlyphCache(*font, frame);
             auto context = device.beginFrame();
             if (!context) {
                 SDL_Delay(10);
@@ -976,12 +1087,13 @@ int main(int argc, char** argv) {
                 }
                 if (logicFrames >= 246 + (captureAll ? 40 : 0)) running = false;
             }
-            if (panel.skipOpening && chain && chain->phase() != app::BootPhase::Clock) {
+            if (panel.skipOpening && chain && bootOpening && (chain->phase() == app::BootPhase::Opening || chain->phase() == app::BootPhase::Gap)) {
                 panel.skipOpening = false;
-                chain.reset();
                 bootOpening = nullptr;
                 startClock(false, std::nullopt);
                 clockThreadStarts();
+                chain->jumpToClock();
+                lastPhase = chain->phase();
                 produce();
             }
             if (panel.restartOpening) {

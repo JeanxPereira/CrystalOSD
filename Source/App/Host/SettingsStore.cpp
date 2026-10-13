@@ -24,6 +24,13 @@ int64_t wholeNumber(const json& v, const char* key) {
     return v.get<int64_t>();
 }
 
+std::string cardPath(const json& v, const char* key) {
+    if (!v.is_string()) throw std::runtime_error(std::string("settings.json: ") + key + " is not a string");
+    std::string text = v.get<std::string>();
+    if (text.empty()) throw std::runtime_error(std::string("settings.json: ") + key + " is empty");
+    return text;
+}
+
 int integer(const json& j, const char* key, Range range) {
     const int64_t value = wholeNumber(j.at(key), key);
     if (value < range.low || value > range.high)
@@ -46,7 +53,7 @@ StoredSettings readStored(const std::filesystem::path& path) {
     if (!j.is_object()) throw std::runtime_error("settings.json: not an object");
     for (const auto& [key, value] : j.items()) {
         (void)value;
-        if (key != "language" && key != "aspect" && key != "timeZone" && key != "summerTime" && key != "dateFormat" && key != "timeFormat" && key != "clockOffset")
+        if (key != "language" && key != "aspect" && key != "timeZone" && key != "summerTime" && key != "dateFormat" && key != "timeFormat" && key != "clockOffset" && key != "memoryCard1" && key != "memoryCard2")
             throw std::runtime_error("settings.json: unknown key " + key);
     }
     if (j.contains("language")) out.language = integer(j, "language", kLanguage);
@@ -65,6 +72,8 @@ StoredSettings readStored(const std::filesystem::path& path) {
         if (value < -kOffsetGuard || value > kOffsetGuard) throw std::runtime_error("settings.json: clockOffset " + std::to_string(value) + " is out of range");
         out.clockOffset = value;
     }
+    if (j.contains("memoryCard1")) out.memoryCard1 = cardPath(j.at("memoryCard1"), "memoryCard1");
+    if (j.contains("memoryCard2")) out.memoryCard2 = cardPath(j.at("memoryCard2"), "memoryCard2");
     return out;
 }
 
@@ -77,6 +86,8 @@ void writeStored(const std::filesystem::path& path, const StoredSettings& settin
     if (settings.dateFormat) j["dateFormat"] = *settings.dateFormat;
     if (settings.timeFormat) j["timeFormat"] = *settings.timeFormat;
     if (settings.clockOffset) j["clockOffset"] = *settings.clockOffset;
+    if (settings.memoryCard1) j["memoryCard1"] = *settings.memoryCard1;
+    if (settings.memoryCard2) j["memoryCard2"] = *settings.memoryCard2;
     if (path.has_parent_path()) std::filesystem::create_directories(path.parent_path());
     std::filesystem::path temporary = path;
     temporary += "." + std::to_string(_getpid()) + ".tmp";

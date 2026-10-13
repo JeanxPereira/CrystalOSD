@@ -2,8 +2,8 @@
 // against the same tables in a ROM 2.30 memory dump.
 // node References/scripts/extract_rod_mesh.mjs
 import fs from 'node:fs';
-import { dataPath } from '../lib/data.mjs';
-const elf = fs.readFileSync(new URL('../../../hddosd-recomp-artifacts/hddosd.elf', import.meta.url));
+import { ORIGINAL_ELF, dataPath } from '../lib/data.mjs';
+const elf = fs.readFileSync(ORIGINAL_ELF);
 const phoff = elf.readUInt32LE(28), phentsize = elf.readUInt16LE(42), phnum = elf.readUInt16LE(44);
 const segs = []; for (let i = 0; i < phnum; i++) { const at = phoff + i * phentsize; if (elf.readUInt32LE(at) === 1) segs.push({ off: elf.readUInt32LE(at + 4), va: elf.readUInt32LE(at + 8), fsz: elf.readUInt32LE(at + 16) }); }
 const hdd = (address, length) => { for (const s of segs) if (address >= s.va && address + length <= s.va + s.fsz) return elf.subarray(s.off + address - s.va, s.off + address - s.va + length); throw new Error(`0x${address.toString(16)} is not in the file`); };
