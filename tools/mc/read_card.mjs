@@ -119,7 +119,16 @@ export function info(image) {
   let free = 0;
   for (let c = 0; c < sb.allocEnd && c < table.length; c++) if (!(table[c] & 0x80000000)) free += 1;
   const entries = clusterBytes(image, sb, sb.allocOffset + sb.rootdirCluster).readUInt32LE(4);
-  const names = directory(image, sb, table, sb.rootdirCluster, entries).map((e) => e.name);
+  const root = directory(image, sb, table, sb.rootdirCluster, entries);
+  const names = root.map((e) => e.name);
+  const stamp = (t) => `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')} ${String(t.hour).padStart(2, '0')}:${String(t.min).padStart(2, '0')}:${String(t.sec).padStart(2, '0')}`;
+  const dirs = root.filter((e) => e.mode & 0x20 && e.name !== '.' && e.name !== '..').map((d) => ({
+    name: d.name,
+    mode: '0x' + d.mode.toString(16),
+    entries: d.length,
+    modified: stamp(d.modified),
+    files: directory(image, sb, table, d.cluster, d.length).filter((f) => !(f.mode & 0x20)).map((f) => ({ name: f.name, size: f.length, clusters: chain(table, f.cluster).length })),
+  }));
   return {
     state: 'formatted',
     formatted: true,
@@ -130,6 +139,7 @@ export function info(image) {
     freeKB: (free * sb.pagesPerCluster * sb.pageLen) / 1024,
     rootEntries: entries,
     rootNames: names,
+    dirs,
   };
 }
 
