@@ -4,7 +4,7 @@
 
 #include "../Check.hpp"
 #include "SceneFixture.hpp"
-#include "Scene/Orbs.hpp"
+#include "Scene/Clock/Orbs.hpp"
 
 using nlohmann::json;
 using scene::EeArithmetic;

@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "OpeningFixture.hpp"
-#include "Scene/opening/Towers.hpp"
+#include "Scene/Opening/Towers.hpp"
 
 namespace openingtest {
 

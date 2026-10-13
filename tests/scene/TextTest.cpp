@@ -5,7 +5,7 @@
 
 #include "../Check.hpp"
 #include "SceneFixture.hpp"
-#include "Scene/Text.hpp"
+#include "Scene/Text/Text.hpp"
 
 namespace {
 

@@ -9,9 +9,9 @@
 #include "../../Check.hpp"
 #include "../SceneFixture.hpp"
 #include "OpeningFixture.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/Matrix.hpp"
-#include "Scene/opening/Vu0.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Matrix.hpp"
+#include "Scene/Opening/Vu0.hpp"
 
 namespace {
 

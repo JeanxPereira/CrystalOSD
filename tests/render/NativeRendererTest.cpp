@@ -14,7 +14,7 @@
 #include "Render/Device.hpp"
 #include "App/NativeFrames.hpp"
 #include "Render/NativeRenderer.hpp"
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 
 namespace {
 
@@ -102,10 +102,10 @@ int alphaBounds(render::NativeRenderer& renderer) {
     CHECK(renderer.blendAlpha(read) == 0x40);
 
     std::vector<uint8_t> opaque(4 * 4 * 4, 0xff);
-    renderer.setTexture(21, 4, 4, opaque);
+    renderer.setTexture(9, 4, 4, opaque);
     Pass textured = sprite(BlendOp::Opaque, 0x80, 0x80, 0x80, 0x80);
     textured.material.source = scene::SourceKind::Texture;
-    textured.material.texture = 21;
+    textured.material.texture = 9;
     CHECK(renderer.writtenAlpha(textured) == 0xff);
     Pass edge = textured;
     edge.edgeSmoothing = true;
@@ -140,11 +140,11 @@ int sampling(render::NativeRenderer& renderer) {
             t[2] = 200;
             t[3] = 0x80;
         }
-    renderer.setTexture(20, 4, 4, texture);
+    renderer.setTexture(8, 4, 4, texture);
 
     Pass p = sprite(BlendOp::Opaque, 0x80, 0x80, 0x40, 0x80);
     p.material.source = scene::SourceKind::Texture;
-    p.material.texture = 20;
+    p.material.texture = 8;
     p.material.sampling = scene::Sampling::ClampToRegion;
     p.material.region = {1, 2, 1, 2};
     p.material.bilinear = true;
@@ -264,7 +264,7 @@ int msaa(render::NativeRenderer& renderer) {
 // hint's picture at x 24 and its text at 52 on line 200), against the same frame without its text.
 int text(render::NativeRenderer& renderer, const scene::Font& font, const scene::Frame& frame) {
     renderer.configure({kWidth, kHeight, 1});
-    renderer.setGlyphCache(font, frame.glyphs);
+    renderer.setGlyphCache(font, frame);
     renderer.draw(frame);
     const auto with = renderer.readTarget(TargetName::Display);
     scene::Frame plain = frame;
@@ -313,7 +313,7 @@ int clockFrames(render::NativeRenderer& renderer, const std::string& scenePath, 
             written = std::max(written, renderer.writtenAlpha(p));
             ++passes;
         }
-        renderer.setGlyphCache(*font, frame.glyphs);
+        renderer.setGlyphCache(*font, frame);
         renderer.draw(frame);
         in.field ^= 1;
         in.displayIndex ^= 1;

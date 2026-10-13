@@ -3,7 +3,7 @@
 
 #include "../../Check.hpp"
 #include "../SceneFixture.hpp"
-#include "Scene/Camera.hpp"
+#include "Scene/Clock/Camera.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

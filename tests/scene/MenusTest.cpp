@@ -5,8 +5,8 @@
 
 #include "SceneFixture.hpp"
 #include "StageCompare.hpp"
-#include "Scene/ClockDate.hpp"
-#include "Scene/Menus.hpp"
+#include "Scene/Clock/ClockDate.hpp"
+#include "Scene/Menus/Menus.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

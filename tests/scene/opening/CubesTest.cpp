@@ -11,9 +11,9 @@
 #include "../../Check.hpp"
 #include "../SceneFixture.hpp"
 #include "OpeningFixture.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ProgramImage.hpp"
-#include "Scene/opening/Cubes.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Opening/Cubes.hpp"
 
 namespace {
 

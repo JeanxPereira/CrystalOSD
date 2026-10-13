@@ -5,7 +5,7 @@
 #include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
-#include "App/Input.hpp"
+#include "App/Host/Input.hpp"
 
 namespace {
 

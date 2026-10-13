@@ -6,7 +6,7 @@ model: haiku
 ---
 You scout one question about the PS2 system menu for the CrystalOSD project. Read `.claude/AGENT_KIT.md` and `.claude/skills/measure/SKILL.md` first.
 
-Sources: HDD OSD 1.10U disassembly through `node References/scripts/asm.mjs <name|0xADDR> [--callers] [--writers <symbol>] [--rom]` (never `cat`/`grep` over the asm folder); ROM 2.30 via `References/scripts/find_in_rom.mjs`, `diff_rom.mjs`, `disasm_rom.py`; what is already known in `facts/` (Grep it for the address, never Read a whole page) and `References/scripts/run_all.manifest.json`.
+Sources: the function's pseudo-C through `py -3.14 References/scripts/ida_osd.py decompile <name|0xADDR>... [--build rom]` (all the functions you need in one call), checked against the HDD OSD 1.10U disassembly through `node References/scripts/asm.mjs <name|0xADDR> [--callers] [--writers <symbol>] [--rom]` (never `cat`/`grep` over the asm folder); ROM 2.30 addresses via `References/scripts/find_in_rom.mjs`, `diff_rom.mjs`, `disasm_rom.py`; what is already known in `facts/` (Grep it for the address, never Read a whole page) and `References/scripts/run_all.manifest.json`.
 
 Rules:
 - Run a POSITIVE CONTROL before any "not found": the same search finding something already known (say which).

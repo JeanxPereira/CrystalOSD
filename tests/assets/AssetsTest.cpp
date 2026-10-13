@@ -17,7 +17,7 @@
 #include "Assets/Program.hpp"
 #include "Assets/Resources.hpp"
 #include "Assets/Romdir.hpp"
-#include "Scene/Rods.hpp"
+#include "Scene/Clock/Rods.hpp"
 
 namespace fs = std::filesystem;
 using assets::Bytes;
@@ -414,25 +414,6 @@ int robust(const fs::path& scratch) {
 }
 
 }  // namespace
-
-#if defined(_MSC_VER) && defined(_DEBUG)
-#include <crtdbg.h>
-#include <cstdlib>
-// A debug-iterator or bounds failure ends the test with a message instead of a dialog.
-void invalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) {
-    std::fprintf(stderr, "invalid parameter (out-of-bounds access)\n");
-    std::_Exit(3);
-}
-const bool kQuietFailures = [] {
-    _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-    _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
-    _CrtSetReportFile(_CRT_ERROR, _CRTDBG_FILE_STDERR);
-    _set_invalid_parameter_handler(invalidParameter);
-    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-    return true;
-}();
-#endif
 
 int main(int argc, char** argv) {
     try {

@@ -14,10 +14,14 @@ Scripts locate them through `References/lib/data.mjs` (`DATA_HOME`, `ASM_HOME`, 
 
 ## Reading code
 
+- `py -3.14 References/scripts/ida_osd.py decompile <name|0xADDR>... [--build rom]` prints pseudo-C (IDA 9.4 with the EE plugin). Name every function you need in one call: each call opens the database (~10 s).
+  - EE float math and VU0 lanes appear as `add sub mul div vu0Quotient vu0Root`, the names in `Source/Scene/Math/Arithmetic.hpp`; VU0 state is the global `vu0` (`vu0.vf[n].x`, `vu0.acc`, `vu0.q`).
+  - Where IDA keeps inline asm (64-bit integer code), the Ghidra export of the same function follows it, marked `// Ghidra`.
+  - The decompiler can be wrong: take numbers, operand order, comparisons and branch polarity from `asm.mjs`. When the two disagree, the disassembly wins.
 - `node References/scripts/asm.mjs <name|0xADDR>` prints one HDD OSD function, address and instruction per line.
 - `--callers` adds every `jal`/`j` to it; `--writers <symbol>` lists every store that names a symbol; `--rom` adds the ROM 2.30 address of the same code.
 - Never `cat`, `sed` or `grep` through the asm folder: one `asm.mjs` call per function.
-- `disasm_rom.py` only for ROM 2.30 code with no HDD OSD counterpart.
+- ROM 2.30 code reads through `ida_osd.py decompile <0xADDR> --build rom`; `disasm_rom.py` for its instructions.
 - `facts/` is the trusted store: grep a page for an address, never read a whole page to find one.
 
 ## Verifier API

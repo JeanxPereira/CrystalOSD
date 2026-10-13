@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "Render/Device.hpp"
-#include "Scene/Font.hpp"
+#include "Scene/Text/Font.hpp"
 #include "Scene/Frame.hpp"
-#include "Scene/Text.hpp"
+#include "Scene/Text/Text.hpp"
 
 namespace render {
 

@@ -6,7 +6,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Scene/Matrix.hpp"
+#include "Scene/Math/Matrix.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace scenetest {

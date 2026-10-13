@@ -3,7 +3,7 @@
 
 #include "../Check.hpp"
 #include "ColdCompare.hpp"
-#include "Scene/ColdRamps.hpp"
+#include "Scene/Cold/ColdRamps.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

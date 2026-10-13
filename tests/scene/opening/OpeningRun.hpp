@@ -9,7 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "OpeningFixture.hpp"
-#include "Scene/opening/Types.hpp"
+#include "Scene/Opening/Types.hpp"
 
 namespace openingtest {
 

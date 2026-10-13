@@ -9,8 +9,8 @@
 
 #include "../Check.hpp"
 #include "DriverFixtures.hpp"
-#include "Audio/driver/Driver.hpp"
-#include "Audio/driver/Memory.hpp"
+#include "Audio/Driver/Driver.hpp"
+#include "Audio/Driver/Memory.hpp"
 
 namespace fs = std::filesystem;
 using audio::driver::Driver;

@@ -5,10 +5,10 @@
 
 #include "../Check.hpp"
 #include "ColdCompare.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ColdRamps.hpp"
-#include "Scene/ColdState.hpp"
-#include "Scene/ProgramImage.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Cold/ColdRamps.hpp"
+#include "Scene/Cold/ColdState.hpp"
+#include "Scene/Program/ProgramImage.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

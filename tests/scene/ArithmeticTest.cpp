@@ -6,9 +6,9 @@
 
 #include "../Check.hpp"
 #include "SceneFixture.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/Matrix.hpp"
-#include "Scene/Ramp.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Matrix.hpp"
+#include "Scene/Math/Ramp.hpp"
 
 using scene::asFloat;
 using scene::EeArithmetic;

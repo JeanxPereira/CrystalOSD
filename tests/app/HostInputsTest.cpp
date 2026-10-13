@@ -5,8 +5,8 @@
 #include <string>
 
 #include "../Check.hpp"
-#include "App/HostInputs.hpp"
-#include "App/SettingsStore.hpp"
+#include "App/Host/HostInputs.hpp"
+#include "App/Host/SettingsStore.hpp"
 
 namespace {
 

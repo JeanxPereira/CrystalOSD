@@ -1,0 +1,140 @@
+#pragma once
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Frame.hpp"
+#include "Scene/Menus/MenuTypes.hpp"
+#include "Scene/Sound.hpp"
+#include "Scene/Text/Text.hpp"
+#include "Scene/browser/Dialog.hpp"
+#include "Scene/browser/Shell.hpp"
+
+namespace scene::browser {
+
+enum class CardState { None, Unformatted, Formatted };
+
+struct DeviceSlot {
+    CardState state = CardState::None;
+    uint32_t kb = 0;
+    bool hasSaves = false;
+};
+
+using DeviceSlots = std::array<DeviceSlot, 8>;
+
+constexpr int32_t kIcoCard = 3;
+constexpr int32_t kIcoHdd = 13;
+constexpr int32_t kDeviceHdd = 1;
+constexpr int32_t kDeviceFirstCard = 2;
+constexpr int32_t kFlagUnformatted = 8;
+
+struct PageLayout {
+    int32_t cols = 1, rows = 1;
+    float f0 = 0, f4 = 0, d8 = 0;
+};
+
+struct StatusLine {
+    int32_t id = 0;
+    int32_t alpha = 0;
+};
+
+struct FreeText {
+    int32_t id = 0;
+    std::array<int32_t, 2> args{};
+    int32_t count = 0;
+};
+
+struct DeviceIcon {
+    enum class Role { Row, Header };
+    Role role = Role::Row;
+    int32_t index = 0;
+    int32_t device = 0;
+    int32_t slot = -1;
+    int32_t ico = 0;
+    CardState state = CardState::None;
+    bool selected = false;
+    float x = 0, y = 0;
+    float phase = 0, previousPhase = 0;
+    std::array<float, 3> angles{};
+    float scale = 1.0f;
+    int32_t lightIndex = 0;
+};
+
+using IconDrawer = std::function<void(Frame&, const DeviceIcon&)>;
+
+struct DevicesInput {
+    PadWords pad;
+    bool pal = false;
+    bool inputOpen = true;
+};
+
+struct DevicesOutput {
+    std::vector<SoundCommand> sounds;
+    bool pushed = false;
+    bool popped = false;
+};
+
+FreeText freeText(uint32_t kb);
+std::vector<int32_t> titleIds(int32_t device);
+std::string formatFree(const std::string& format, const FreeText& text);
+
+template <class A>
+class Devices {
+public:
+    Devices(const DeviceSlots& slots, bool pal);
+
+    DevicesOutput step(const DevicesInput& in);
+
+    bool rootCircleReady() const;
+    bool onRoot() const { return m_page == 0; }
+    int32_t pageIn() const { return m_pageIn; }
+    int32_t cursor() const { return m_cursor; }
+    int32_t count() const { return static_cast<int32_t>(m_items.size()); }
+    int32_t pageDevice() const;
+    int32_t pageFlags() const { return m_flags; }
+    const PageLayout& layout() const { return m_layout; }
+    const FormatDialog& formatDialog() const { return m_format; }
+    float phase() const { return m_phase; }
+
+    std::vector<int32_t> leftTitleIds() const;
+    std::vector<int32_t> rightTitleIds() const;
+    std::vector<DeviceIcon> icons() const;
+    void drawIcons(Frame& frame, const IconDrawer& drawer) const;
+    std::optional<StatusLine> statusLine() const;
+    void drawText(Text<A>& text, Frame& frame, int32_t width) const;
+
+private:
+    struct Item {
+        int32_t device = 0;
+        int32_t slot = -1;
+        int32_t ico = 0;
+    };
+
+    const DeviceSlot* slotOf(const Item& item) const;
+    float itemX(int32_t index) const;
+    float itemY(int32_t index) const;
+    void cursorAndPage(const DevicesInput& in, DevicesOutput& out);
+    bool selectedIsCard() const;
+
+    DeviceSlots m_slots;
+    bool m_pal;
+    std::vector<Item> m_items;
+    PageLayout m_layout;
+    int32_t m_page = 0;
+    int32_t m_cursor = 0;
+    int32_t m_flags = 0;
+    int32_t m_pageIn = 0;
+    int32_t m_empty = 0;
+    int32_t m_cardSlot = -1;
+    float m_phase = 0, m_previousPhase = 0;
+    FormatDialog m_format;
+};
+
+extern template class Devices<EeArithmetic>;
+extern template class Devices<NativeArithmetic>;
+
+}

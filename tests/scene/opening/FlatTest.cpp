@@ -7,9 +7,9 @@
 #include "../../Check.hpp"
 #include "../SceneFixture.hpp"
 #include "OpeningFixture.hpp"
-#include "Scene/Arithmetic.hpp"
+#include "Scene/Math/Arithmetic.hpp"
 #include "Parity/FromScene.hpp"
-#include "Scene/opening/Flat.hpp"
+#include "Scene/Opening/Flat.hpp"
 
 namespace {
 

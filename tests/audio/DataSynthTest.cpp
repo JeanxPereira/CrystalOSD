@@ -3,8 +3,8 @@
 #include <string>
 
 #include "../Check.hpp"
-#include "Audio/data/HdBank.hpp"
-#include "Audio/data/SqSequence.hpp"
+#include "Audio/Data/HdBank.hpp"
+#include "Audio/Data/SqSequence.hpp"
 
 using assets::Bytes;
 

@@ -5,7 +5,7 @@
 #include "../../Check.hpp"
 #include "../SceneFixture.hpp"
 #include "OpeningFixture.hpp"
-#include "Scene/opening/Handoff.hpp"
+#include "Scene/Opening/Handoff.hpp"
 
 namespace {
 

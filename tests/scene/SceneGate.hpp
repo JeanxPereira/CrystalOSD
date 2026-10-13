@@ -7,8 +7,8 @@
 
 #include "Parity/Fixture.hpp"
 #include "Parity/FromScene.hpp"
-#include "Scene/Clock.hpp"
-#include "Scene/Font.hpp"
+#include "Scene/Clock/Clock.hpp"
+#include "Scene/Text/Font.hpp"
 
 namespace scenetest {
 

@@ -10,10 +10,10 @@
 
 #include "../Check.hpp"
 #include "ColdCompare.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ClockDate.hpp"
-#include "Scene/ColdStart.hpp"
-#include "Scene/ColdTime.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Clock/ClockDate.hpp"
+#include "Scene/Cold/ColdStart.hpp"
+#include "Scene/Cold/ColdTime.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

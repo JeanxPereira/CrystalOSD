@@ -5,7 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Scene/Text.hpp"
+#include "Scene/Text/Text.hpp"
 
 namespace scenetest {
 

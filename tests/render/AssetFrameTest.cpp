@@ -9,7 +9,7 @@
 #include "Assets/Resources.hpp"
 #include "Render/Device.hpp"
 #include "Render/NativeRenderer.hpp"
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {
@@ -30,7 +30,7 @@ std::vector<std::vector<uint8_t>> drawFrames(render::NativeRenderer& renderer, c
     std::vector<std::vector<uint8_t>> out;
     for (int n = 0; n < kFrames; ++n) {
         const scene::Frame frame = clock.frame(in);
-        renderer.setGlyphCache(*font, frame.glyphs);
+        renderer.setGlyphCache(*font, frame);
         renderer.draw(frame);
         for (scene::TargetName t : kTargets) out.push_back(renderer.readTarget(t));
         in.field ^= 1;

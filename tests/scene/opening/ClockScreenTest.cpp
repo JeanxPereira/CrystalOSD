@@ -1,7 +1,7 @@
 #include <cstdio>
 
 #include "../../Check.hpp"
-#include "App/ClockScreen.hpp"
+#include "App/Screens/ClockScreen.hpp"
 #include "Scene/SceneInputs.hpp"
 
 int main(int argc, char** argv) {

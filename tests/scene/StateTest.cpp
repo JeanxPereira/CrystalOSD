@@ -3,8 +3,8 @@
 #include <string>
 
 #include "SceneFixture.hpp"
-#include "Scene/Camera.hpp"
-#include "Scene/ClockState.hpp"
+#include "Scene/Clock/Camera.hpp"
+#include "Scene/Clock/ClockState.hpp"
 
 namespace {
 

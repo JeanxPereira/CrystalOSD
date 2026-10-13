@@ -4,10 +4,10 @@
 
 #include "../Check.hpp"
 #include "ColdCompare.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ClockDate.hpp"
-#include "Scene/ColdTime.hpp"
-#include "Scene/ProgramImage.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Clock/ClockDate.hpp"
+#include "Scene/Cold/ColdTime.hpp"
+#include "Scene/Program/ProgramImage.hpp"
 
 namespace {
 

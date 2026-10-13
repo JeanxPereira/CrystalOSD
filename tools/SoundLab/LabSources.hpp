@@ -5,8 +5,8 @@
 #include <string>
 
 #include "Audio/ClockSound.hpp"
-#include "Audio/data/SndImage.hpp"
-#include "Audio/driver/Memory.hpp"
+#include "Audio/Data/SndImage.hpp"
+#include "Audio/Driver/Memory.hpp"
 
 namespace audio::lab {
 

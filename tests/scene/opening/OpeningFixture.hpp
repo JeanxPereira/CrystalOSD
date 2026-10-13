@@ -8,7 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Scene/opening/Types.hpp"
+#include "Scene/Opening/Types.hpp"
 
 namespace openingtest {
 

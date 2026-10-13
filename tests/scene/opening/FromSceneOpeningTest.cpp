@@ -6,7 +6,7 @@
 #include "OpeningFixture.hpp"
 #include "Parity/FromScene.hpp"
 #include "Scene/Frame.hpp"
-#include "Scene/opening/Types.hpp"
+#include "Scene/Opening/Types.hpp"
 
 namespace {
 

@@ -5,7 +5,7 @@
 #include "Parity/GsParityRenderer.hpp"
 #include "Render/Device.hpp"
 #include "Render/NativeRenderer.hpp"
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 #include "Scene/SceneInputs.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>

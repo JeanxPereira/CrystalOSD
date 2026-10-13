@@ -8,7 +8,7 @@
 #include "StageCompare.hpp"
 #include "StringCompare.hpp"
 #include "Scene/SceneInputs.hpp"
-#include "Scene/Text.hpp"
+#include "Scene/Text/Text.hpp"
 
 namespace {
 
