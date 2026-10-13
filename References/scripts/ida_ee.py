@@ -607,6 +607,26 @@ class FpuArithmetic(ida_hexrays.microcode_filter_t):
         cdg.mba.free_kreg(k, 4)
         return ida_hexrays.MERR_OK
 
+class ZeroStore(ida_hexrays.microcode_filter_t):
+    def match(self, cdg):
+        import ida_bytes
+        insn = cdg.insn
+        if insn.itype not in (ida_allins.MIPS_sd, ida_allins.MIPS_usd):
+            return False
+        if insn.Op2.type not in (ida_ua.o_displ, ida_ua.o_phrase):
+            return False
+        return insn.itype == ida_allins.MIPS_usd and insn.Op1.type == ida_ua.o_reg and register_name(insn.Op1.reg) == "zero"             or insn.itype == ida_allins.MIPS_sd and (ida_bytes.get_dword(insn.ea) >> 16) & 0x1F == 0
+
+    def apply(self, cdg):
+        segment = code_segment()
+        base = cdg.load_effective_address(1)
+        for word in range(2):
+            address = cdg.mba.alloc_kreg(4)
+            emit(cdg, ida_hexrays.m_add, reg(base), number(4 * word), reg(address))
+            emit(cdg, ida_hexrays.m_stx, number(0), segment, reg(address))
+            cdg.mba.free_kreg(address, 4)
+        return ida_hexrays.MERR_OK
+
 HOOKS = []
 FILTERS = []
 
@@ -619,7 +639,9 @@ def install():
     HOOKS.append(hook)
     macro, memory, fpu, transfer = Vu0Macro(), Vu0Memory(), FpuArithmetic(), Vu0Transfer()
     quad, double = WideCopy(ida_allins.MIPS_lq, ida_allins.MIPS_sq, 4), WideCopy(ida_allins.MIPS_ld, ida_allins.MIPS_sd, 2)
-    for f in (quad, double, SignExtend(), macro, memory, fpu, transfer, DelaySlot([memory, macro, fpu, quad, double])):
+    unaligned, zero = WideCopy(ida_allins.MIPS_uld, ida_allins.MIPS_usd, 2), ZeroStore()
+    for f in (zero, quad, double, unaligned, SignExtend(), macro, memory, fpu, transfer,
+              DelaySlot([memory, macro, fpu, zero, quad, double, unaligned])):
         ida_hexrays.install_microcode_filter(f, True)
         FILTERS.append(f)
     return HOOKS
