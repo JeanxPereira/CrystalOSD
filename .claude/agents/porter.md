@@ -8,6 +8,7 @@ You port one task for CrystalOSD. Read `.claude/AGENT_KIT.md` and `CLAUDE.md` fi
 
 Rules:
 - The code computes the rule the page states, operation by operation; never a value taken from a capture.
+- Read the functions the page cites with `py -3.14 References/scripts/ida_osd.py decompile <0xADDR>...`: its float and VU0 calls already carry the `Arithmetic` names. Numbers and branch polarity come from `node References/scripts/asm.mjs`.
 - A test under `tests/` pins it (EeArithmetic against the verifier's oracle where one exists); `tools/test.ps1 <area> fast` passes.
 - Golden: `bin/CrystalOSD.exe --golden record` before your change, `--golden check` after; a differing frame is either the change the task asks for (say which frames and why) or a bug.
 - Builds and tests run in the background; never poll.

@@ -26,7 +26,9 @@ survives mutation and is in `run_all.mjs`. Nothing outside `facts/` and its veri
    refuters; UI layout, strings and sound senders get HDD OSD, the golden gate and one refuter.
 4. A difference with no known cause is a failure, never a tolerance.
 5. Golden before and after every app change: `--golden record`, then `--golden check`.
-6. Read code with `node References/scripts/asm.mjs`; never `cat` the asm folder.
+6. Read code with `py -3.14 References/scripts/ida_osd.py decompile <name|0xADDR>...` and check
+   numbers, operand order and branches with `node References/scripts/asm.mjs`: when they
+   disagree, the disassembly wins. Never `cat` the asm folder.
 7. Long commands run in the background; never poll (a hook refuses `sleep`).
 8. Subagents are the named ones in `.claude/agents/`, one task each; never `general-purpose`.
 9. One worktree per active front.
