@@ -3,7 +3,7 @@
 
 #include "SceneFixture.hpp"
 #include "StageCompare.hpp"
-#include "Scene/Cubes.hpp"
+#include "Scene/Menus/Cubes.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

@@ -5,8 +5,8 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Scene/Clock.hpp"
-#include "Scene/MenuTypes.hpp"
+#include "Scene/Clock/Clock.hpp"
+#include "Scene/Menus/MenuTypes.hpp"
 
 // A stage of scene.json (tools/scene/instrument.mjs STAGE_PIECES) as owned values; keys absent from the stage keep
 // their defaults. `world()` refers to the members; `externals` holds what the menus take from outside.

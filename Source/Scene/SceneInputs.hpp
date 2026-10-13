@@ -4,9 +4,9 @@
 
 #include <nlohmann/json.hpp>
 
-#include "Scene/Clock.hpp"
-#include "Scene/Matrix.hpp"
-#include "Scene/MenuTypes.hpp"
+#include "Scene/Clock/Clock.hpp"
+#include "Scene/Math/Matrix.hpp"
+#include "Scene/Menus/MenuTypes.hpp"
 
 namespace scene {
 

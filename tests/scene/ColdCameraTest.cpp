@@ -3,9 +3,9 @@
 
 #include "../Check.hpp"
 #include "ColdCompare.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ColdCamera.hpp"
-#include "Scene/ProgramImage.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Cold/ColdCamera.hpp"
+#include "Scene/Program/ProgramImage.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

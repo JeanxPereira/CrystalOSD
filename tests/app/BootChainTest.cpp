@@ -6,11 +6,11 @@
 #include <vector>
 
 #include "../Check.hpp"
-#include "App/BootChain.hpp"
-#include "App/ClockScreen.hpp"
-#include "App/OpeningScreen.hpp"
+#include "App/Screens/BootChain.hpp"
+#include "App/Screens/ClockScreen.hpp"
+#include "App/Screens/OpeningScreen.hpp"
 #include "Scene/SceneInputs.hpp"
-#include "Scene/opening/Handoff.hpp"
+#include "Scene/Opening/Handoff.hpp"
 
 namespace {
 

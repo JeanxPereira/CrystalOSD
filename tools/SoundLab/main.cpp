@@ -17,13 +17,13 @@
 #include "LabSources.hpp"
 #include "Assets/Bytes.hpp"
 #include "Audio/ClockSound.hpp"
-#include "Audio/data/SndImage.hpp"
-#include "Audio/driver/Driver.hpp"
-#include "Audio/driver/IopClock.hpp"
+#include "Audio/Data/SndImage.hpp"
+#include "Audio/Driver/Driver.hpp"
+#include "Audio/Driver/IopClock.hpp"
 #include "Audio/Lab/PngWriter.hpp"
 #include "Audio/Lab/Plot.hpp"
 #include "Audio/Lab/WavWriter.hpp"
-#include "Audio/spu2/Spu2.hpp"
+#include "Audio/Spu2/Spu2.hpp"
 
 namespace fs = std::filesystem;
 using audio::driver::Driver;

@@ -407,7 +407,7 @@ add_test(NAME Vu0Test COMMAND Vu0Test ${OPENING_VU0_VECTORS} ${OPENING_INPUTS_FI
 
 # opening: handoff
 add_executable(HandoffTest scene/opening/HandoffTest.cpp)
-target_sources(HandoffTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Handoff.cpp)
+target_sources(HandoffTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Handoff.cpp)
 target_link_libraries(HandoffTest PRIVATE OpeningTestSupport)
 set(HANDOFF_ARGS)
 foreach(CAPTURE opening2-handoff-probes opening3-illegal opening3-disc65-b opening3-disc69 opening3-disc6a opening3-disc6b opening3-disc6c opening3-disc6d opening3-disc6e
@@ -431,14 +431,14 @@ target_link_libraries(ClockScreenTest PRIVATE ClockScreen SceneInputs)
 add_test(NAME ClockScreenTest COMMAND ClockScreenTest ${CLOCK_START_FIXTURES}/start-boot.json ${CMAKE_SOURCE_DIR}/facts/data/rod-mesh.json)
 
 # opening: timeline
-add_executable(TimelineTest scene/opening/TimelineTest.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Timeline.cpp)
+add_executable(TimelineTest scene/opening/TimelineTest.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Timeline.cpp)
 target_link_libraries(TimelineTest PRIVATE OpeningTestSupport)
 if(EXISTS ${OPENING_FULL_FIXTURE})
     add_test(NAME TimelineTest COMMAND TimelineTest ${OPENING_FIXTURES} ${CLOCK_DUMPS}/hddosd.elf)
 endif()
 
 # opening: cubes
-add_executable(OpeningCubesTest scene/opening/CubesTest.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Cubes.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Timeline.cpp)
+add_executable(OpeningCubesTest scene/opening/CubesTest.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Cubes.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Timeline.cpp)
 target_link_libraries(OpeningCubesTest PRIVATE OpeningTestSupport)
 if(EXISTS ${OPENING_FULL_FIXTURE})
     add_test(NAME OpeningCubesTest COMMAND OpeningCubesTest ${OPENING_FULL_FIXTURE} ${OPENING_FIXTURES}/hddosd-110U-opening-full/passes.json ${CLOCK_DUMPS}/hddosd.elf)
@@ -446,13 +446,13 @@ endif()
 
 # opening: fogl
 add_executable(FogTest scene/opening/FogTest.cpp)
-target_sources(FogTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Fog.cpp)
+target_sources(FogTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Fog.cpp)
 target_link_libraries(FogTest PRIVATE OpeningTestSupport)
 if(EXISTS ${OPENING_FULL_FIXTURE})
     add_test(NAME FogTest COMMAND FogTest ${OPENING_FULL_FIXTURE})
 endif()
 add_executable(LightsTest scene/opening/LightsTest.cpp)
-target_sources(LightsTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Lights.cpp)
+target_sources(LightsTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Lights.cpp)
 target_link_libraries(LightsTest PRIVATE OpeningTestSupport)
 if(EXISTS ${OPENING_FULL_FIXTURE})
     add_test(NAME LightsTest COMMAND LightsTest ${OPENING_FULL_FIXTURE})
@@ -460,7 +460,7 @@ endif()
 
 # opening: flat
 add_executable(FlatTest scene/opening/FlatTest.cpp)
-target_sources(FlatTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Flat.cpp)
+target_sources(FlatTest PRIVATE ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Flat.cpp)
 target_link_libraries(FlatTest PRIVATE OpeningTestSupport ClockParity)
 set(OPENING_FLAT_FIXTURE ${OPENING_FIXTURES}/hddosd-110U-opening2-flat/opening.json)
 if(EXISTS ${OPENING_FLAT_FIXTURE} AND EXISTS ${OPENING_FULL_FIXTURE})
@@ -468,7 +468,7 @@ if(EXISTS ${OPENING_FLAT_FIXTURE} AND EXISTS ${OPENING_FULL_FIXTURE})
 endif()
 
 # opening: towers
-add_library(OpeningTowers STATIC ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Towers.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/TowerVu1.cpp)
+add_library(OpeningTowers STATIC ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Towers.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/TowerVu1.cpp)
 target_include_directories(OpeningTowers PUBLIC ${CMAKE_SOURCE_DIR}/Source)
 target_link_libraries(OpeningTowers PUBLIC ClockScene)
 target_compile_options(OpeningTowers PRIVATE -ffp-model=strict -ffp-contract=off)
@@ -566,8 +566,8 @@ else()
 endif()
 
 # opening: assembly
-add_library(OpeningScene STATIC ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Timeline.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Cubes.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Fog.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Lights.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Flat.cpp
-    ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Handoff.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/opening/Opening.cpp)
+add_library(OpeningScene STATIC ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Timeline.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Cubes.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Fog.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Lights.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Flat.cpp
+    ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Handoff.cpp ${CMAKE_SOURCE_DIR}/Source/Scene/Opening/Opening.cpp)
 target_include_directories(OpeningScene PUBLIC ${CMAKE_SOURCE_DIR}/Source)
 target_link_libraries(OpeningScene PUBLIC OpeningTowers)
 target_compile_options(OpeningScene PRIVATE -ffp-model=strict -ffp-contract=off)

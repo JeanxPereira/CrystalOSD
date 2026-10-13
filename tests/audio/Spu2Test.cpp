@@ -10,10 +10,10 @@
 
 #include "../Check.hpp"
 #include "FixtureReader.hpp"
-#include "Audio/spu2/Adpcm.hpp"
-#include "Audio/spu2/Gauss.hpp"
+#include "Audio/Spu2/Adpcm.hpp"
+#include "Audio/Spu2/Gauss.hpp"
 #include "Spu2Replay.hpp"
-#include "Audio/spu2/Spu2.hpp"
+#include "Audio/Spu2/Spu2.hpp"
 
 namespace fs = std::filesystem;
 

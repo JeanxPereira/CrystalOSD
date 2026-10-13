@@ -14,7 +14,7 @@
 #include "Render/Device.hpp"
 #include "App/NativeFrames.hpp"
 #include "Render/NativeRenderer.hpp"
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 
 namespace {
 

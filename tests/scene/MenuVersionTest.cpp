@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "SceneFixture.hpp"
-#include "Scene/Menus.hpp"
+#include "Scene/Menus/Menus.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

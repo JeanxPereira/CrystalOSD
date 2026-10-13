@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "Audio/driver/SnapshotBuilder.hpp"
+#include "Audio/Driver/SnapshotBuilder.hpp"
 
 namespace audio {
 namespace {

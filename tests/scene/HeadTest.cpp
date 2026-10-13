@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "SceneFixture.hpp"
-#include "Scene/FrameHead.hpp"
+#include "Scene/Clock/FrameHead.hpp"
 
 namespace {
 

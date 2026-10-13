@@ -8,9 +8,9 @@
 #include "../Check.hpp"
 #include <nlohmann/json.hpp>
 
-#include "Audio/data/HdBank.hpp"
-#include "Audio/data/SndImage.hpp"
-#include "Audio/data/SqSequence.hpp"
+#include "Audio/Data/HdBank.hpp"
+#include "Audio/Data/SndImage.hpp"
+#include "Audio/Data/SqSequence.hpp"
 
 namespace fs = std::filesystem;
 using assets::Bytes;

@@ -4,8 +4,8 @@
 #include <nlohmann/json.hpp>
 
 #include "../Check.hpp"
-#include "Scene/ClockDate.hpp"
-#include "Scene/ConsoleClock.hpp"
+#include "Scene/Clock/ClockDate.hpp"
+#include "Scene/Clock/ConsoleClock.hpp"
 
 int main(int argc, char** argv) {
     CHECK(argc == 2);

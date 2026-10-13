@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <string>
 
-#include "App/Screens.hpp"
+#include "App/Screens/Screens.hpp"
 
 #define CHECK(condition)                                                         \
     do {                                                                         \

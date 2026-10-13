@@ -12,9 +12,9 @@
 #include "OpeningRun.hpp"
 #include "Parity/Fixture.hpp"
 #include "Parity/FromScene.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ProgramImage.hpp"
-#include "Scene/opening/Opening.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Opening/Opening.hpp"
 
 namespace {
 

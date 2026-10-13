@@ -11,7 +11,7 @@
 #include "StageCompare.hpp"
 #include "StringCompare.hpp"
 #include "Parity/FromScene.hpp"
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

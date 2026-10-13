@@ -7,8 +7,8 @@
 #include "../../Check.hpp"
 #include "../SceneFixture.hpp"
 #include "OpeningFixture.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/opening/Fog.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Opening/Fog.hpp"
 
 namespace {
 

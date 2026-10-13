@@ -4,7 +4,7 @@
 
 #include "../Check.hpp"
 #include "SceneFixture.hpp"
-#include "Scene/Rods.hpp"
+#include "Scene/Clock/Rods.hpp"
 
 using json = nlohmann::json;
 using scene::RodPiece;

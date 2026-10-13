@@ -13,10 +13,10 @@
 #include "../SceneFixture.hpp"
 #include "OpeningFixture.hpp"
 #include "TowerCalls.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ProgramImage.hpp"
-#include "Scene/opening/TowerVu1.hpp"
-#include "Scene/opening/Towers.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Opening/TowerVu1.hpp"
+#include "Scene/Opening/Towers.hpp"
 
 namespace {
 

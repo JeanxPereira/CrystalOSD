@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "../Check.hpp"
-#include "Audio/driver/IopClock.hpp"
-#include "Audio/driver/Memory.hpp"
-#include "Audio/driver/State.hpp"
-#include "Audio/driver/Driver.hpp"
+#include "Audio/Driver/IopClock.hpp"
+#include "Audio/Driver/Memory.hpp"
+#include "Audio/Driver/State.hpp"
+#include "Audio/Driver/Driver.hpp"
 #include "Audio/SpuWrite.hpp"
 
 namespace fs = std::filesystem;

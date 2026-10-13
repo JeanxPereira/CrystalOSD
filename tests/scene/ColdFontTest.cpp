@@ -5,8 +5,8 @@
 
 #include "../Check.hpp"
 #include "ColdCompare.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/ColdFont.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Cold/ColdFont.hpp"
 
 namespace {
 

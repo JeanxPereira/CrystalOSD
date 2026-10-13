@@ -1,5 +1,5 @@
 #pragma once
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 
 namespace app {
 

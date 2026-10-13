@@ -16,12 +16,12 @@
 
 #include "Audio/EeSoundQueue.hpp"
 #include "Audio/LiveAudio.hpp"
-#include "Scene/Arithmetic.hpp"
-#include "Scene/Clock.hpp"
-#include "Scene/ColdStart.hpp"
+#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Clock/Clock.hpp"
+#include "Scene/Cold/ColdStart.hpp"
 #include "Scene/SceneInputs.hpp"
 #include "Scene/Sound.hpp"
-#include "Scene/opening/Opening.hpp"
+#include "Scene/Opening/Opening.hpp"
 
 namespace {
 

@@ -2,7 +2,7 @@
 #include <memory>
 
 #include "../../Check.hpp"
-#include "Scene/opening/Opening.hpp"
+#include "Scene/Opening/Opening.hpp"
 
 namespace {
 

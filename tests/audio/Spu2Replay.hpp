@@ -13,8 +13,8 @@
 #include <nlohmann/json.hpp>
 
 #include "FixtureReader.hpp"
-#include "Audio/spu2/Snapshot.hpp"
-#include "Audio/spu2/Spu2.hpp"
+#include "Audio/Spu2/Snapshot.hpp"
+#include "Audio/Spu2/Spu2.hpp"
 
 namespace audio::test {
 

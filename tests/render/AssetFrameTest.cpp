@@ -9,7 +9,7 @@
 #include "Assets/Resources.hpp"
 #include "Render/Device.hpp"
 #include "Render/NativeRenderer.hpp"
-#include "Scene/Clock.hpp"
+#include "Scene/Clock/Clock.hpp"
 #include "Scene/SceneInputs.hpp"
 
 namespace {

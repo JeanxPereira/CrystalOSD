@@ -11,8 +11,8 @@
 #include "Assets/Bytes.hpp"
 #include "Assets/Resources.hpp"
 #include "Audio/SpuWrite.hpp"
-#include "Audio/driver/Driver.hpp"
-#include "Audio/spu2/Spu2.hpp"
+#include "Audio/Driver/Driver.hpp"
+#include "Audio/Spu2/Spu2.hpp"
 
 namespace audio {
 
