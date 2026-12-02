@@ -559,6 +559,62 @@
   }
  },
  {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-9",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-bad",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-menus",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-pal",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-pal9",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-shade",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail_draw.mjs",
+  "capture": "hddosd-110U-browser-detail-draw-wide",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
   "verifier": "verify_browser_detail.mjs",
   "capture": "hddosd-110U-browser-detail-3",
   "env": {

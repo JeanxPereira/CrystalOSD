@@ -79,4 +79,4 @@ Then the option count's timers, doublewords at `0x2BA768 + 8i`, are 30 (verified
 
 - Kinds other than 16 and 17 (folders, applications, kinds 13 to 15 and 18) and the `0x10000` flag route (`0x2424B0`) are not opened by any capture; the model reports them as not covered.
 - PAL (`0x3706B0` set): the timers' 25 is read, not captured.
-- What the page draws, Copy, Delete, the 3D icon and the size job's own work: `References/readings/browser-detail-scout.md`.
+- What the page draws: `facts/browser-detail-draw.md`. Copy, Delete, the 3D icon and the size job's own work: `References/readings/browser-detail-scout.md`.
