@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 
+#include "App/Host/PanelConfig.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Menus/MenuTypes.hpp"
 
@@ -46,5 +47,7 @@ struct PanelInfo {
 };
 
 void drawPanel(PanelState& state, const PanelInfo& info);
+PanelConfig lastingOf(const PanelState& state);
+void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts);
 
 }  // namespace app

@@ -113,6 +113,12 @@ std::filesystem::path resourceFolder(const Options& options) {
     return (base ? std::filesystem::path(base) : std::filesystem::current_path()) / "resources";
 }
 
+// The debug panel's lasting choices: CrystalOSD.cfg beside the executable.
+std::filesystem::path panelConfigPath() {
+    const char* base = SDL_GetBasePath();
+    return (base ? std::filesystem::path(base) : std::filesystem::current_path()) / "CrystalOSD.cfg";
+}
+
 std::vector<uint8_t> fileOrEmpty(const std::filesystem::path& path) {
     std::error_code error;
     return std::filesystem::is_regular_file(path, error) ? assets::readFile(path) : std::vector<uint8_t>{};
@@ -394,7 +400,16 @@ int main(int argc, char** argv) {
         }
 
         app::PanelState panel;
-        panel.mute = options.mute;
+        const std::filesystem::path panelConfig = !golden && !options.noSave && options.soak == 0 && !options.smoke ? panelConfigPath() : std::filesystem::path{};
+        if (!panelConfig.empty()) {
+            try {
+                app::restore(panel, app::readPanelConfig(panelConfig), device.sampleCounts());
+            } catch (const std::exception& error) {
+                core::log(core::Level::Warn, core::Subsystem::App, "{}; the panel starts from its defaults", error.what());
+            }
+        }
+        if (options.mute) panel.mute = true;
+        app::PanelConfig savedPanel = app::lastingOf(panel);
         app::PanelInfo info;
         info.sampleCounts = device.sampleCounts();
         system_clock::duration offset{};
@@ -1027,6 +1042,14 @@ int main(int argc, char** argv) {
             ImGui::NewFrame();
             app::drawPanel(panel, info);
             ImGui::Render();
+            if (!panelConfig.empty() && !ImGui::IsAnyItemActive() && app::lastingOf(panel) != savedPanel) {
+                savedPanel = app::lastingOf(panel);
+                try {
+                    app::writePanelConfig(panelConfig, savedPanel);
+                } catch (const std::exception& error) {
+                    core::log(core::Level::Warn, core::Subsystem::App, "{}", error.what());
+                }
+            }
 
             if (font && frame.textureSet != scene::TextureSet::Opening) renderer.setGlyphCache(*font, frame);
             auto context = device.beginFrame();

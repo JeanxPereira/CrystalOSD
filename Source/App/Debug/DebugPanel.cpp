@@ -73,4 +73,17 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
     ImGui::End();
 }
 
+PanelConfig lastingOf(const PanelState& state) {
+    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), state.tvAspect, state.mute, state.volume};
+}
+
+void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts) {
+    state.resolution = static_cast<Resolution>(config.resolution);
+    state.samples = (sampleCounts & config.samples) ? config.samples : 1;
+    state.shown = static_cast<scene::TargetName>(config.shown);
+    state.tvAspect = config.tvAspect;
+    state.mute = config.mute;
+    state.volume = config.volume;
+}
+
 }  // namespace app

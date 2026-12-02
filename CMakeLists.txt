@@ -168,7 +168,7 @@ target_include_directories(ClockAssets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source
 include(cmake/Audio.cmake)
 
 add_library(ClockInput STATIC Source/App/Host/Input.cpp Source/App/Screens/Screens.cpp)
-add_library(HostInputs STATIC Source/App/Host/HostInputs.cpp Source/App/Host/SettingsStore.cpp)
+add_library(HostInputs STATIC Source/App/Host/HostInputs.cpp Source/App/Host/SettingsStore.cpp Source/App/Host/PanelConfig.cpp)
 target_include_directories(HostInputs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 target_link_libraries(HostInputs PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(ClockInput PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)

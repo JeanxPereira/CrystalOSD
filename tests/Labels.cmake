@@ -1,6 +1,6 @@
 set(CLOCK_AREA_RULES
     "audio|^Audio"
-    "cold|^Cold|^HostInputsTest$"
+    "cold|^Cold|^HostInputsTest$|^PanelConfigTest$"
     "assets|^Assets|^AssetFrameTest$|^AppMissingAssetsTest$"
     "opening|Opening|Tower|^TimelineTest$|^FogTest$|^LightsTest$|^FlatTest$|^HandoffTest$|^ClockEntryTest$|^Vu0Test$|^BootChainTest$|^PendingTowers"
     "menus|Menu|^ScreensTest$|^InputTest$|^CubesTest|^ParityEnter$|^ParityBack$"
