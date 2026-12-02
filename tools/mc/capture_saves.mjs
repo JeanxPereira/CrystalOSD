@@ -3,7 +3,7 @@
 // (Cross), records the verifier's probes while the job runs and the pad script presses keys, waits until the job is
 // idle and snapshots the page. The image is copied next to the trace as <name>.ps2 (the verifier reads the icon.sys
 // bytes from it) and every card is put back as it was.
-//   node References/scripts/with_emulator.mjs node tools/mc/capture_saves.mjs --image <file.ps2> --name hddosd-110U-browser-saves-3 [--frames 112] [--settle 40] [--writes '[{"frame":7,"address":"0x17c0020","hex":"2e00"}]']
+//   node References/scripts/with_emulator.mjs node tools/mc/capture_saves.mjs --image <file.ps2> --name hddosd-110U-browser-saves-3 [--frames 112] [--settle 40] [--writes '[{"frame":7,"address":"0x17c0020","hex":"2e00"}]'] [--verifier verify_browser_detail.mjs] [--pad '[...]']
 import { Client } from 'file:///D:/CodingProjects/Watson/Server/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';
 import { StdioClientTransport } from 'file:///D:/CodingProjects/Watson/Server/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js';
 import fs from 'node:fs';
@@ -18,7 +18,8 @@ const name = option('name');
 if (!image || !name) throw new Error('--image and --name are required');
 process.env.CLOCK_BUILD = 'hdd';
 const { mergeProbes } = await import('../../References/lib/trace.mjs');
-const probes = mergeProbes((await import('../../References/scripts/verify_browser_saves.mjs')).PROBES);
+const VERIFIER = option('verifier', 'verify_browser_saves.mjs');
+const probes = mergeProbes((await import(`../../References/scripts/${VERIFIER}`)).PROBES);
 
 const RUNTIME = process.env.WATSON_RUNTIME ?? 'D:/CodingProjects/Watson/Runtime';
 const CAPTURES = process.env.CRYSTALOSD_CAPTURES ?? `${RUNTIME}/captures`;

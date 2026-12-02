@@ -1,5 +1,26 @@
 [
  {
+  "verifier": "measure_cold_config_items.mjs",
+  "files": [
+   "hddosd-110U-cold-items-session.writes.json"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "measure_cold_menu_leaves.mjs",
+  "files": [
+   "hddosd-110U-cold-menu-session.writes.json"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "measure_cold_records.mjs",
+  "files": [
+   "hddosd-110U-cold-records-session.writes.json"
+  ],
+  "env": {}
+ },
+ {
   "verifier": "model_aspect.mjs",
   "capture": "hddosd-110U-pal-whole2-aspect2",
   "env": {
@@ -538,6 +559,27 @@
   }
  },
  {
+  "verifier": "verify_browser_detail.mjs",
+  "capture": "hddosd-110U-browser-detail-3",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail.mjs",
+  "capture": "hddosd-110U-browser-detail-bad",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_detail.mjs",
+  "capture": "hddosd-110U-browser-detail-formats",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
   "verifier": "verify_browser_saves.mjs",
   "capture": "hddosd-110U-browser-saves-1",
   "env": {
@@ -789,6 +831,200 @@
   "env": {
    "CLOCK_BUILD": "rom",
    "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_clock_write.mjs",
+  "capture": "hddosd-110U-adjust-write",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_clock_write.mjs",
+  "capture": "hddosd-110U-adjust-write-summer",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_clock_write.mjs",
+  "capture": "hddosd-110U-adjust-write-zone",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_camera.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_camera.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_camera.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_camera.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_cold_config.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_font.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_font.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_interpreter.mjs",
+  "capture": "hddosd-110U-cold-init-ntsc",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_interpreter.mjs",
+  "capture": "hddosd-110U-cold-init-pal",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_interpreter.mjs",
+  "capture": "rom-0230A-cold-init-ntsc",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_cold_interpreter.mjs",
+  "capture": "rom-0230E-cold-init-pal",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_ramps.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_ramps.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_ramps.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_ramps.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_cold_rand_chain.mjs",
+  "files": [
+   "hddosd-110U-cold-rand-direct.rand.json",
+   "hddosd-110U-cold-rand-opening.rand.json",
+   "hddosd-110U-cold-rand-history.rand.json"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_cold_state.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_state.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_state.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_cold_time.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_time.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_cold_time.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_cold_time.mjs",
+  "files": [],
+  "env": {
+   "CLOCK_BUILD": "rom"
   }
  },
  {
@@ -5676,6 +5912,27 @@
   "env": {}
  },
  {
+  "verifier": "verify_sound_chain_timeline.mjs",
+  "files": [
+   "hddosd-110U-sound-boot-a.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_chain_timeline.mjs",
+  "files": [
+   "hddosd-110U-sound-chain-spu.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_chain.mjs",
+  "capture": "hddosd-110U-sound-chain",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
   "verifier": "verify_sound_clock_senders.mjs",
   "capture": "hddosd-110U-sound-clock-boot",
   "env": {
@@ -5847,6 +6104,13 @@
  },
  {
   "verifier": "verify_sound_ee_queue.mjs",
+  "capture": "hddosd-110U-sound-chain",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_sound_ee_queue.mjs",
   "capture": "hddosd-110U-sound-ee-boot",
   "env": {
    "CLOCK_BUILD": "hdd"
@@ -5872,6 +6136,48 @@
   "env": {
    "CLOCK_BUILD": "rom"
   }
+ },
+ {
+  "verifier": "verify_sound_effects.mjs",
+  "files": [
+   "hddosd-110U-sound-bad-effect.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_effects.mjs",
+  "files": [
+   "hddosd-110U-sound-boot-b.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_effects.mjs",
+  "files": [
+   "hddosd-110U-sound-fx-steal.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_expand.mjs",
+  "capture": "hddosd-110U-sound-expand-image",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_sound_expand.mjs",
+  "capture": "rom-0230A-sound-expand-image",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_sound_init.mjs",
+  "files": [
+   "hddosd-110U-sound-boot-a.spu.jsonl"
+  ],
+  "env": {}
  },
  {
   "verifier": "verify_sound_menu_senders.mjs",
@@ -5955,6 +6261,16 @@
  },
  {
   "verifier": "verify_sound_menu_senders.mjs",
+  "capture": "hddosd-110U-sound-menu-cross-mode-write",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=0"
+  ]
+ },
+ {
+  "verifier": "verify_sound_menu_senders.mjs",
   "capture": "hddosd-110U-sound-menu-cursor",
   "env": {
    "CLOCK_BUILD": "hdd"
@@ -6005,6 +6321,16 @@
  },
  {
   "verifier": "verify_sound_menu_senders.mjs",
+  "capture": "hddosd-110U-sound-menu-square-menu",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=0"
+  ]
+ },
+ {
+  "verifier": "verify_sound_menu_senders.mjs",
   "capture": "hddosd-110U-sound-menu-version",
   "env": {
    "CLOCK_BUILD": "hdd"
@@ -6035,61 +6361,136 @@
  },
  {
   "verifier": "verify_sound_menu_senders.mjs",
-  "capture": "hddosd-110U-sound-menu-square-menu",
+  "capture": "hddosd-110U-sound-menu-version-subpage-probes",
   "env": {
    "CLOCK_BUILD": "hdd"
   },
   "args": [
-   "sounds=0"
+   "sounds=4"
   ]
  },
  {
-  "verifier": "verify_sound_menu_senders.mjs",
-  "capture": "hddosd-110U-sound-menu-cross-mode-write",
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-6a",
   "env": {
    "CLOCK_BUILD": "hdd"
   },
   "args": [
-   "sounds=0"
+   "sounds=2"
   ]
  },
  {
-  "verifier": "verify_sound_effects.mjs",
-  "files": [
-   "hddosd-110U-sound-bad-effect.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_effects.mjs",
-  "files": [
-   "hddosd-110U-sound-boot-b.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_effects.mjs",
-  "files": [
-   "hddosd-110U-sound-fx-steal.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_expand.mjs",
-  "capture": "hddosd-110U-sound-expand-image",
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-6c",
   "env": {
    "CLOCK_BUILD": "hdd"
-  }
+  },
+  "args": [
+   "sounds=3"
+  ]
  },
  {
-  "verifier": "verify_sound_expand.mjs",
-  "capture": "rom-0230A-sound-expand-image",
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-6e",
   "env": {
-   "CLOCK_BUILD": "rom"
-  }
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=3"
+  ]
  },
  {
-  "verifier": "verify_sound_init.mjs",
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-6f",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-72",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-73",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-disc-74",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-forced",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-go-wait",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=3"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-illegal",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-intro",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_opening_senders.mjs",
+  "capture": "hddosd-110U-sound-opening-ready-b",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  },
+  "args": [
+   "sounds=2"
+  ]
+ },
+ {
+  "verifier": "verify_sound_ramp.mjs",
   "files": [
    "hddosd-110U-sound-boot-a.spu.jsonl"
   ],
@@ -6098,7 +6499,7 @@
  {
   "verifier": "verify_sound_ramp.mjs",
   "files": [
-   "hddosd-110U-sound-boot-a.spu.jsonl"
+   "hddosd-110U-sound-chain-spu.spu.jsonl"
   ],
   "env": {}
  },
@@ -6121,6 +6522,13 @@
   "files": [
    "hddosd-110U-sound-boot-a.spu.jsonl",
    "hddosd-110U-sound-boot-b.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_scenario.mjs",
+  "files": [
+   "hddosd-110U-sound-chain-spu.spu.jsonl"
   ],
   "env": {}
  },
@@ -6280,6 +6688,13 @@
   "verifier": "verify_sound_trace.mjs",
   "files": [
    "hddosd-110U-sound-boot-b.spu.jsonl"
+  ],
+  "env": {}
+ },
+ {
+  "verifier": "verify_sound_trace.mjs",
+  "files": [
+   "hddosd-110U-sound-chain-spu.spu.jsonl"
   ],
   "env": {}
  },
@@ -7186,399 +7601,5 @@
    "CLOCK_BUILD": "rom",
    "CLOCK_VIDEO": "pal"
   }
- },
- {
-  "verifier": "verify_cold_ramps.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_ramps.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_ramps.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_cold_ramps.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_time.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_time.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_time.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_cold_time.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_camera.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_camera.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_camera.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_cold_camera.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "measure_cold_config_items.mjs",
-  "files": [
-   "hddosd-110U-cold-items-session.writes.json"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_cold_font.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_font.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "measure_cold_menu_leaves.mjs",
-  "files": [
-   "hddosd-110U-cold-menu-session.writes.json"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_cold_rand_chain.mjs",
-  "files": [
-   "hddosd-110U-cold-rand-direct.rand.json",
-   "hddosd-110U-cold-rand-opening.rand.json",
-   "hddosd-110U-cold-rand-history.rand.json"
-  ],
-  "env": {}
- },
- {
-  "verifier": "measure_cold_records.mjs",
-  "files": [
-   "hddosd-110U-cold-records-session.writes.json"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_cold_state.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_state.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_state.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_cold_config.mjs",
-  "files": [],
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_interpreter.mjs",
-  "capture": "hddosd-110U-cold-init-ntsc",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_cold_interpreter.mjs",
-  "capture": "hddosd-110U-cold-init-pal",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_cold_interpreter.mjs",
-  "capture": "rom-0230A-cold-init-ntsc",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_cold_interpreter.mjs",
-  "capture": "rom-0230E-cold-init-pal",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-intro",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-illegal",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-forced",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-ready-b",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-6a",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-6c",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=3"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-6e",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=3"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-6f",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-72",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-73",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-disc-74",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=2"
-  ]
- },
- {
-  "verifier": "verify_sound_opening_senders.mjs",
-  "capture": "hddosd-110U-sound-opening-go-wait",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=3"
-  ]
- },
- {
-  "verifier": "verify_clock_write.mjs",
-  "capture": "hddosd-110U-adjust-write",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_clock_write.mjs",
-  "capture": "hddosd-110U-adjust-write-summer",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_clock_write.mjs",
-  "capture": "hddosd-110U-adjust-write-zone",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_sound_chain.mjs",
-  "capture": "hddosd-110U-sound-chain",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_sound_ee_queue.mjs",
-  "capture": "hddosd-110U-sound-chain",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_sound_chain_timeline.mjs",
-  "files": [
-   "hddosd-110U-sound-chain-spu.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_chain_timeline.mjs",
-  "files": [
-   "hddosd-110U-sound-boot-a.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_ramp.mjs",
-  "files": [
-   "hddosd-110U-sound-chain-spu.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_scenario.mjs",
-  "files": [
-   "hddosd-110U-sound-chain-spu.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_trace.mjs",
-  "files": [
-   "hddosd-110U-sound-chain-spu.spu.jsonl"
-  ],
-  "env": {}
- },
- {
-  "verifier": "verify_sound_menu_senders.mjs",
-  "capture": "hddosd-110U-sound-menu-version-subpage-probes",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  },
-  "args": [
-   "sounds=4"
-  ]
  }
 ]

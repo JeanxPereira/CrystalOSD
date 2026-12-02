@@ -45,6 +45,7 @@ Rules for a page here:
 | `sound-events.md` | Which code queues which sound command on the EE (menus, System Configuration, Square, Version page, clock start and set-up, disc change, opening): command, arguments, return address, frame; the command ring, the drain, the `0x6300` dedup, the `0x60D0` ramp, the boot chain from power-on, `a3` of `0x6300` |
 | `hddosd-boot.md` | Why HDD OSD would not start in the emulator, and how it is started here |
 | `browser-saves.md` | The Browser's save grid on a memory card page: the directory copy, filter, sort, window, per-record icon.sys and icon file checks, the error record, the title rules and the busy gate (HDD OSD 1.10U) |
+| `browser-detail.md` | Opening a save's detail page with Triangle: the page words, the date through the zone and the date and time formats, the size request, the title, background colours, light rewrite and icon block copies, the option table, timers and vectors (HDD OSD 1.10U) |
 | `data/rod-mesh.json` | The rod's mesh from the HDD OSD file: 16 faces; equal in both builds |
 
 Measured pages about ROM 2.30 live with the instrument: `Watson/docs/findings/`.
@@ -82,7 +83,7 @@ and the disc-state senders.
 
 Not in the app yet:
 - The Browser: the native shell, page chrome, device row, card image and icons are on the branch
-  `feat/browser`; the save grid of a card page is in `browser-saves.md`; Copy and Delete are not started.
+  `feat/browser`; the save grid of a card page is in `browser-saves.md`, the opening of a save's detail page in `browser-detail.md`; the detail page's draw, Copy and Delete are not started.
 - The Options dialog; the front page of a Version row with sub-rows; the row-enter sound and the
   sub-page sound (`0x6300` with 4 and `0xA`).
 - Sounds not wired or not measured: the Browser's own sounds, the Options dialog, the IOP spacing
