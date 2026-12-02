@@ -83,7 +83,7 @@ and the disc-state senders.
 
 Not in the app yet:
 - The Browser: the native shell, page chrome, device row, card image and icons are on the branch
-  `feat/browser`; the save grid of a card page is in `browser-saves.md`, the opening of a save's detail page in `browser-detail.md`; the detail page's draw, Copy and Delete are not started.
+  `feat/browser`; the save grid of a card page is in `browser-saves.md`, the opening of a save's detail page in `browser-detail.md` (its date, title, colours, options and timers computed by `Scene/Browser/Detail`, not yet reached by any input); the detail page's draw, Copy, Delete, size and 3D icon are not started.
 - The Options dialog; the front page of a Version row with sub-rows; the row-enter sound and the
   sub-page sound (`0x6300` with 4 and `0xA`).
 - Sounds not wired or not measured: the Browser's own sounds, the Options dialog, the IOP spacing

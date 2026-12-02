@@ -17,17 +17,17 @@ int32_t monthLength(int32_t row, int32_t month) {
     return kMonths[row][month];
 }
 
-int64_t zoned(int64_t seconds, uint32_t settings) {
-    const ConsoleZone zone = zoneOf(settings);
-    const int64_t t = seconds - int64_t(kBaseZone) * 60 + int64_t(zone.minutes) * 60;
-    return zone.summer ? t + 3600 : t;
-}
-
 int32_t daysIn(int32_t y, int32_t month) {
     if (month == 2) return y % 400 == 0 ? 29 : y % 100 == 0 ? 28 : (y & 3) == 0 ? 29 : 28;
     return monthLength(0, month - 1);
 }
 
+}
+
+int64_t zoned(int64_t seconds, uint32_t settings) {
+    const ConsoleZone zone = zoneOf(settings);
+    const int64_t t = seconds - int64_t(kBaseZone) * 60 + int64_t(zone.minutes) * 60;
+    return zone.summer ? t + 3600 : t;
 }
 
 int64_t secondsOf(int32_t y, int32_t mo, int32_t d, int32_t h, int32_t mi, int32_t s) {

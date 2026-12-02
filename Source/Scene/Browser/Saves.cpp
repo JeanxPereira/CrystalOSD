@@ -12,6 +12,7 @@ constexpr uint32_t kModeDirectory = 0x20;
 constexpr uint32_t kModeLocked = 0x1000;
 constexpr size_t kIconSysMinimum = 964;
 constexpr size_t kNameFields[] = {260, 324, 388};
+constexpr size_t kBackgroundAt = 16;
 constexpr size_t kTitleAt = 192;
 constexpr size_t kTitleBytes = 64;
 constexpr size_t kIconNameBytes = 32;
@@ -211,6 +212,7 @@ SaveRecord errorRecord(SaveRecord r, int32_t infoHalf470) {
     r.modelled = true;
     r.kind = kSaveKindError;
     r.messageId = kCorruptedDataId;
+    r.picture = kErrorPicture;
     r.lineBreak = 0;
     setup(r, 0, infoHalf470);
     return r;
@@ -321,6 +323,8 @@ SaveRecord makeRecord(const SaveEntry& entry, const SaveFileReader& files) {
     r.kind = kSaveKindSave;
     r.title = title.text;
     r.lineBreak = title.lineBreak;
+    r.transparency = static_cast<int16_t>(b[12] | b[13] << 8);
+    for (size_t i = 0; i < r.background.size(); ++i) r.background[i] = le32(b, kBackgroundAt + 4 * i);
     setup(r, half4, half470);
     return r;
 }

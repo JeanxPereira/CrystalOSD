@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -29,6 +30,7 @@ constexpr int32_t kSaveWindow = 20;
 constexpr int32_t kSaveKindError = 16;
 constexpr int32_t kSaveKindSave = 17;
 constexpr int32_t kCorruptedDataId = 57;
+constexpr int32_t kErrorPicture = 11;
 
 struct SaveList {
     std::vector<SaveEntry> kept;
@@ -48,6 +50,9 @@ struct SaveRecord {
     int32_t lines = 1;
     int32_t group = 0;
     int32_t flags = 0;
+    int32_t picture = -1;
+    int32_t transparency = 0;
+    std::array<int32_t, 16> background{};
 };
 
 using SaveFileReader = std::function<std::optional<std::vector<uint8_t>>(const std::string& save, const std::string& file)>;
