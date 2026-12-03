@@ -66,7 +66,7 @@ The probes are the entries of `0x251C10` (enable), `0x251CA8` (disable), `0x251C
 - The strings: the first is the record's text at `+0xBC`, up to 48 bytes and its NUL. When the word `+0x128` is 2, the text is cut at `+0x12C` bytes, and the second string is up to 48 bytes from `+0xBC + (+0x12C)`; otherwise the second is empty. Verified: one string in 199 frames of the long capture and 37 of the rec capture; two strings in 30 and 20.
 - The colour is style 1, alpha `trunc(128 * (base - c) / base)`, 0 when that is negative (base 15, or 12 on PAL).
 - The size is the first of the table `0x2BD140` from index 2 up to 7 at which both strings measure below the area width. The area is `x = half(width) + 8`, width `width - 24 - x`. Each string is right-aligned at `x + width - measure`, at `y = 31 + s3` and `45 + s3` (`s3` is -14 when the aspect word is 1), scaled on PAL by `0x36FDA4`. The second string is placed even when it is empty.
-- The kinds `0x11` and `0x12` use the line path instead: the scale `0x36FDB4` and the measures at `0x2140C8`, `0x24D7A8`. No capture has these kinds (Open).
+- The kinds `0x11` and `0x12` use the line path instead: the scale `0x36FDB4` and the measures at `0x2140C8`, `0x24D7A8`. A memory card save is kind `0x11` (17), so every capture that draws a save's title takes this path (*verified*).
 
 Verified kinds: 17 in every capture except bad, which has 16 (one string).
 
@@ -111,7 +111,7 @@ Kilobytes observed in the captures' title frames, with the text compared in the 
 - **Card lines with a second line or a count above 2** (`0x370974` not 0, `0x370970` above 2): not modelled; the script stops on them.
 - **Left title falling by `0x370460` = 1**: read, not exercised. Left title in view mode 1 and 3: `facts/browser-chrome.md` covers mode 1; mode 3 is not modelled.
 - **Right title with the byte `0x370761` set** (nothing drawn, no call): read, not exercised by any capture.
-- **Right title kinds `0x11` and `0x12`** (the line path, scale `0x36FDB4`): read, not exercised; no capture has them.
+- **Right title kind `0x12`** (the line path, scale `0x36FDB4`): read, not exercised; kind `0x11` is the save.
 - **Right title in view modes other than 2**: not modelled.
 - **Language**: the verifier reads the string table from `0x371818` through `languageOf`; no capture in this set varies that word, so only the table of the language the captures carry is checked. Non-English strings and their guide x table entries are not checked.
 - **Label text of slot 3** from the cached label `0x370B9C`: the pointer is verified, the text is the console's draw, not recomputed.

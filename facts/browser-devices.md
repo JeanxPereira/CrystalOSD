@@ -94,14 +94,14 @@ The item order is the HDD item (HDD OSD only), then the slots 0..7 with type != 
 
 Left and Right on a page without scrolling, NTSC:
 
-- Left moves the cursor to `cursor - 1` unless `cursor == first`; at the first item of the root page (device 0) it stays. Right moves to `cursor + 1` unless `cursor >= min(recCount, listCount) - 1`; at the last item it stays.
+- Left moves the cursor to `cursor - 1` unless the cursor is at the floor `0x3709A0` (0 on the root page and on every captured page, where it equals the window's first item); at the floor of the root page (device 0) it stays. On a card page the floor is where Left and Up leave the page, and the window scrolls at its first item: `browser-save-cursor.md`. Right moves to `cursor + 1` unless `cursor >= min(recCount, listCount) - 1`; at the last item it stays.
 - A move sends `(0x6300, 1, 6)` with return address `0x254F54` (ROM `0x5200` with `0x24EB68`); the move is stored at `0x254D28` / `0x254DC0` and the send is at `0x254F4C` (ROM `0x24EB60`, *read*). A blocked move sends nothing.
 
 Compared frames (`verify_browser_devices.mjs`, sections `cursor` and `sound`; each compared frame checks cursor and sound together; the real moves are 4 on the blank capture, 1 on formatted, 1 on format-no, 2 on ROM): `hddosd-110U-browser-devices-blank` 353 (the Left at the first item and the Right at the last item are blocked and send nothing; the three-item root page gives the cursor path 0, 1, 2), `hddosd-110U-browser-devices-formatted` 669, `hddosd-110U-browser-format-no` 746, `rom-0230A-browser-devices-blank` 347.
 
 Not modelled: frames with a Cross, Circle or Triangle edge (`0x70`), Up, Down, scrolling, mode 2 and PAL (the verifier counts them as `unmodelledFrames`, each with an edge key present: 2 on formatted, 3 on format-no, 0 on the blank captures), and Left at the first item of a non-root page (the page-leave availability 3, *read*).
 
-Left availability (*read*): cursor above first gives 1 (2 at the scroll top); cursor equal to first gives 3 when the page is not the root and not in mode 2, else 0. Right: cursor below count-1 gives 1 (2 at scroll top + 0x13), else 0 (1 in mode 2). The sound gate `0x24E090` calls the enqueue `0x200C00` unless device 0xA is current, except when the view mode word `0x3706F8` is 3 or is 2 with `0x370460` equal to 2; the ROM wrapper `0x247BC8` has another condition (it returns when `[0x1F0CE0]` is nonzero, else jumps to the enqueue `0x200BE8`). A Left that leaves the page (availability 3) and Up also reach the same sound call. *Read*.
+Left availability (*verified* on card pages by `verify_browser_save_cursor.mjs`, `browser-save-cursor.md`): cursor above the floor `0x3709A0` gives 1, or 2 when it is the window's first item; cursor at the floor gives 3 when the device is not 0 and `0x3706D0` is not 2, else 0. Right: cursor below count-1 gives 1 (2 at scroll top + 0x13), else 0 (1 in mode 2). The sound gate `0x24E090` calls the enqueue `0x200C00` unless device 0xA is current, except when the view mode word `0x3706F8` is 3 or is 2 with `0x370460` equal to 2; the ROM wrapper `0x247BC8` has another condition (it returns when `[0x1F0CE0]` is nonzero, else jumps to the enqueue `0x200BE8`). A Left that leaves the page (availability 3) and Up also reach the same sound call. *Read*.
 
 ## 8. The Format dialog
 

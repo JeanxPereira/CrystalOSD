@@ -783,6 +783,167 @@
   }
  },
  {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-c3",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-c3pal",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-circle",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-circle2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-circle3",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-circle4",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-detail",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-floor",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-gates",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-kinds",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-pal",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-palleave",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-scroll",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-scroll2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-short3",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-short9",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-step0",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-step0pal",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-tail18",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-tail22",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-tail22d",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-tail26",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-up2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
   "verifier": "verify_browser_saves.mjs",
   "capture": "hddosd-110U-browser-saves-1",
   "env": {

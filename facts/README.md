@@ -49,6 +49,7 @@ Rules for a page here:
 | `browser-detail-draw.md` | The detail page's draw: the page counter, background blend and gradient, the shade box, the text alpha, the page name with its ellipsis, the title's size and lines, the date, the size forms, the option rows, PAL rows (HDD OSD 1.10U) |
 | `browser-detail-input.md` | The detail page's input: Triangle on the grid and its gate, the page while it ramps and closes, Up and Down with the row timers, Cross into an option state, Circle closing (HDD OSD 1.10U) |
 | `browser-detail-chrome.md` | The detail page's chrome in the master draw: the guide ramp and its step doubling, the left title's alpha and name, the free-space line and memory card lines, the right title, the button guide and its labels, the free-space text (HDD OSD 1.10U) |
+| `browser-save-cursor.md` | The save grid cursor on a memory card page (view mode 1): the gates, each direction's availability, the moves and scroll, the refill call, the slide ease, the appear counter, the cursor restored on entering and stored on leaving, the cursor kept across the detail page, the right title's alpha, the guide slots 2 and 3, the repeat cadence (HDD OSD 1.10U) |
 | `data/rod-mesh.json` | The rod's mesh from the HDD OSD file: 16 faces; equal in both builds |
 
 Measured pages about ROM 2.30 live with the instrument: `Watson/docs/findings/`.
@@ -86,7 +87,7 @@ and the disc-state senders.
 
 Not in the app yet:
 - The Browser: the native shell, page chrome, device row, card image and icons are on the branch
-  `feat/browser`; the save grid of a card page is in `browser-saves.md`, the opening of a save's detail page in `browser-detail.md` (its date, title, colours, options and timers computed by `Scene/Browser/Detail`, not yet reached by any input) its draw in `browser-detail-draw.md` and its input in `browser-detail-input.md` (`Scene/Browser/DetailDraw` and `DetailInput`: Triangle opens the first save of a card, Up and Down move, Circle closes; Cross and the option menus are not ported, the size stays "Counting..."); Copy, Delete, the size job and the 3D icon are not started.
+  `feat/browser`; the save grid of a card page is in `browser-saves.md`, the opening of a save's detail page in `browser-detail.md` (its date, title, colours, options and timers computed by `Scene/Browser/Detail`, not yet reached by any input) its draw in `browser-detail-draw.md` and its input in `browser-detail-input.md` (`Scene/Browser/DetailDraw` and `DetailInput`: Triangle opens the selected save, Up and Down move, Circle closes; Cross and the option menus are not ported, the size stays "Counting..."); the save grid cursor in `browser-save-cursor.md` (`Scene/Browser/Devices`: the four directions, the scroll and slide, the appear counter, the cursor kept per card, the right title; the held-direction repeat, leaving the page at the floor and the 3D icon are not ported); Copy, Delete and the size job are not started.
 - The Options dialog; the front page of a Version row with sub-rows; the row-enter sound and the
   sub-page sound (`0x6300` with 4 and `0xA`).
 - Sounds not wired or not measured: the Browser's own sounds, the Options dialog, the IOP spacing
