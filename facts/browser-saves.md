@@ -71,9 +71,10 @@ The model sorts types 2 and 6. Only type 2 is compared with the console (Open).
 
 - The entry pointer is `0x472900 + 284*keep[rec]` (the rec-th kept entry).
 - The record's flag word `+0x90` has bit 2 clear on every captured record (verified, `icon.step`); the step's skip for a set bit is *read* only.
-- The path builder `0x23F6F8` writes `"/" + name` into its buffer (`a1`, 64 bytes), then the record's path at `+0x1C0`. Its arguments: `a0` slot (0 on every capture), `a2` record `+0x140`, `a3` the step's word at `+4`, `t0` type, `t1` mode.
+- The step (`0x24ABE8`, *read*) writes `"/"` at `0x004727C0` and copies the entry's name after it (from `0x004727C1`, at most `0x100` bytes; the write is at `0x24AC64`), then calls the path builder `0x23F6F8` with `a0` the card number (word `0x0037062C`, 0 on every capture), `a1` = `0x004727C0`, `a2` record `+0x140`, `a3` the name index (word `0x00370640`, 0 on the grid), `t0` the type (word `0x00370634`, 2 on every capture) and `t1` the entry's mode. The builder copies the dir into the request block at `0x470EE0` (*read*). The request's card, dir, index, type and mode are verified on every request by `verify_browser_save_icon_load.mjs` (`browser-save-icon-load.md`, section 1).
 - Route. When the type is 1, 3, 5 or 7, or the mode has bit 0x1000, the icon.sys is not read; the handler is called with a result in -5..-3 (the error record, section 8). The 0x1000 capture reaches this (`icon.route.error`); types 1, 3, 5 and 7 are *read* only, no capture has them.
-- Otherwise the icon.sys is read by `0x23F4B8`: size `0x370B20` (equal to the file length), mode `0x470EE8` (equal to the entry mode), slot `0x470EF0` (0), and the bytes in `0x017C0000` equal to the file. The verifier reads the file from the card's directory `name`, `icon.sys`. An entry whose mode lacks 0x20 (not a directory), a name matching `B[IEA]DATA-SYSTEM`, or a name starting "BI" is not covered (no capture has one).
+- Otherwise the icon.sys is read by `0x23F4B8`: size `0x370B20` (equal to the file length), mode `0x470EE8` (equal to the entry mode), card number `0x470EF0` (0; the request's `+0x10`, also `+0x14`, the word that `"mc%d"` formats), and the bytes in `0x017C0000` equal to the file. The verifier reads the file from the card's directory `name`, `icon.sys`. An entry whose mode lacks 0x20 (not a directory), a name matching `B[IEA]DATA-SYSTEM`, or a name starting "BI" is not covered (no capture has one).
+- The icon slot of the file is the request's `+4` (`0x470EE4`), set on a miss (the path has no entry in the slot table): verified on 44 of 44 misses by `verify_browser_save_icon_load.mjs`; the hit path does not check it. The slot table, the read and the completion are on `browser-save-icon-load.md`, sections 3 to 5.
 
 ## 6. The icon.sys parse (0x23E768) and its fields
 
@@ -93,7 +94,7 @@ After a result of 1 the fields are written to the record's icon info (`0x140 + â
 - the dwords, bytes `+16` to `+191` (176 bytes), raw to iconinfo+0x480 (their meaning is Open);
 - iconinfo+0xC is -1 and iconinfo+8 is 0 (the kind selector, section 8).
 
-The icon file name is the 32-byte field at `+260` (stopped at the first NUL). The icon file is read by `0x23E578`: its size goes to `0x370B20` and its first 0x200 bytes to `0x017C0000` (`icon.ico.read`: the 13 icon files of the icons capture and the one of the bad capture were read, the 3 icon.sys with an empty name field were not).
+The icon file name is the 32-byte field at `+260` (stopped at the first NUL). The icon file is read by its own load (`browser-save-icon-load.md`, sections 4 and 5): the read asks for 0x130000 bytes at `0x017C0000`, its size goes to `0x370B20`, and `0x23E578` runs on the bytes read (`icon.ico.read`: the 13 icon files of the icons capture and the one of the bad capture were read, the 3 icon.sys with an empty name field were not).
 
 ## 7. The icon file header (0x23E488)
 
@@ -156,6 +157,6 @@ Measured results: the 16-character rule is measured for ASCII only (the table ho
 - Kinds 15 and 18 (iconinfo+8 equal to 2 or 1): no capture; the verifier reports them as not covered.
 - Results below -5 (the abort path: `0x252C48`, `0x249680(1)`, *read*). The results -5 and -3, the ends of the error range, are accepted by the verifier and reached by no capture.
 - First above 0 and the cap of section 2 (`0x24B4FC..0x24B50C`): every capture starts at first 0 and fits the limit.
-- Card slots other than 0: every capture is slot 0 (the verifier reports another slot as not covered).
+- Card numbers other than 0: every capture is card 0 (the verifier reports another card number as not covered). The icon load of a card save is on `browser-save-icon-load.md`.
 - The ROM 2.30 chain of this page: not mapped.
 - The meaning of the icon.sys background, alpha and light dwords (iconinfo+0x480 for 176 bytes; `0x25A9B0`, `0x25AB30`): copied raw, not decoded.

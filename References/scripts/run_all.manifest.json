@@ -783,6 +783,332 @@
   }
  },
  {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-edge",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-card",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-detail",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-fade",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-keys",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-light",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-progs-a",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-progs-b",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-reject",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-states",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-math-stress",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-browser-icons-trace",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "hddosd-110U-pal-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-edge",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-keys",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-light",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-2",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-4",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-6",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-8",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-states",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230A-browser-icons-math-stress",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_draw.mjs",
+  "capture": "rom-0230E-pal-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-edge",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-fade",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-keys",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-light",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-progs-a",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-progs-b",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-reject",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-math-states",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-browser-icons-trace",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "hddosd-110U-pal-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-edge",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-keys",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-light",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-2",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-4",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-6",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-progs-8",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230A-browser-icons-math-states",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_icon_vu1.mjs",
+  "capture": "rom-0230E-pal-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
   "verifier": "verify_browser_pad_repeat.mjs",
   "capture": "hddosd-110U-browser-pad-repeat-hold",
   "env": {
@@ -1054,6 +1380,62 @@
  {
   "verifier": "verify_browser_save_cursor.mjs",
   "capture": "hddosd-110U-browser-save-cursor-up2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-big",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-exit",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-full",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-icons",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-reentry",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-reject",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-rerel",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_icon_load.mjs",
+  "capture": "hddosd-110U-browser-iconload-stamps",
   "env": {
    "CLOCK_BUILD": "hdd"
   }
@@ -2513,6 +2895,174 @@
   "capture": "hddosd-110U-rest-to-config",
   "env": {
    "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-math-x1",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-cap",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-disc",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-fdir",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-ffil",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-keys",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-ques",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-rej1",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-rej2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-rej3",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-rej4",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-rej5",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-stim-shapes",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "hddosd-110U-browser-icons-upload",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-math",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-keys",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-rej1",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-rej2",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-rej3",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-rej4",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-rej5",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-stim-shapes",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_ico_decode.mjs",
+  "capture": "rom-0230A-browser-icons-upload",
+  "env": {
+   "CLOCK_BUILD": "rom"
   }
  },
  {

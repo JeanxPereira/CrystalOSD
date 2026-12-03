@@ -374,15 +374,16 @@ and 6.
 
 Everything under the root `0x002527A8` (ROM `0x0024C238`): per card `0x002599C8` (ROM
 `0x00252E48`) -> flare sprites `0x00250B00` (ROM `0x00249F20`; position by `sceVu0ApplyMatrix`,
-TEXBNAV1/NAV2) and mesh draws `0x00259240`/`0x00259770` -> `0x002567D0` (ROM `0x0022C0D8`,
-unconfirmed 2 of 16), with the texture upload `0x0023A710`/`0x0023A7F8` (CT16 128 x 128 at tbp
+TEXBNAV1/NAV2) and mesh draws `0x00259240`/`0x00259770` -> `0x002567D0` (ROM `0x0024FF30`,
+see `browser-icon-draw.md`), with the texture upload `0x0023A710`/`0x0023A7F8` (CT16 128 x 128 at tbp
 `0x3A98`) and GIF path-1 triangle packets. The verifier cuts it by an explicit list: in a trace
 capture the packets whose origin stack holds the root; in an exact capture the packets between
 the probes at the root (`0x002527A8`, ROM `0x0024C238`) and at its return (`0x002538F0`, ROM
 `0x0024D58C`). Excluded packets: 2730 (HDD OSD) and 2093 (ROM 2.30) over the 91 frames, 1768 over
 the 59 root frames (HDD OSD); per frame 30 (HDD OSD) and 23 (ROM 2.30) in the leave capture
-(*measured*). **Its content is not verified**; the draws, flare positions and colours wait until the
-icon math is verified.
+(*measured*). The EE side of the icon draw is verified in `browser-icon-draw.md` (the item's world
+matrix, lights, view-projection, the HDD OSD cull and kick, the weight tracks; the VU1 program is
+pending). The flare sprites' positions and colours are not verified here.
 
 ## 5. Build differences seen in the chrome
 
@@ -416,8 +417,8 @@ on both builds.
   vidmode 0 (the swap is seen, not the unswapped case); the dialog abort path (leave counter, DVD
   or disc error). Script that would settle each: `verify_browser_chrome.mjs` on an exact capture
   that varies the state.
-- **Card row passes**: excluded, content not verified (section 4); waits until the icon math is
-  verified.
+- **Card row passes**: excluded. The icon draw's EE side is verified in `browser-icon-draw.md`; its
+  VU1 program and the flare sprites are not verified (section 4).
 - **PAL** on both builds: bands 0x20 lines, fade length 0x4B, page fade maximum 0x15, dialog
   maximum, text scaling by `D_0036FD98`/`FDA4`/`FDAC`, `0x0024F4F0` PAL remap, texture
   environment tbp `0x1E00`.
