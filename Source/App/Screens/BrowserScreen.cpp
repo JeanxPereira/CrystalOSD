@@ -122,6 +122,7 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
         state.pageFade = m_devices.pageIn();
         state.leftTitle = titleOf(*m_text, m_devices.leftTitleIds());
         state.rightTitle = titleOf(*m_text, m_devices.rightTitleIds());
+        state.saveTitle = m_devices.saveTitle();
         state.dialogCount = m_shell.dialog().count();
         state.dialogKind = m_shell.dialog().kind();
         const scene::browser::GuideRamp& guide = m_devices.guide();

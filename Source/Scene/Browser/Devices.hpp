@@ -11,6 +11,7 @@
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Sound.hpp"
 #include "Scene/Text/Text.hpp"
+#include "Scene/Browser/Chrome.hpp"
 #include "Scene/Browser/DetailInput.hpp"
 #include "Scene/Browser/Dialog.hpp"
 #include "Scene/Browser/Saves.hpp"
@@ -125,6 +126,9 @@ public:
     void advanceDetailTimers() { m_detail.advanceTimers(m_pal); }
     void setDetailSettings(const DetailSettings& settings) { m_detailSettings = settings; }
     const SaveRecord* selectedSave() const;
+    int32_t saveCursor() const { return m_saveCursor; }
+    int32_t saveFirst() const { return m_first; }
+    std::optional<RightSaveTitle> saveTitle() const;
     void drawText(Text<A>& text, Frame& frame, int32_t width) const;
 
 private:
@@ -141,6 +145,8 @@ private:
     bool selectedIsCard() const;
     void tail(const DevicesInput& in);
     void openSelected(DevicesOutput& out);
+    bool moveSave(const DevicesInput& in, DevicesOutput& out);
+    void enterCard(int32_t slot);
 
     DeviceSlots m_slots;
     bool m_pal;
@@ -157,6 +163,11 @@ private:
     GuideRamp m_guide;
     DetailFlow m_detail;
     DetailSettings m_detailSettings;
+    int32_t m_saveCursor = 0;
+    int32_t m_first = 0;
+    int32_t m_slide = 0;
+    std::array<int32_t, 8> m_savedCursor{};
+    std::vector<int32_t> m_appear;
 };
 
 extern template class Devices<EeArithmetic>;

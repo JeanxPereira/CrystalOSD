@@ -786,7 +786,9 @@ int main(int argc, char** argv) {
             if (options.card1) {
                 press(3.3, app::PadButton::Right);
                 press(3.6, app::PadButton::Cross);
-                script.push_back({5.0, shot("browser-card")});
+                script.push_back({4.4, shot("browser-card")});
+                press(4.6, app::PadButton::Right);
+                script.push_back({5.2, shot("browser-card-right")});
                 press(5.5, app::PadButton::Triangle);
                 script.push_back({5.75, shot("browser-detail-ramp")});
                 script.push_back({7.0, shot("browser-detail")});

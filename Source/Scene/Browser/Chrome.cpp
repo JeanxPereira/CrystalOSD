@@ -19,6 +19,10 @@ constexpr int32_t kBackgroundSheet = 7;
 constexpr int32_t kGuideTop = 0xc9 - 2;
 constexpr float kTitleRatio = 0.77f;
 constexpr float kRightTitleRatio = 0.8f;
+constexpr uint32_t kSaveTitleRatios = 0x2bd140;
+constexpr uint32_t kSaveTitleScale = 0x36fda4;
+constexpr uint32_t kSaveLineScale = 0x36fdb4;
+constexpr int32_t kSaveTitleRows[2] = {31, 45};
 constexpr float kDialogRatio = 1.0f;
 constexpr float kGuideRatio = 0.8f;
 constexpr int32_t kTitleY = 31;
@@ -184,6 +188,28 @@ void Chrome<A>::background(Frame& frame, const ChromeState& s) {
     }
 }
 
+// HDD OSD 0x257370 and 0x24D4C0..0x24D4F0: the first ratio of 0x2BD140[2..7] under which both lines measure less than
+// the area (width / 2 + 8 to width - 24), each line right-aligned at y 31 and 45, scaled by 0x36FDA4 (0x36FDB4 for
+// kinds 0x11 and 0x12) on PAL.
+template <class A>
+void Chrome<A>::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text) {
+    const int32_t areaX = s.width / 2 + 8;
+    const int32_t areaW = s.width - 24 - areaX;
+    float ratio = 1.0f;
+    for (uint32_t i = 2; i < 8; ++i) {
+        ratio = m_program->single(kSaveTitleRatios + 4 * i);
+        if (m_text.widthAt(title.first, ratio) < areaW && m_text.widthAt(title.second, ratio) < areaW) break;
+    }
+    const float scale = m_program->single(title.line ? kSaveLineScale : kSaveTitleScale);
+    const std::array<const std::string*, 2> lines{&title.first, &title.second};
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i]->empty()) continue;
+        const int32_t y = s.pal ? A::toInt(A::mul(static_cast<float>(kSaveTitleRows[i]), scale)) : kSaveTitleRows[i];
+        const int32_t wide = m_text.widthAt(*lines[i], ratio);
+        m_text.putAt(*lines[i], areaX + areaW - wide, y, 0x6e, 0x6e, 0, title.alpha, ratio, text);
+    }
+}
+
 template <class A>
 void Chrome<A>::overlay(Frame& frame, const ChromeState& s) {
     Emitter out(frame);
@@ -197,6 +223,7 @@ void Chrome<A>::overlay(Frame& frame, const ChromeState& s) {
             const int32_t width = m_text.widthAt(s.rightTitle, kRightTitleRatio);
             m_text.putAt(s.rightTitle, s.width - 24 - width, kTitleY, 0x6e, 0x6e, 0, 0x80, kRightTitleRatio, text);
         }
+        if (s.saveTitle) saveTitle(*s.saveTitle, s, text);
         emitText(out, text);
         out.cut();
     }

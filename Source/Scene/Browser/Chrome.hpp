@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,12 @@ struct GuideSlot {
     std::string label;
 };
 
+struct RightSaveTitle {
+    std::string first, second;
+    int32_t alpha = 0;
+    bool line = false;
+};
+
 struct ChromeState {
     int32_t width = 640, height = 224;
     int32_t field = 0;
@@ -30,6 +37,7 @@ struct ChromeState {
     int32_t fadeAlpha = -1;
     int32_t pageFade = 0;
     std::string leftTitle, rightTitle;
+    std::optional<RightSaveTitle> saveTitle;
     int32_t dialogCount = 0;
     int32_t dialogKind = 0;
     std::vector<GuideSlot> guide;
@@ -48,6 +56,8 @@ public:
     static int32_t guideAlpha(int32_t counter);
 
 private:
+    void saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text);
+
     std::shared_ptr<const ProgramImage> m_program;
     Text<A>& m_text;
 };

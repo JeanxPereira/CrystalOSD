@@ -14,6 +14,15 @@ constexpr float kPhaseWrap = 1048576.0f;
 constexpr int32_t kEmptyFadeMax = 60;
 constexpr int32_t kStatusAlphaOpen = 10;
 constexpr int32_t kStatusAlphaSpan = 0x1a - 10;
+constexpr int32_t kFloor = 0;
+constexpr int32_t kWindowRecords = 20;
+constexpr int32_t kWindowLast = kWindowRecords - 1;
+constexpr int32_t kWindowRows = 15;
+constexpr int32_t kSlide = 16, kSlidePal = 14;
+constexpr int32_t kAppear = 16, kAppearPal = 14;
+constexpr int32_t kKindNoTitle = 0x13, kKindLine = 0x11;
+constexpr int32_t kFlagTitled = 4;
+constexpr size_t kTitleBytes = 48;
 constexpr uint32_t kHeldStops = browserpad::Up | browserpad::Down | browserpad::Left | browserpad::Right | browserpad::Circle;
 
 constexpr float kHeaderX = 80.0f;
@@ -220,9 +229,10 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
     }
     rootSounds(s, out.sounds);
 
-    if (m_pageIn != kPageFadeIn(in.pal)) return;
+    if (m_pageIn != kPageFadeIn(in.pal) || m_slide != 0) return;
     if (in.pad.pressed & browserpad::Circle) {
         if (m_page != 0) {
+            m_savedCursor[static_cast<size_t>(m_cardSlot)] = m_saveCursor;
             m_page = 0;
             m_flags = 0;
             m_cardSlot = -1;
@@ -233,6 +243,7 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
         return;
     }
     if (m_page != 0) {
+        if (moveSave(in, out)) return;
         if ((in.pad.held & kDetailHeldStops) == 0 && m_guide.gate(kGuideOptions) && (in.pad.pressed & browserpad::Triangle)) openSelected(out);
         return;
     }
@@ -251,6 +262,7 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
         const Item& item = m_items[static_cast<size_t>(m_cursor)];
         m_page = 1;
         m_cardSlot = item.slot;
+        enterCard(item.slot);
         m_pageIn = 0;
         m_empty = 0;
         m_flags = 0;
@@ -285,6 +297,15 @@ DevicesOutput Devices<A>::step(const DevicesInput& in) {
 template <class A>
 void Devices<A>::tail(const DevicesInput& in) {
     m_detail.tail(in.pal, m_guide);
+    if (m_page != 0) {
+        if (m_slide != 0) m_slide += m_slide > 0 ? -1 : 1;
+        const int32_t full = in.pal ? kAppearPal : kAppear;
+        const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+        for (size_t i = 0; i < m_appear.size(); ++i) {
+            const int32_t index = static_cast<int32_t>(i);
+            if (index >= m_first && index <= m_first + kWindowLast && (slot.saves[i].flags & kFlagTitled) != 0) m_appear[i] = std::min(m_appear[i] + 1, full);
+        }
+    }
     if (m_detail.active()) return;
     m_guide.enable(kGuideBack);
     m_guide.disable(kGuideEnter);
@@ -298,7 +319,79 @@ template <class A>
 const SaveRecord* Devices<A>::selectedSave() const {
     if (m_page == 0) return nullptr;
     const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
-    return slot.saves.empty() ? nullptr : &slot.saves.front();
+    if (m_saveCursor < 0 || m_saveCursor >= static_cast<int32_t>(slot.saves.size())) return nullptr;
+    return &slot.saves[static_cast<size_t>(m_saveCursor)];
+}
+
+// HDD OSD 0x2546D8: the saved cursor when it lies in the window first..first+19, else first.
+template <class A>
+void Devices<A>::enterCard(int32_t slot) {
+    m_first = 0;
+    m_slide = 0;
+    const int32_t saved = m_savedCursor[static_cast<size_t>(slot)];
+    m_saveCursor = saved >= m_first && saved <= m_first + kWindowLast ? saved : m_first;
+    m_appear.assign(m_slots[static_cast<size_t>(slot)].saves.size(), 0);
+}
+
+// HDD OSD 0x254A00..0x254F80 with the floor 0, a card device and 0x3706D0 not 2: Left, Right, Up, Down in that order,
+// the window scrolled by a row when the cursor leaves rows 0..3; the leave of the page (availability 3) is not taken.
+template <class A>
+bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
+    const uint32_t r = in.pad.repeating;
+    if ((r & (browserpad::Left | browserpad::Right | browserpad::Up | browserpad::Down)) == 0) return false;
+    const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+    const int32_t records = static_cast<int32_t>(slot.saves.size());
+    if (slot.listCount == 0 || records == 0) return true;
+    const int32_t n = std::min(slot.listCount, records);
+    const int32_t cols = std::min(saveLayout().cols, records);
+    const int32_t slide = in.pal ? kSlidePal : kSlide;
+    const int32_t c = m_saveCursor;
+    const auto scroll = [this](int32_t rows, int32_t slide) {
+        m_first += rows;
+        m_slide = slide;
+    };
+    if (r & browserpad::Left) {
+        if (c <= kFloor) return true;
+        if (c == m_first) scroll(-cols, -slide);
+        m_saveCursor = c - 1;
+    } else if (r & browserpad::Right) {
+        if (c >= n - 1) return true;
+        if (c == m_first + kWindowLast) scroll(cols, slide);
+        m_saveCursor = c + 1;
+    } else if (r & browserpad::Up) {
+        if (c - m_first % cols < cols) return true;
+        if (c - cols < m_first) scroll(-cols, -slide);
+        m_saveCursor = c - cols;
+    } else {
+        if (m_first + kWindowRecords < n && c >= m_first + kWindowRows) scroll(cols, slide);
+        else if (c >= n - ((n - m_first - 1) % cols + 1)) return true;
+        m_saveCursor = std::min(n - 1, c + cols);
+    }
+    browserSend(out.sounds, 6);
+    return true;
+}
+
+// HDD OSD 0x257370, view modes 1 and 2: alpha 8 * appear (PAL 128 * appear / 14) on the page, 128 * (base - c) / base
+// (base 15, PAL 12) under the detail page; nothing for kind 0x13, flag 4 clear or an empty list.
+template <class A>
+std::optional<RightSaveTitle> Devices<A>::saveTitle() const {
+    const SaveRecord* save = selectedSave();
+    if (!save || m_slots[static_cast<size_t>(m_cardSlot)].listCount == 0) return std::nullopt;
+    if (save->kind == kKindNoTitle || (save->flags & kFlagTitled) == 0) return std::nullopt;
+    RightSaveTitle out;
+    const std::string text = save->title;
+    const bool two = save->lines == 2 && save->lineBreak >= 0 && static_cast<size_t>(save->lineBreak) <= kTitleBytes;
+    out.first = (two ? text.substr(0, static_cast<size_t>(save->lineBreak)) : text).substr(0, kTitleBytes);
+    out.second = two ? text.substr(static_cast<size_t>(save->lineBreak)).substr(0, kTitleBytes) : std::string{};
+    out.line = save->kind == kKindLine || save->kind == kKindLine + 1;
+    if (m_detail.active()) {
+        const int32_t base = m_pal ? 12 : 15;
+        out.alpha = std::max(128 * (base - m_detail.count()) / base, 0);
+    } else {
+        const int32_t appear = m_appear[static_cast<size_t>(m_saveCursor)];
+        out.alpha = std::max(m_pal ? 128 * appear / kAppearPal : 8 * appear, 0);
+    }
+    return out;
 }
 
 template <class A>
