@@ -9,6 +9,7 @@
 #include "Scene/Text/Text.hpp"
 #include "Scene/Browser/Chrome.hpp"
 #include "Scene/Browser/Devices.hpp"
+#include "Scene/Browser/PadRepeat.hpp"
 #include "Scene/Browser/Shell.hpp"
 
 namespace app {
@@ -23,7 +24,10 @@ class BrowserScreen : public FrameSource {
 public:
     BrowserScreen(bool pal, const CardPaths& cards, const BrowserText& text);
 
-    void setPad(const scene::PadWords& pad) { m_pad = pad; }
+    void setPad(const scene::PadWords& pad) {
+        m_pad = pad;
+        m_pad.repeating = m_repeat.step(pad.held, pad.pressed, m_pal);
+    }
     void setRootCircleReady(bool ready) { m_rootCircleReady = ready; }
     void step() override;
     scene::Frame& frame() override { return m_frame; }
@@ -51,6 +55,7 @@ private:
     std::optional<scene::browser::Chrome<scene::NativeArithmetic>> m_chrome;
     std::optional<scene::browser::DetailConstants> m_detailConstants;
     scene::PadWords m_pad;
+    scene::browser::PadRepeat m_repeat;
     bool m_rootCircleReady = true;
     bool m_leave = false;
     bool m_spdif = false;

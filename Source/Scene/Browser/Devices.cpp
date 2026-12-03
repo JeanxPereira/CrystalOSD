@@ -15,6 +15,8 @@ constexpr int32_t kEmptyFadeMax = 60;
 constexpr int32_t kStatusAlphaOpen = 10;
 constexpr int32_t kStatusAlphaSpan = 0x1a - 10;
 constexpr int32_t kFloor = 0;
+constexpr int32_t kControlGrid = 0;
+constexpr int32_t kControlFocus = 2;
 constexpr int32_t kWindowRecords = 20;
 constexpr int32_t kWindowLast = kWindowRecords - 1;
 constexpr int32_t kWindowRows = 15;
@@ -233,6 +235,7 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
     if (in.pad.pressed & browserpad::Circle) {
         if (m_page != 0) {
             m_savedCursor[static_cast<size_t>(m_cardSlot)] = m_saveCursor;
+            m_control = kControlGrid;
             m_page = 0;
             m_flags = 0;
             m_cardSlot = -1;
@@ -310,7 +313,7 @@ void Devices<A>::tail(const DevicesInput& in) {
     m_guide.enable(kGuideBack);
     m_guide.disable(kGuideEnter);
     const SaveRecord* save = selectedSave();
-    const bool options = m_page == 0 ? !in.dialogActive : !m_format.isOpen() && m_pageIn == kPageFadeIn(in.pal) && save && detailMode(*save);
+    const bool options = m_page == 0 ? !in.dialogActive : m_control != kControlFocus && !m_format.isOpen() && m_pageIn == kPageFadeIn(in.pal) && save && detailMode(*save);
     if (options) m_guide.enable(kGuideOptions);
     else m_guide.disable(kGuideOptions);
 }
@@ -333,8 +336,9 @@ void Devices<A>::enterCard(int32_t slot) {
     m_appear.assign(m_slots[static_cast<size_t>(slot)].saves.size(), 0);
 }
 
-// HDD OSD 0x254A00..0x254F80 with the floor 0, a card device and 0x3706D0 not 2: Left, Right, Up, Down in that order,
-// the window scrolled by a row when the cursor leaves rows 0..3; the leave of the page (availability 3) is not taken.
+// HDD OSD 0x254A00..0x254F80 with the floor 0 and a card device: Left, Right, Up, Down in that order, the window scrolled
+// by a row when the cursor leaves rows 0..3; Left or Up at the floor sets 0x3706D0 to 2 (0x250768(2)), where Left and Up
+// are blocked and Right or Down put the cursor on the floor and set it back to 0.
 template <class A>
 bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
     const uint32_t r = in.pad.repeating;
@@ -346,12 +350,25 @@ bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
     const int32_t cols = std::min(saveLayout().cols, records);
     const int32_t slide = in.pal ? kSlidePal : kSlide;
     const int32_t c = m_saveCursor;
+    if (m_control == kControlFocus) {
+        if (r & (browserpad::Left | browserpad::Up)) return true;
+        m_saveCursor = kFloor;
+        m_control = kControlGrid;
+        browserSend(out.sounds, 6);
+        return true;
+    }
     const auto scroll = [this](int32_t rows, int32_t slide) {
         m_first += rows;
         m_slide = slide;
     };
+    const auto focus = [this, &out] {
+        m_control = kControlFocus;
+        browserSend(out.sounds, 6);
+        return true;
+    };
     if (r & browserpad::Left) {
-        if (c <= kFloor) return true;
+        if (c == kFloor) return focus();
+        if (c < kFloor) return true;
         if (c == m_first) scroll(-cols, -slide);
         m_saveCursor = c - 1;
     } else if (r & browserpad::Right) {
@@ -359,7 +376,7 @@ bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
         if (c == m_first + kWindowLast) scroll(cols, slide);
         m_saveCursor = c + 1;
     } else if (r & browserpad::Up) {
-        if (c - m_first % cols < cols) return true;
+        if (c - m_first % cols < cols) return c == kFloor ? focus() : true;
         if (c - cols < m_first) scroll(-cols, -slide);
         m_saveCursor = c - cols;
     } else {
@@ -376,7 +393,7 @@ bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
 template <class A>
 std::optional<RightSaveTitle> Devices<A>::saveTitle() const {
     const SaveRecord* save = selectedSave();
-    if (!save || m_slots[static_cast<size_t>(m_cardSlot)].listCount == 0) return std::nullopt;
+    if (!save || m_control == kControlFocus || m_slots[static_cast<size_t>(m_cardSlot)].listCount == 0) return std::nullopt;
     if (save->kind == kKindNoTitle || (save->flags & kFlagTitled) == 0) return std::nullopt;
     RightSaveTitle out;
     const std::string text = save->title;

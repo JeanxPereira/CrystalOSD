@@ -128,6 +128,7 @@ public:
     const SaveRecord* selectedSave() const;
     int32_t saveCursor() const { return m_saveCursor; }
     int32_t saveFirst() const { return m_first; }
+    bool saveFocus() const { return m_control != 0; }
     std::optional<RightSaveTitle> saveTitle() const;
     void drawText(Text<A>& text, Frame& frame, int32_t width) const;
 
@@ -164,6 +165,7 @@ private:
     DetailFlow m_detail;
     DetailSettings m_detailSettings;
     int32_t m_saveCursor = 0;
+    int32_t m_control = 0;
     int32_t m_first = 0;
     int32_t m_slide = 0;
     std::array<int32_t, 8> m_savedCursor{};
