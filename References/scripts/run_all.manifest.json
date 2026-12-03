@@ -783,6 +783,65 @@
   }
  },
  {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "hddosd-110U-browser-pad-repeat-hold",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "hddosd-110U-browser-pad-repeat-overlap",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "hddosd-110U-browser-pad-repeat-regap",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "hddosd-110U-browser-pad-repeat-t38",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "hddosd-110U-pal-browser-pad-repeat-overlap",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "hddosd-110U-pal-browser-pad-repeat-regap",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "rom-0230A-browser-pad-repeat-overlap",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_pad_repeat.mjs",
+  "capture": "rom-0230E-pal-browser-pad-repeat-overlap",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
   "verifier": "verify_browser_save_cursor.mjs",
   "capture": "hddosd-110U-browser-save-cursor-c3",
   "env": {
@@ -834,6 +893,62 @@
  {
   "verifier": "verify_browser_save_cursor.mjs",
   "capture": "hddosd-110U-browser-save-cursor-floor",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-focus",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-focusdev",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-focusdev10",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-focusleave",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-focuspal",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-gatecross",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-gatecross2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_save_cursor.mjs",
+  "capture": "hddosd-110U-browser-save-cursor-gatecrosspal",
   "env": {
    "CLOCK_BUILD": "hdd"
   }

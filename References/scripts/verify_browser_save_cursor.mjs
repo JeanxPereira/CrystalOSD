@@ -9,7 +9,11 @@
 //           direction word 0x370888 and the window base 0x370884; per record the appear counter +0xAC
 //   right   0x257370: the right title of the cursor's record in view mode 0/1 (alpha from the page counter, the
 //           step 0x370734 and the appear counter); the text model is verify_browser_detail_chrome.mjs's
-//   guide   0x251DA0 view mode 1: the guide slot calls 0x251C10 / 0x251CA8 (slot 3 is the Triangle gate 0x370773)
+//   guide   0x251DA0 view mode 1: the guide slot calls 0x251C10 / 0x251CA8 (slot 3 is the Triangle gate 0x370773); with the
+//           control word 0x3706D0 == 2 (the device row has the focus) the record is the device row's and slot 2 is disabled
+//   focus   0x250768 (the page change: control word, targets 0x2BD2D0.., words 0x3706D8..F4), 0x24DC00 from 0x250AB8 (the colour
+//           0x2BD2C0.. steps by 2 toward its targets), 0x253928 (the right title 0x257370 is not called when the control word
+//           is 2), 0x257CDC (the leaving item's fade is skipped when it is 2)
 // CLOCK_BUILD=hdd node verify_browser_save_cursor.mjs <trace.jsonl>...
 import fs from 'node:fs';
 import { readTraceFor, probesOf, mul, div, asFloat, toInt, f, dataPath } from '../lib/index.mjs';
@@ -17,6 +21,9 @@ import { pick, range, pc } from './builds.mjs';
 import { elfImage } from '../model/clock_text.mjs';
 
 const P0 = 0x2bd420;
+// 0x250768 at entry and at its return: the words 0x3706D0..0x3706F4, the colour 0x2BD2C0..0x2BD2DC, the float 0x36FE00 and
+// the words the call must leave alone
+const MODE_WORDS = [[0x3706d0, 0x28], [0x2bd2c0, 0x20], [0x36fe00, 4], [0x3707c8, 4], [0x370728, 4], [0x370740, 4], [0x3709a0, 4]];
 const SPEC = pick({
   hdd: [
     ['in', 0x254840, [[0x3707a0, 0x10], [0x3707c8, 4], [0x3709a0, 4], [0x370820, 4], [0x37072c, 4], [0x370678, 4], [0x370858, 8], [0x3706b0, 4], [0x3706d0, 4], [0x370728, 4], [0x370740, 4], [0x370600, 8], [0x370770, 4], [P0, 0x380], [0x370854, 4], [0x3706f8, 4], [0x370838, 8], [0x370ba8, 4], [0x4da370, 0x10]]],
@@ -38,6 +45,11 @@ const SPEC = pick({
     ['ramp', 0x251da0, [[0x370820, 4], [0x370778, 4], [0x370780, 4], [0x3708f0, 4], [0x3706f8, 4], [0x3706d0, 4], [0x37072c, 4], [0x3706b0, 4], [0x370604, 4], [0x370624, 4], [0x370760, 4], [0x2bc9d0, 4], [0x370740, 4], [0x3708e8, 4]]],
     ['rampRecord', 0x251e5c, ['s0:0x100']],
     ['callEnable', 0x251c10, []], ['callDisable', 0x251ca8, []], ['callBoth', 0x251c40, []],
+    ['modeIn', 0x250768, MODE_WORDS], ['modeOut', 0x250974, MODE_WORDS],
+    ['tintIn', 0x24dc00, ['a0:0x10', 'a1:0x10']], ['tintOut', 0x24dc6c, ['s0:0x10']],
+    ['titleFrame', 0x253928, [[0x3706d0, 4]]],
+    ['rampDev', 0x251e64, [[0x3708ec, 4]]],
+    ['gateIn', 0x257cdc, [[0x3706d0, 4], [0x37072c, 4], [0x370748, 4], [0x3706b0, 4]]], ['gateOut', 0x257e98, []],
   ],
   rom: [],
 });
@@ -154,12 +166,23 @@ export function rightAlpha({ c, c3, step, appearCount, pal }) {
 }
 
 // 0x251DA0 view mode 1 (0x370820, 0x370778, 0x370780, 0x3708F0 all 0): the slot calls, as [kind, slot, step, ra].
-// null: the device row focus (0x3706D0 == 2) and device 10 take branches this verifier does not model.
+// null: device 10 (it asks 0x1F0D54 and calls 0x246F68) takes branches this verifier does not model.
+// With the control word 2 the record is the device row's (0x251E48..0x251E58) and: slot 2 is disabled (0x251F18 branches to
+// 0x251F40); slot 3 is enabled only on device 1 with the word 0x3708EC == 2 (0x2520D8..0x2520F8), with the page-in counter full,
+// the busy word 0 and the byte 0x370760 0 (0x252100..0x252130), else disabled (0x252184); the byte 0x370761 is not read.
 export function rampCalls(s) {
   if (s.dialog !== 0 || s.e778 !== 0 || s.e780 !== 0 || s.e8f0 !== 0) return [];
-  if (s.ctl === 2 || s.device === 10) return null;
+  if (s.device === 10) return null;
   const full = s.pal ? s.c === 21 : s.c === 26;
   const calls = [];
+  if (s.ctl === 2) {
+    calls.push(['callDisable', 2, 0, 0x251f48]);
+    if (s.kind === 0xd && s.e8e8 !== 2) calls.push(['callDisable', 2, 0, 0x251f70]);
+    if (full && s.busy === 0 && s.b760 === 0 && s.device === 1 && s.e8ec === 2) calls.push(['callEnable', 3, 1, 0x25217c]);
+    else calls.push(['callDisable', 3, 0, 0x25218c]);
+    if (full) calls.push(['callEnable', 1, 1, s.entryRa]);
+    return calls;
+  }
   if (full && s.busy === 0 && s.b624 === 0 && (s.flags & 0x42) !== 0) calls.push(['callEnable', 2, 1, 0x251f38]);
   else calls.push(['callDisable', 2, 0, 0x251f48]);
   if (s.kind === 0xd && s.e8e8 !== 2) calls.push(['callDisable', 2, 0, 0x251f70]);
@@ -169,6 +192,45 @@ export function rampCalls(s) {
   else calls.push(['callDisable', 3, 0, 0x25218c]);
   if (full) calls.push(['callEnable', 1, 1, s.entryRa]);
   return calls;
+}
+
+// 0x250768 (mode in a0): the words it writes, as raw 32-bit words. `block` is 0x3706D0..0x3706F4 (ten words: control D0,
+// D4, D8, DC, E0, E4, E8, EC, F0, F4) and `tint` is 0x2BD2C0..0x2BD2DC (the current colour C0..CC, then its targets D0..DC).
+// Mode 0 (0x250940..0x25095C): targets 118, 118, 118, 128 and F4 = 0. Mode 2 (0x2508CC..0x250938): when the control word was 0
+// the word D8 := 0 (and 0x2BD250 is moved by sceVu0ApplyMatrix, the 3D flare: not modelled), targets 108, 108, 108, 128,
+// DC := the word 0x36FE00, EC := 384.0 (0x43C00000), F4 := 0. Both end with D0 := mode and E0 := 0 (0x250960, 0x250970).
+// Null for the modes 1 and 3.
+export function pageMode({ mode, block, tint, e00 }) {
+  if (mode !== 0 && mode !== 2) return null;
+  const b = [...block];
+  const t = [...tint];
+  if (mode === 0) { t[4] = 118; t[5] = 118; t[6] = 118; t[7] = 128; b[9] = 0; }
+  else {
+    if (b[0] === 0) b[2] = 0;
+    t[4] = 108; t[5] = 108; t[6] = 108; t[7] = 128;
+    b[3] = e00; b[7] = 0x43c00000; b[9] = 0;
+  }
+  b[0] = mode;
+  b[4] = 0;
+  return { block: b, tint: t };
+}
+
+// 0x250A40 calls 0x24DC00 (jal at 0x250AB8, return 0x250AC0) with step 2: each of the four colour words moves toward its target by the step,
+// without passing it (0x24DBD8: slt cur, tgt; the sum or the difference, then movz / movn to the target).
+export const tintStep = (current, target, n) => current.map((c, k) => (c < target[k] ? Math.min(c + n, target[k]) : Math.max(c - n, target[k])));
+
+// 0x253860 per frame: the right title 0x257370 is called at 0x253938 (return 0x253940) unless the control word is 2 (0x253930).
+export const titleCalls = (ctl) => (ctl === 2 ? 0 : 1);
+
+// 0x257CDC..0x257E98 (the leaving page: step 0x370734 below 0, byte 0x37073C 1, the item is the cursor's): f20 is the item's
+// alpha. With the control word 2 it is kept (0x257CE4 to 0x257E98). Otherwise the device word w = 0x370748 picks: w in
+// 2..9 or w == 1, or w >= 12: f20 * (39 - c) / 13 (NTSC) or f20 * (31 - c) / 10 (PAL), else (w below 12): f20 * (32 - c) / 6 (NTSC)
+// or f20 * (26 - c) / 5 (PAL); each product and quotient in single precision (0x257D24, 0x257E94).
+export function gateAlpha({ ctl, alpha, c, w, pal }) {
+  if (ctl === 2) return alpha;
+  const near = ((w - 2) >>> 0) < 8 || w === 1 || w >= 12;
+  if (near) return div(mul(alpha, f((pal ? 31 : 39) - c)), pal ? 10 : 13);
+  return div(mul(alpha, f((pal ? 26 : 32) - c)), pal ? 5 : 6);
 }
 
 // ---- the capture ----
@@ -481,18 +543,86 @@ export function verify(files, { perturb = false } = {}) {
       note('ramp');
       if (v.word(0x3706f8) !== 1) { note(`ramp not modelled: view mode ${v.word(0x3706f8)}`); return; }
       const record = view(events[i + 1]).record;
+      const e8ec = events[i + 2]?.n === 'rampDev' ? view(events[i + 2]).word(0x3708ec) : null;
+      if (v.word(0x3706d0) === 2 && v.word(0x370740) === 1 && e8ec === null) { note('ramp not modelled: device 1 without 0x3708EC'); return; }
       const want = rampCalls({
         dialog: v.word(0x370820), e778: v.word(0x370778), e780: v.word(0x370780), e8f0: v.word(0x3708f0), ctl: v.word(0x3706d0), c: v.word(0x37072c) + (perturb ? 1 : 0), pal: v.word(0x3706b0) !== 0, busy: v.word(0x370604), b624: v.byte(0x370624),
         b760: v.byte(0x370760), b761: v.byte(0x370761), word: v.word(0x2bc9d0), device: v.word(0x370740), e8e8: v.word(0x3708e8), flags: record.readInt32LE(0x90), kind: record.readInt32LE(0xb0), entryRa: e.r.gpr[31],
+        e8ec,
       });
-      if (want === null) { note('ramp not modelled: 0x3706D0 == 2 or device 10'); return; }
+      if (want === null) { note('ramp not modelled: device 10'); return; }
       const seen = window.map((x) => [x.n, x.r.gpr[4], x.n === 'callEnable' ? x.r.gpr[5] : 0, x.r.gpr[31]]);
       if (JSON.stringify(seen) !== JSON.stringify(want)) fail('ramp', `frame ${e.r.captureFrame}: calls ${JSON.stringify(seen.map((c) => [c[0], c[1], c[2], hex(c[3])]))}, wanted ${JSON.stringify(want.map((c) => [c[0], c[1], c[2], hex(c[3])]))}`);
       else {
         note('ramp.compared');
         note(`ramp slot 3 ${want.some((c) => c[0] === 'callEnable' && c[1] === 3) ? 'enabled' : 'disabled'}, kind ${record.readInt32LE(0xb0)}`);
         if (want.some((c) => c[0] === 'callEnable' && c[1] === 2)) note('ramp slot 2 enabled');
+        if (v.word(0x3706d0) === 2) note(`ramp.focus compared: device ${v.word(0x370740)}, slot 3 ${want.some((c) => c[0] === 'callEnable' && c[1] === 3) ? 'enabled' : 'disabled'}, device row kind ${record.readInt32LE(0xb0)}`);
       }
+    });
+
+    // ---- the page change 0x250768: the control word, the colour targets and the words it writes ----
+    events.forEach((e, i) => {
+      if (e.n !== 'modeIn') return;
+      const done = events[next(i, ['modeOut'])];
+      if (!done) return;
+      const v = view(e);
+      const d = view(done);
+      const words = (w, base, count) => Array.from({ length: count }, (_, k) => w.word(base + 4 * k));
+      const mode = e.r.gpr[4];
+      const want = pageMode({ mode, block: words(v, 0x3706d0, 10), tint: words(v, 0x2bd2c0, 8), e00: v.word(0x36fe00) });
+      note('page change');
+      if (want === null) {
+        if (mode === 0 || mode === 2) fail('page change', `frame ${e.r.captureFrame}: mode ${mode} is not modelled`);
+        else note(`page change mode ${mode}: not modelled`);
+        return;
+      }
+      const got = { block: words(d, 0x3706d0, 10), tint: words(d, 0x2bd2c0, 8) };
+      const wantBlock = want.block.map((w, k) => (perturb && k === 0 ? w + 1 : w));
+      const kept = [0x3707c8, 0x370728, 0x370740, 0x3709a0].map((a) => [v.word(a), d.word(a)]);
+      if (JSON.stringify(got.block) !== JSON.stringify(wantBlock) || JSON.stringify(got.tint) !== JSON.stringify(want.tint)) {
+        fail('page change', `frame ${e.r.captureFrame}: mode ${mode} from ${v.word(0x3706d0)}: words ${got.block.map(hex)} colour ${got.tint}, wanted ${wantBlock.map(hex)} colour ${want.tint}`);
+      } else if (kept.some(([before, after]) => before !== after)) fail('page change', `frame ${e.r.captureFrame}: the cursor, page, device or floor changed ${JSON.stringify(kept)}`);
+      else note(`page change ${v.word(0x3706d0)} -> ${mode}${v.word(0x3706d0) === mode ? ' (same)' : ''} from ${hex(e.r.gpr[31])}`);
+    });
+
+    // ---- the colour 0x2BD2C0.. steps toward its targets, 2 per call from 0x250A40 (jal at 0x250AB8, return 0x250AC0) ----
+    events.forEach((e, i) => {
+      if (e.n !== 'tintIn' || e.r.gpr[31] !== 0x250ac0) return;
+      const done = events[next(i, ['tintOut'])];
+      if (!done) return;
+      const lanes = (r, k) => [0, 4, 8, 12].map((o) => r.mem[k].bytes.readInt32LE(o));
+      const current = lanes(e.r, 0);
+      const want = tintStep(current.map((c) => c + (perturb ? 1 : 0)), lanes(e.r, 1), e.r.gpr[6]);
+      const got = lanes(done.r, 0);
+      note('colour step');
+      if (JSON.stringify(got) !== JSON.stringify(want)) fail('colour step', `frame ${e.r.captureFrame}: ${current} toward ${lanes(e.r, 1)} by ${e.r.gpr[6]} gave ${got}, wanted ${want}`);
+      else note(`colour step ${want.join() === current.join() ? 'at its targets' : 'moving'}`);
+    });
+
+    // ---- the right title is called once per frame unless the control word is 2 ----
+    const frames = events.map((e, i) => ({ e, i })).filter((x) => x.e.n === 'titleFrame');
+    frames.forEach(({ e, i }, k) => {
+      if (k + 1 >= frames.length) return;
+      const ctl = view(e).word(0x3706d0);
+      const calls = events.slice(i + 1, frames[k + 1].i).filter((x) => x.n === 'right' && x.r.gpr[31] === 0x253940).length;
+      note('title call');
+      if (calls !== titleCalls(ctl) + (perturb ? 1 : 0)) fail('title call', `frame ${e.r.captureFrame}: control word ${ctl}, ${calls} calls of 0x257370 from 0x253940`);
+      else note(`title call: control word ${ctl === 2 ? '2, not called' : `${ctl}, called`}`);
+    });
+
+    // ---- the leaving item's fade (0x257CDC): kept when the control word is 2 ----
+    events.forEach((e, i) => {
+      if (e.n !== 'gateIn') return;
+      const done = events[next(i, ['gateOut'])];
+      if (!done) return;
+      const v = view(e);
+      const alpha = asFloat(e.r.fpr[20]);
+      const want = gateAlpha({ ctl: v.word(0x3706d0), alpha, c: v.word(0x37072c), w: v.word(0x370748), pal: v.word(0x3706b0) !== 0 });
+      const got = asFloat(done.r.fpr[20]);
+      note('item gate');
+      if (!sameFloat(got, want + (perturb ? 1 : 0))) fail('item gate', `frame ${e.r.captureFrame}: alpha ${alpha} with control word ${v.word(0x3706d0)}, counter ${v.word(0x37072c)}, device word ${v.word(0x370748)} gave ${got}, wanted ${want}`);
+      else note(`item gate: control word ${v.word(0x3706d0) === 2 ? '2, alpha kept' : `${v.word(0x3706d0)}, alpha faded`}, device word ${v.word(0x370748)}${v.word(0x3706b0) !== 0 ? ', PAL' : ''}`);
     });
     // the gate bytes 0x370770 + slot: set by 0x251C10 and cleared by 0x251CA8 in call order, all cleared by the leave
     // (0x252C48 ends in 0x251CF8); a frame with a Triangle or Cross press leaves through 0x254778, not probed
