@@ -23,6 +23,8 @@ constexpr float kDialogRatio = 1.0f;
 constexpr float kGuideRatio = 0.8f;
 constexpr int32_t kTitleY = 31;
 constexpr int32_t kGuideLabelY = 0xc9;
+constexpr uint32_t kDetailGradientZ = 0xffff6;
+constexpr uint32_t kDetailShadeZ = 0xffff7;
 
 struct Blend {
     BlendOp op = BlendOp::Opaque;
@@ -38,6 +40,7 @@ Blend blendOf(const ProgramImage& program, int32_t mode, int32_t fix = -1) {
     if (a == 0 && b == 1 && c == 2 && d == 1) return {BlendOp::FixedOver, constant};
     if (a == 0 && b == 2 && c == 2 && d == 1) return {BlendOp::FixedAdd, constant};
     if (a == 2 && b == 0 && c == 2 && d == 1) return {BlendOp::SubtractFixed, constant};
+    if (a == 2 && b == 0 && c == 0 && d == 1) return {BlendOp::Subtract, 0};
     throw std::runtime_error("browser chrome: blend mode " + std::to_string(mode) + " is not one the page uses");
 }
 
@@ -257,6 +260,40 @@ void Chrome<A>::overlay(Frame& frame, const ChromeState& s) {
         out.sprite(corner(0, 0, 0xfffff, 0, 0, 0, 0, 0, a), corner(w, h, 0xffffd, 0, 0, 0, 0, 0, a));
     }
     m_text.assignGlyphs(frame);
+}
+
+template <class A>
+DetailText Chrome<A>::detail(Frame& frame, const ChromeState& s, const DetailPage& page, const DetailView& view, const DetailConstants& constants) {
+    Emitter out(frame);
+    out.cut();
+    const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
+    if (page.kind != 0) {
+        Material gradient = flat(blendOf(*m_program, 3, detailBlend(view.count, page.transparency, view.pal)));
+        gradient.gouraud = true;
+        out.use("browser detail gradient", PassTopology::Triangles, gradient);
+        const std::array<std::array<float, 2>, 4> where{{{0, 0}, {w, 0}, {0, h}, {w, h}}};
+        std::vector<Vertex> strip;
+        for (size_t i = 0; i < 4; ++i) {
+            const auto colour = [&](size_t k) { return static_cast<uint8_t>(page.colours[4 * i + k]); };
+            strip.push_back(corner(where[i][0], where[i][1], kDetailGradientZ, 0, 0, colour(0), colour(1), colour(2), 0x80));
+        }
+        out.triangles(strip);
+        out.cut();
+    }
+    if (view.shade != 0) {
+        out.use("browser detail shade", PassTopology::Sprites, flat(blendOf(*m_program, 2)));
+        const auto grey = static_cast<uint8_t>(4 * view.shade);
+        out.sprite(corner(0, 0, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80), corner(w, h, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80));
+        out.cut();
+    }
+    const DetailText text = detailText<A>(page, view, constants, [this](int32_t id) { return m_text.osdString(id); },
+                                         [this](const std::string& line, float ratio) { return m_text.widthAt(line, ratio); });
+    TextFrame glyphs;
+    for (const DetailString& line : text.strings)
+        m_text.putAt(line.text, line.x, line.y, line.colour[0], line.colour[1], line.colour[2], line.colour[3], line.ratio, glyphs);
+    emitText(out, glyphs);
+    out.cut();
+    return text;
 }
 
 template <class A>

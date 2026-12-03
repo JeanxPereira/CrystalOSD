@@ -783,7 +783,20 @@ int main(int argc, char** argv) {
             script.push_back({1.0, shot("browser-dialog")});
             press(2.0, app::PadButton::Circle);
             script.push_back({3.0, shot("browser-root")});
-            press(4.0, app::PadButton::Circle);
+            if (options.card1) {
+                press(3.3, app::PadButton::Right);
+                press(3.6, app::PadButton::Cross);
+                script.push_back({5.0, shot("browser-card")});
+                press(5.5, app::PadButton::Triangle);
+                script.push_back({5.75, shot("browser-detail-ramp")});
+                script.push_back({7.0, shot("browser-detail")});
+                press(7.5, app::PadButton::Down);
+                script.push_back({8.5, shot("browser-detail-down")});
+                press(9.0, app::PadButton::Circle);
+                script.push_back({11.0, shot("browser-detail-closed")});
+            } else {
+                press(4.0, app::PadButton::Circle);
+            }
         } else if (options.soak > 0 && options.browserTrip) {
             const auto press = [&](double at, app::PadButton button) {
                 const uint32_t bit = app::bitOf(button);

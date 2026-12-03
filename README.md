@@ -45,7 +45,7 @@ The **Scene** is plain C++ templated on its arithmetic: `EeArithmetic` reproduce
 
 <p align="center"><img src="docs/assets/progress.svg" alt="One square per verifier run in the regression suite, by area" width="100%"></p>
 
-What is still open is listed, line by line, in [`facts/README.md`](facts/README.md). The Browser is in progress on its own branch.
+What is still open is listed, line by line, in [`facts/README.md`](facts/README.md). The Browser is in progress: the device row, a card's page and a save's detail page run; Copy, Delete, the save icons and the size count do not yet.
 
 ## Build and run
 

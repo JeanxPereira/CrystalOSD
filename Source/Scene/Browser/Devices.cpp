@@ -232,6 +232,10 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
         }
         return;
     }
+    if (m_page != 0) {
+        if ((in.pad.held & kDetailHeldStops) == 0 && m_guide.gate(kGuideOptions) && (in.pad.pressed & browserpad::Triangle)) openSelected(out);
+        return;
+    }
     if (items == 0) return;
     if (in.pad.repeating & browserpad::Left) {
         if (m_cursor > 0) --m_cursor;
@@ -261,8 +265,10 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
 template <class A>
 DevicesOutput Devices<A>::step(const DevicesInput& in) {
     DevicesOutput out;
+    tail(in);
     if (in.inputOpen) {
-        if (m_format.isOpen()) m_format.step(in.pad.pressed, out.sounds);
+        if (m_detail.active()) m_detail.input(in.pad, in.pal, m_guide, out.sounds);
+        else if (m_format.isOpen()) m_format.step(in.pad.pressed, out.sounds);
         else cursorAndPage(in, out);
     }
     const int32_t max = kPageFadeIn(in.pal);
@@ -274,6 +280,38 @@ DevicesOutput Devices<A>::step(const DevicesInput& in) {
     const float next = A::add(m_phase, kSelectionStep);
     m_phase = next >= kPhaseWrap ? 0.0f : next;
     return out;
+}
+
+template <class A>
+void Devices<A>::tail(const DevicesInput& in) {
+    m_detail.tail(in.pal, m_guide);
+    if (m_detail.active()) return;
+    m_guide.enable(kGuideBack);
+    m_guide.disable(kGuideEnter);
+    const SaveRecord* save = selectedSave();
+    const bool options = m_page == 0 ? !in.dialogActive : !m_format.isOpen() && m_pageIn == kPageFadeIn(in.pal) && save && detailMode(*save);
+    if (options) m_guide.enable(kGuideOptions);
+    else m_guide.disable(kGuideOptions);
+}
+
+template <class A>
+const SaveRecord* Devices<A>::selectedSave() const {
+    if (m_page == 0) return nullptr;
+    const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+    return slot.saves.empty() ? nullptr : &slot.saves.front();
+}
+
+template <class A>
+void Devices<A>::openSelected(DevicesOutput& out) {
+    const SaveRecord* save = selectedSave();
+    if (!save || detailMode(*save) != 0) return;
+    DetailSettings settings = m_detailSettings;
+    settings.pal = m_pal;
+    settings.device = pageDevice();
+    std::optional<DetailPage> page = openDetail(*save, settings);
+    if (!page) return;
+    m_detail.open(std::move(*page), m_guide);
+    browserSend(out.sounds, 4);
 }
 
 template <class A>
@@ -365,7 +403,7 @@ void Devices<A>::drawText(Text<A>& text, Frame& frame, int32_t width) const {
     TextFrame out;
     if (m_page != 0) {
         const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
-        const int32_t headerAlpha = Chrome<A>::titleAlpha(m_pageIn);
+        const int32_t headerAlpha = m_detail.active() ? detailHeaderAlpha(m_detail.count(), m_pal) : Chrome<A>::titleAlpha(m_pageIn);
         if (headerAlpha > 0) {
             text.putAt(concat(text, titleIds(pageDevice())), static_cast<int32_t>(kHeaderX), kHeaderNameY, 0x6e, 0x6e, 0, headerAlpha, kHeaderNameRatio, out);
             const std::string line = slot.state == CardState::Formatted ? formatFree(text.osdString(freeText(slot.kb).id), freeText(slot.kb)) : text.osdString(kIdUnformatted);

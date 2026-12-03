@@ -11,6 +11,7 @@
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Sound.hpp"
 #include "Scene/Text/Text.hpp"
+#include "Scene/Browser/DetailInput.hpp"
 #include "Scene/Browser/Dialog.hpp"
 #include "Scene/Browser/Saves.hpp"
 #include "Scene/Browser/Shell.hpp"
@@ -79,6 +80,7 @@ struct DevicesInput {
     PadWords pad;
     bool pal = false;
     bool inputOpen = true;
+    bool dialogActive = false;
 };
 
 struct DevicesOutput {
@@ -118,6 +120,11 @@ public:
     std::vector<DeviceIcon> icons() const;
     void drawIcons(Frame& frame, const IconDrawer& drawer) const;
     std::optional<StatusLine> statusLine() const;
+    const GuideRamp& guide() const { return m_guide; }
+    const DetailFlow& detail() const { return m_detail; }
+    void advanceDetailTimers() { m_detail.advanceTimers(m_pal); }
+    void setDetailSettings(const DetailSettings& settings) { m_detailSettings = settings; }
+    const SaveRecord* selectedSave() const;
     void drawText(Text<A>& text, Frame& frame, int32_t width) const;
 
 private:
@@ -132,6 +139,8 @@ private:
     static float itemY(const PageLayout& layout, int32_t index);
     void cursorAndPage(const DevicesInput& in, DevicesOutput& out);
     bool selectedIsCard() const;
+    void tail(const DevicesInput& in);
+    void openSelected(DevicesOutput& out);
 
     DeviceSlots m_slots;
     bool m_pal;
@@ -145,6 +154,9 @@ private:
     int32_t m_cardSlot = -1;
     float m_phase = 0, m_previousPhase = 0;
     FormatDialog m_format;
+    GuideRamp m_guide;
+    DetailFlow m_detail;
+    DetailSettings m_detailSettings;
 };
 
 extern template class Devices<EeArithmetic>;

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "Scene/Browser/DetailDraw.hpp"
 #include "Scene/Math/Arithmetic.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Program/ProgramImage.hpp"
@@ -41,6 +42,7 @@ public:
     Chrome(std::shared_ptr<const ProgramImage> program, Text<A>& text);
     void background(Frame& frame, const ChromeState& state);
     void overlay(Frame& frame, const ChromeState& state);
+    DetailText detail(Frame& frame, const ChromeState& state, const DetailPage& page, const DetailView& view, const DetailConstants& constants);
     Frame frame(const ChromeState& state, const std::function<void(Frame&)>& cards = {});
     static int32_t titleAlpha(int32_t pageFade);
     static int32_t guideAlpha(int32_t counter);

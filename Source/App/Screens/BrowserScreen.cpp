@@ -12,6 +12,9 @@ namespace app {
 
 namespace {
 
+constexpr int32_t kGuideLabelBase = 0x54;
+constexpr int32_t kGuideOptionsLabel = 0x1B5;
+
 scene::browser::DeviceSlot readCard(const std::optional<std::filesystem::path>& path) {
     scene::browser::DeviceSlot slot;
     if (!path) return slot;
@@ -61,6 +64,9 @@ BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText
     if (text.font && text.program) {
         m_text.emplace(text.font, text.program, text.inputs);
         m_chrome.emplace(text.program, *m_text);
+        m_detailConstants = scene::browser::DetailConstants::load(*text.program);
+        const scene::TextSettings& settings = text.inputs.settings;
+        m_devices.setDetailSettings({settings.settingsWord, static_cast<uint32_t>(settings.dateFormat), pal});
     }
 }
 
@@ -71,11 +77,11 @@ void BrowserScreen::step() {
     input.padHeld = m_pad.held;
     input.pal = m_pal;
     input.rootCircleReady = m_rootCircleReady && m_devices.rootCircleReady();
-    ++m_steps;
     scene::browser::DevicesInput row;
     row.pad = m_pad;
     row.pal = m_pal;
     row.inputOpen = m_shell.inputOpen(input);
+    row.dialogActive = m_shell.dialog().active();
     scene::browser::DevicesOutput rowOutput = m_devices.step(row);
     scene::browser::ShellOutput output = m_shell.step(input);
     m_sounds.clear();
@@ -92,6 +98,20 @@ void BrowserScreen::step() {
     compose(fadeCounter, output.fadeAlpha);
 }
 
+void BrowserScreen::drawDetail(scene::Frame& frame, const scene::browser::ChromeState& state) {
+    const scene::browser::DetailFlow& detail = m_devices.detail();
+    if (!detail.active() || !detail.page() || !m_detailConstants) return;
+    scene::browser::DetailView view;
+    view.count = detail.count();
+    view.pal = m_pal;
+    view.shade = detail.shade();
+    view.state = detail.state();
+    view.selected = detail.selection();
+    view.name = titleOf(*m_text, scene::browser::titleIds(m_devices.pageDevice()));
+    const scene::browser::DetailText text = m_chrome->detail(frame, state, *detail.page(), view, *m_detailConstants);
+    if (text.options) m_devices.advanceDetailTimers();
+}
+
 void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
     if (m_chrome) {
         scene::browser::ChromeState state;
@@ -104,10 +124,16 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
         state.rightTitle = titleOf(*m_text, m_devices.rightTitleIds());
         state.dialogCount = m_shell.dialog().count();
         state.dialogKind = m_shell.dialog().kind();
-        const int32_t counter = std::min<int32_t>(m_steps, 24);
-        state.guide.push_back({1, counter, "Back"});
-        if (!m_shell.dialog().active() && m_devices.onRoot()) state.guide.push_back({3, counter, m_text->osdString(0x1B5)});
-        m_frame = m_chrome->frame(state, [this](scene::Frame& frame) { m_devices.drawIcons(frame, m_iconDrawer); });
+        const scene::browser::GuideRamp& guide = m_devices.guide();
+        for (const int32_t slot : {scene::browser::kGuideBack, scene::browser::kGuideEnter}) {
+            const int32_t picture = state.videoSwap ? scene::browser::kGuideBack + scene::browser::kGuideEnter - slot : slot;
+            state.guide.push_back({slot, guide.counter(slot), m_text->osdString(kGuideLabelBase + picture)});
+        }
+        state.guide.push_back({scene::browser::kGuideOptions, guide.counter(scene::browser::kGuideOptions), m_text->osdString(kGuideOptionsLabel)});
+        m_frame = m_chrome->frame(state, [this, &state](scene::Frame& frame) {
+            m_devices.drawIcons(frame, m_iconDrawer);
+            drawDetail(frame, state);
+        });
         m_devices.drawText(*m_text, m_frame, state.width);
     } else {
         m_frame = {};
