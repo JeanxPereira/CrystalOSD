@@ -154,7 +154,7 @@ export function* pageText(p) {
   }
 }
 
-export function verify(files) {
+export function verify(files, collect) {
   const failures = [];
   const counts = {};
   const note = (key, n = 1) => { counts[key] = (counts[key] ?? 0) + n; };
@@ -247,6 +247,8 @@ export function verify(files) {
       let step = model.next();
       let k = 0;
       let ok = true;
+      const seen = { measures: [], strings: [] };
+      let colour = null, size = null, placed = null;
       const miss = (what) => { if (ok) check('text', false, `${label}: ${what}`); ok = false; };
       while (!step.done && ok) {
         const e = step.value;
@@ -258,22 +260,26 @@ export function verify(files) {
           const got = [4, 5, 6, 7].map((g) => r.gpr[g] | 0);
           if (n !== 'color' || got.join() !== e.color.join()) miss(`${n} ${n === 'color' ? got : ''}, wanted the colour ${e.color}`);
           else note('text.colour');
+          colour = e.color;
           step = model.next();
         } else if (e.ratio !== undefined) {
           if (n !== 'ratio' || (r.fpr[12] >>> 0) !== bitsOf(e.ratio)) miss(`${n} ${n === 'ratio' ? floatOf(r.fpr[12]) : ''}, wanted the size ${e.ratio}`);
           else note('text.size');
+          size = e.ratio;
           step = model.next();
         } else if (e.measure !== undefined) {
           const got = n === 'measure' ? cstr(r.mem[0].bytes) : null;
           const result = calls[k++];
           if (got !== e.measure || !result || name.get(result) !== 'measured') { miss(`${n} ${JSON.stringify(got)}, wanted a measure of ${JSON.stringify(e.measure)}`); break; }
           note('text.measure');
+          seen.measures.push({ text: e.measure, ratio: size, width: result.gpr[2] | 0 });
           step = model.next(result.gpr[2] | 0);
         } else if (e.place) {
           const args = e.place === 'right' ? [r.gpr[4] | 0] : [r.gpr[4] | 0, r.gpr[5] | 0];
           const want = e.place === 'right' ? [e.y] : [e.x, e.y];
           if (n !== e.place || args.join() !== want.join()) miss(`${n} (${args}), wanted ${e.place} (${want})`);
           else { note('text.place'); if (e.place === 'right') note('date right-aligned'); }
+          placed = e.place;
           step = model.next();
         } else if (e.puts !== undefined) {
           const own = r.mem[1].bytes;
@@ -281,12 +287,13 @@ export function verify(files) {
           const pen = [own.readFloatLE(0x30), own.readFloatLE(0x34)];
           if (got !== e.puts) miss(`${n} ${JSON.stringify(got)}, wanted ${JSON.stringify(e.puts)}`);
           else if (pen.join() !== e.pen.join() || own.readInt32LE(0x14) !== 248 || own.readInt32LE(0x18) !== 368) miss(`"${got}" at (${pen}) area ${own.readInt32LE(0x14)} ${own.readInt32LE(0x18)}, wanted (${e.pen})`);
-          else { note('text.string'); if (got.endsWith(utf8(ELLIPSIS)) && got !== utf8(ELLIPSIS)) note('name cut with an ellipsis'); }
+          else { note('text.string'); seen.strings.push({ text: got, placement: placed, pen: e.pen, colour, ratio: size }); if (got.endsWith(utf8(ELLIPSIS)) && got !== utf8(ELLIPSIS)) note('name cut with an ellipsis'); }
           step = model.next();
         }
       }
       if (ok && k < calls.length) miss(`${calls.length - k} calls after the model's last, the first ${name.get(calls[k])}`);
       if (ok) note('text');
+      if (ok && collect) collect({ file, frame: draw.frame, page: { ...p, string: undefined, palScales: undefined, titleRatios: undefined, colours: undefined }, count, shade, fading: m[16 + MAX_REC].readInt32LE(0) !== 5, brightness: w(0x4e7154), sizeZero: mem(0x37048c, 1)[0] !== 0, language: languageOf(mem(0x371818, 4).readUInt32LE(0)), ...seen });
       note(`alpha ${alpha === 0 ? 'zero' : alpha < 127 ? 'rising' : alpha}`);
       note(`title lines ${p.lineBreak !== 0 && p.lineBreak < p.length ? 2 : 1}, kind ${kind}`);
       note(`size ${JSON.stringify(sizeText(string, p.size))}`);

@@ -37,9 +37,14 @@ Mutation: `node References/scripts/mutate.mjs verify_browser_detail_draw.mjs --c
 - Blend. `0x24C2F0(3, 1, trunc(0x370730 * 0x370B44 / 30))`, with 25 in place of 30 on PAL, from the call that returns to `0x242FE4`.
 - Gradient. `0x24F890(0, 0, w, h, 0x471AF0, 0x471B00, 0x471B10, 0x471B20)`, from the call that returns to `0x24302C`. `w` and `h` are the words `0x1F0CB4` and `0x1F0CB8`, and the four pointers are the page's four colours (`facts/browser-detail.md` section 5).
 
+What the two calls put on the GS is *read* (`0x242F90..0x24302C`, `0x24F890..0x24FBAC`):
+
+- Both follow a draw environment (`0x24C7D8` with the word at `0x1F0CA4`). For kind 0 (`0x370454`) the draw skips the environment, the blend and the gradient.
+- The gradient is one Gouraud triangle strip with alpha blending, PRIM `0x10C | 1 << 6`. Its four vertices are, in order, (0, 0), (w, 0), (0, h) and (w, h), coloured with the page's colours 0 to 3 (each colour four words: red, green, blue, unused). All four have alpha `0x80` and z `0xFFFF6`. Screen positions are offset by `(4096 - w) / 2` and `(4096 - h) / 2`.
+
 ## 3. The shade box
 
-*Verified* (section `shade`). In mode 0 each draw steps the counter `0x370B50`: +1 up to 15 while the option state `0x370440` is 1 and its sub-state `0x370470` is 4, else -1 down to 0. In other modes it is left as it is (*read*). While the stepped counter `s` is not 0, `0x24F6E8(0, 0, w, h, 4s, 4s, 4s, 0x80)` draws the box, from the call that returns to `0x2430E4`. No pad input on a card page reaches state 1 with sub-state 4 (the third option is state 7, `detail-draw-menus`); `detail-draw-shade` writes them.
+*Verified* (section `shade`). In mode 0 each draw steps the counter `0x370B50`: +1 up to 15 while the option state `0x370440` is 1 and its sub-state `0x370470` is 4, else -1 down to 0. In other modes it is left as it is (*read*). While the stepped counter `s` is not 0, `0x24F6E8(0, 0, w, h, 4s, 4s, 4s, 0x80)` draws the box, from the call that returns to `0x2430E4`. Before the box the draw sets a draw environment (`0x24C7D8`) and the blend `0x24C200(2, 1)`. The box is one sprite, PRIM `0x106 | 1 << 6`, with z `0xFFFF7` (*read*, `0x243088..0x2430E0`, `0x24F6E8..0x24F890`). No pad input on a card page reaches state 1 with sub-state 4 (the third option is state 7, `detail-draw-menus`); `detail-draw-shade` writes them.
 
 ## 4. The text alpha
 
@@ -77,12 +82,12 @@ In this order:
 
    Then the size goes back to 1.0.
 5. **Options**, while the state is -1 or 2 and the alpha is not 0. With `n` options (`0x370468`, the table `0x2BA738`):
-   - top row and step: for `n >= 4`, 106 for a one-line title (111 for two) with step 14; for `n = 3`, 111 with step 19; otherwise 121 with step 22.
+   - top row and step: for `n >= 4`, 106 for a one-line title (111 for two) with step 14; for `n = 3`, 111 with step 19; otherwise 121 with step 22. A save's table holds five options (0, 6, 7, 1, 2), so only `n >= 4` is verified; the other two are *read* (`0x23FF10..0x240084`).
    - Each row is lifted 3 when `0x370668` is 2.
    - Row `i` is centred with `dx = -4` at `top + step * i`, from the option's string: 23 Copy, 24 Delete, 411, 391, 419, 371 Move, 382 Rename, 356 (option ids 0, 1, 2, 3, 4, 6, 7, 8), id 1 otherwise.
    - Colour (`0x23FE28`): the selected row (`0x370464`) is `(d + 30, d + 110, d + 156)` with `d = (30 - t) * 2`, 25 on PAL, where `t` is the row's timer (`0x2BA768 + 8i`, raised by one per draw up to 30, 25 on PAL, *read* `0x23FEA0..0x23FEF8`); the others are (44, 44, 44).
 
-The captures cover: names of 11 and 47 characters, one- and two-line titles at sizes 0, 1 and 7, kinds 16 and 17, the date centred and right-aligned, every size form at its edges (999, 1000, 9999, 10000, 1022976 and 1022977 KB), three options with each selected, and the timers rising from 0 (NTSC and PAL).
+The captures cover: names of 11 and 47 characters, one- and two-line titles at sizes 0, 1 and 7, kinds 16 and 17, the date centred and right-aligned, every size form at its edges (999, 1000, 9999, 10000, 1022976 and 1022977 KB), five options with the first three selected, and the timers rising from 0 (NTSC and PAL).
 
 ## 6. What the text check does not cover
 
