@@ -79,6 +79,8 @@ struct Pass {
 // cellHeight, row by row across `width` texels, in a texture of 2^logWidth x 2^logHeight at GS word `address`;
 // cells[n] is the code whose picture cell n holds (0 for none).
 constexpr int32_t kGlyphTexture = 10;
+// The Browser's icon textures: slot n of the 44 icon slots is Browser texture kIconTextureBase + n (128 x 128).
+constexpr int32_t kIconTextureBase = 100;
 struct GlyphCache {
     uint32_t address = 0;
     int32_t cellWidth = 0, cellHeight = 0, width = 0, logWidth = 0, logHeight = 0;

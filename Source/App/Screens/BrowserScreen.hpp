@@ -1,10 +1,14 @@
 #pragma once
+#include <array>
 #include <memory>
 #include <optional>
 #include <vector>
 
 #include "App/Host/HostInputs.hpp"
+#include "App/Screens/BrowserIcons.hpp"
 #include "App/Screens/Screen.hpp"
+#include "Assets/IconImage.hpp"
+#include "Assets/MemoryCard.hpp"
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Text/Text.hpp"
 #include "Scene/Browser/Chrome.hpp"
@@ -18,6 +22,7 @@ struct BrowserText {
     std::shared_ptr<const scene::Font> font;
     std::shared_ptr<const scene::ProgramImage> program;
     scene::TextInputs inputs;
+    std::shared_ptr<const assets::IconImage> icons;
 };
 
 class BrowserScreen : public FrameSource {
@@ -40,10 +45,13 @@ public:
     const CardPaths& cards() const { return m_cards; }
     const scene::browser::Devices<scene::NativeArithmetic>& devices() const { return m_devices; }
     void setIconDrawer(scene::browser::IconDrawer drawer) { m_iconDrawer = std::move(drawer); }
+    std::vector<IconUpload> takeIconUploads() { return m_icons ? m_icons->takeUploads() : std::vector<IconUpload>{}; }
 
 private:
     void compose(int fadeCounter, int fadeAlpha);
     void drawDetail(scene::Frame& frame, const scene::browser::ChromeState& state);
+    void drawIcons(scene::Frame& frame);
+    const assets::MemoryCard* cardImage(int32_t slot);
 
     bool m_pal;
     CardPaths m_cards;
@@ -51,6 +59,9 @@ private:
     scene::browser::Shell<scene::NativeArithmetic> m_shell;
     scene::browser::Devices<scene::NativeArithmetic> m_devices;
     scene::browser::IconDrawer m_iconDrawer;
+    std::optional<BrowserIcons> m_icons;
+    std::array<std::optional<assets::MemoryCard>, 8> m_cardImages;
+    std::array<bool, 8> m_cardTried{};
     std::optional<scene::Text<scene::NativeArithmetic>> m_text;
     std::optional<scene::browser::Chrome<scene::NativeArithmetic>> m_chrome;
     std::optional<scene::browser::DetailConstants> m_detailConstants;

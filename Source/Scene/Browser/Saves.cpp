@@ -320,6 +320,7 @@ SaveRecord makeRecord(const SaveEntry& entry, const SaveFileReader& files) {
     const SaveTitle title = saveTitle(b);
     if (!title.modelled) return r;
     r.modelled = true;
+    r.iconName = iconName;
     r.kind = kSaveKindSave;
     r.title = title.text;
     r.lineBreak = title.lineBreak;

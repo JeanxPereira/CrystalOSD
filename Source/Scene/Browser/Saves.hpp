@@ -41,6 +41,7 @@ struct SaveList {
 struct SaveRecord {
     SaveEntry entry;
     std::string path;
+    std::string iconName;
     bool modelled = false;
     int32_t kind = 0;
     int32_t messageId = 0;

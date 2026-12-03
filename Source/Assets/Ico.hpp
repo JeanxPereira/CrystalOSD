@@ -44,6 +44,10 @@ struct Ico {
 
 // Throws std::runtime_error naming the failed check where the console's parser returns -1.
 Ico parseIco(View member);
+// The console's file path: `buffer` is the whole shared read buffer and `size` the bytes the file filled; only the vertex block is
+// checked against `size`, the keyframes and the texture are read from the buffer wherever they sit (HDD OSD 0x23B130).
+Ico parseIco(View buffer, size_t size);
+bool icoHeaderValid(View buffer, size_t size);
 // func_0023BDC8 (HDD OSD 1.10U): halfword runs and literals; returns `bytes` bytes.
 Bytes rle16(View source, size_t bytes);
 

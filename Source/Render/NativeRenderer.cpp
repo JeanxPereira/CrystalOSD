@@ -161,7 +161,7 @@ constexpr float kTargetTextureWidth = 1024.0f, kTargetTextureHeight = 256.0f;
 constexpr int32_t kClockSet = static_cast<int32_t>(scene::TextureSet::Clock);
 
 std::pair<int32_t, int32_t> textureKey(scene::TextureSet set, int32_t number) {
-    if (set == scene::TextureSet::Browser && number >= scene::kGlyphTexture) set = scene::TextureSet::Clock;
+    if (set == scene::TextureSet::Browser && number >= scene::kGlyphTexture && number < scene::kIconTextureBase) set = scene::TextureSet::Clock;
     return {static_cast<int32_t>(set), number};
 }
 
@@ -702,7 +702,7 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
         if (m.source == scene::SourceKind::Texture) {
             const auto found = m_textures.find(textureKey(frame.textureSet, m.texture));
             if (found == m_textures.end()) throw std::runtime_error("pass " + pass.name + ": no texture " + std::to_string(m.texture));
-            if (frame.textureSet != scene::TextureSet::Opening && m.texture >= scene::kGlyphTexture && !glyphLayoutIs(frame, m.texture - scene::kGlyphTexture)) throw std::runtime_error("pass " + pass.name + ": the glyph cache set is not the frame's");
+            if (frame.textureSet != scene::TextureSet::Opening && m.texture >= scene::kGlyphTexture && m.texture < scene::kIconTextureBase && !glyphLayoutIs(frame, m.texture - scene::kGlyphTexture)) throw std::runtime_error("pass " + pass.name + ": the glyph cache set is not the frame's");
             const Image& image = found->second.image;
             view = image.view;
             push.source[0] = push.source[2] = float(image.width);

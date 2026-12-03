@@ -46,6 +46,8 @@ struct SaveItem {
     int32_t index = 0;
     float x = 0, y = 0;
     const SaveRecord* record = nullptr;
+    int32_t appear = 0;
+    int32_t appearFull = 16;
 };
 
 struct StatusLine {

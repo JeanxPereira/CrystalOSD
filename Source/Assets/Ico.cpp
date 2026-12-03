@@ -54,7 +54,38 @@ Bytes rle16(View source, size_t bytes) {
     return out;
 }
 
-Ico parseIco(View buf) {
+// HDD OSD 0x23E488: the file's header against its size; the keyframe block read from the buffer, and the RLE block's size word
+// counted when flags bits 2 and 3 are both set. Bytes past the file's end are the buffer's.
+bool icoHeaderValid(View buf, size_t size) {
+    if (size < 20 || buf.size() < size) return false;
+    if (le32(buf, 0) != kIcoMagic) return false;
+    const int64_t shapes = static_cast<int32_t>(le32(buf, 4));
+    const int64_t vertices = static_cast<int32_t>(le32(buf, 16));
+    if (shapes >= 9 || vertices >= 1801) return false;
+    const int64_t stride = vertices * (8 * shapes + 16);
+    const size_t keysAt = size_t(20 + stride);
+    if (keysAt + 20 > buf.size()) return false;
+    const int64_t tracks = static_cast<int32_t>(le32(buf, keysAt + 16));
+    if (tracks >= 9) return false;
+    int64_t end = stride + 40;
+    size_t at = keysAt + 20;
+    for (int64_t i = 0; i < tracks; ++i) {
+        if (at + 8 > buf.size()) return false;
+        const int64_t keys = static_cast<int32_t>(le32(buf, at + 4));
+        if (keys >= 11) return false;
+        end += keys * 8 + 8;
+        at += size_t(keys * 8 + 8);
+    }
+    if ((le32(buf, 8) & 0xc) == 0xc) {
+        if (at + 4 > buf.size()) return false;
+        end += 4 + int64_t(le32(buf, at));
+    }
+    return int64_t(size) >= end;
+}
+
+Ico parseIco(View buf) { return parseIco(buf, buf.size()); }
+
+Ico parseIco(View buf, size_t size) {
     Ico ico;
     ico.magic = le32(buf, 0);
     if (ico.magic != kIcoMagic) throw std::runtime_error("ico: magic");
@@ -77,7 +108,7 @@ Ico parseIco(View buf) {
         for (uint32_t c = 0; c < 3; ++c) ico.normals.push_back(s16(buf, n + 2 * c));
         ico.uvs.push_back(s16(buf, n + 8));
         ico.uvs.push_back(s16(buf, n + 10));
-        if (n + 16 > buf.size()) throw std::runtime_error("ico: read past the end");
+        if (n + 16 > size) throw std::runtime_error("ico: read past the end");
         for (uint32_t c = 0; c < 4; ++c) ico.colours.push_back(buf[n + 12 + c]);
     }
     const size_t keysAt = kIcoHeaderBytes + ico.vertexCount * stride;

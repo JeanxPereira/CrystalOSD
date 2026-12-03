@@ -31,6 +31,7 @@
 #include "App/Screens/BootChain.hpp"
 #include "App/Screens/ClockScreen.hpp"
 #include "App/Screens/BrowserScreen.hpp"
+#include "Assets/IconImage.hpp"
 #include "App/NativeFrames.hpp"
 #include "App/Screens/BootChain.hpp"
 #include "App/Host/Input.hpp"
@@ -354,6 +355,15 @@ int main(int argc, char** argv) {
 
         const bool browserTextures = app::uploadBrowserTextures(renderer, *decoded);
         std::printf("browser textures: %s\n", browserTextures ? "decoded" : "missing: the Browser draws no chrome");
+        std::shared_ptr<const assets::IconImage> browserIcons;
+        if (const assets::Asset* container = decoded->find("ICOIMAGE")) {
+            try {
+                browserIcons = std::make_shared<const assets::IconImage>(assets::decodeIconImage(container->data));
+            } catch (const std::exception& e) {
+                std::printf("browser icons: %s\n", e.what());
+            }
+        }
+        std::printf("browser icons: %s\n", browserIcons ? "decoded" : "missing: the Browser draws no 3D icons");
 
         // The clock starts as the console's does: the program's initial values, the init functions, the host's inputs (scene/ColdStart.cpp).
         const scene::RodMesh cubeMesh = cubeAsset ? app::rodMeshOf(*cubeAsset) : scene::loadRodMesh(options.cubeMesh);
@@ -589,6 +599,7 @@ int main(int argc, char** argv) {
                     text.font = coldAssets.font;
                     text.program = coldAssets.program;
                     text.inputs = scene::coldStart<scene::NativeArithmetic>(coldAssets, cold).clock.text;
+                    text.icons = browserIcons;
                 }
                 return std::make_unique<app::BrowserScreen>(options.pal, cards, text);
             };
@@ -697,6 +708,8 @@ int main(int argc, char** argv) {
                 auto* browserScreen = dynamic_cast<app::BrowserScreen*>(chain->browser());
                 if (before == app::BootPhase::Browser && browserScreen) browserScreen->setPad(reader.frame());
                 chain->step();
+                if (auto* stepped = dynamic_cast<app::BrowserScreen*>(chain->browser()))
+                    for (const app::IconUpload& upload : stepped->takeIconUploads()) renderer.setTexture(scene::TextureSet::Browser, upload.number, assets::kIcoTextureWidth, assets::kIcoTextureHeight, upload.rgba);
                 frame = std::move(chain->frame());
                 if (chain->phase() != lastPhase) {
                     const bool booting = bootOpening && (lastPhase == app::BootPhase::Opening || lastPhase == app::BootPhase::Gap);

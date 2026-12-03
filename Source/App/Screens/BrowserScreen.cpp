@@ -67,7 +67,35 @@ BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText
         m_detailConstants = scene::browser::DetailConstants::load(*text.program);
         const scene::TextSettings& settings = text.inputs.settings;
         m_devices.setDetailSettings({settings.settingsWord, static_cast<uint32_t>(settings.dateFormat), pal});
+        if (text.icons) m_icons.emplace(text.program, text.icons, pal);
     }
+}
+
+const assets::MemoryCard* BrowserScreen::cardImage(int32_t slot) {
+    const size_t index = static_cast<size_t>(slot);
+    if (index >= m_cardImages.size()) return nullptr;
+    if (!m_cardTried[index]) {
+        m_cardTried[index] = true;
+        const std::optional<std::filesystem::path>& path = slot == 0 ? m_cards.slot1 : slot == 4 ? m_cards.slot2 : std::optional<std::filesystem::path>{};
+        if (path) m_cardImages[index] = assets::MemoryCard::open(*path);
+    }
+    return m_cardImages[index] ? &*m_cardImages[index] : nullptr;
+}
+
+void BrowserScreen::drawIcons(scene::Frame& frame) {
+    if (!m_icons) return;
+    m_icons->beginFrame();
+    const int32_t device = m_devices.pageDevice();
+    if (m_devices.onRoot()) {
+        for (const scene::browser::DeviceIcon& icon : m_devices.icons()) m_icons->drawDevice(frame, icon, m_devices.layout(), device);
+        return;
+    }
+    const int32_t slot = device - scene::browser::kDeviceFirstCard;
+    const assets::MemoryCard* card = cardImage(slot);
+    if (!card) return;
+    const SaveIconReader reader = cardFiles(*card);
+    const scene::browser::PageLayout layout = m_devices.saveLayout();
+    for (const scene::browser::SaveItem& item : m_devices.saveItems()) m_icons->drawSave(frame, item, layout, slot, reader);
 }
 
 void BrowserScreen::step() {
@@ -132,6 +160,7 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
         }
         state.guide.push_back({scene::browser::kGuideOptions, guide.counter(scene::browser::kGuideOptions), m_text->osdString(kGuideOptionsLabel)});
         m_frame = m_chrome->frame(state, [this, &state](scene::Frame& frame) {
+            drawIcons(frame);
             m_devices.drawIcons(frame, m_iconDrawer);
             drawDetail(frame, state);
         });

@@ -451,7 +451,7 @@ std::vector<SaveItem> Devices<A>::saveItems() const {
     const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
     for (size_t i = 0; i < slot.saves.size(); ++i) {
         const int32_t index = static_cast<int32_t>(i);
-        out.push_back({index, itemX(layout, index), itemY(layout, index), &slot.saves[i]});
+        out.push_back({index, itemX(layout, index), itemY(layout, index), &slot.saves[i], m_appear[i], m_pal ? kAppearPal : kAppear});
     }
     return out;
 }
