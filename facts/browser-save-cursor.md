@@ -166,10 +166,16 @@ With the control word 2 (device-row focus) the ramp is section 12. Device 10 is 
 
 The control word 2 is the focus on the device row of the card page. It is entered from the grid by Left or Up at availability 3 (section 2) and left by Right, Down (cursor to floor) or Circle. Natural presses reach every transition in `focus` and `focusleave`; the other captures listed here with memory writes are stimulated.
 
+**The page entry** (`0x002555F8..0x002556A8`, *read*) runs on every entry to a card page, with the page record in `a0`:
+
+1. The enter `0x002546D8` (section 7); then the record's vector `+0x70` := (0, `[0x0036FE8C]`, `+0xD8`, 1.0), copied to `+0xD0`.
+2. The page change mode 0 (call at `0x0025566C`, return `0x00255670`): `0x3706D0` := 0.
+3. If the record's count `+0x1A0` is 0 (a page with no saves): byte `0x00370761` := 1 and the page change mode 2 (call at `0x00255688`, return `0x0025568C`), so the control word is 2 and the device row has the focus at entry. Otherwise byte `0x00370761` := 0 and there is no mode 2 call.
+
 **The page change `0x250768`** (*verified* by `pageMode`, `modeIn` and `modeOut` probes at entry and at `jr $ra` `0x250974`; the 15 page changes of the eight focus captures, section 12 below). The mode is in `a0`; the words it writes are `0x3706D0..0x3706F4` and the colour `0x2BD2C0..0x2BD2DC`. Probed words that it must leave alone: cursor, page, device and floor.
 
 - **Mode 0** (`0x250940..0x25095C`): targets `0x2BD2D0`, `0x2BD2D4`, `0x2BD2D8` := 118, `0x2BD2DC` := 128, `0x3706F4` := 0.
-- **Mode 2** (`0x2508CC..0x250938`): when the control word was 0 on entry, `0x3706D8` := 0 (the `sceVu0ApplyMatrix` on `0x2BD250` moves the 3D flare, not modelled, section Open); targets `0x2BD2D0..0x2BD2D8` := 108, `0x2BD2DC` := 128, `0x3706DC` := the word at `0x36FE00`, `0x3706EC` := 384.0 (`0x43C00000`), `0x3706F4` := 0.
+- **Mode 2** (`0x2508CC..0x250938`): when the control word was 0 on entry, `0x3706D8` := 0 and `sceVu0ApplyMatrix(0x2BD250, P + 0x30, 0x2BD250)` (read, `0x2508D8..0x2508FC`): the device position is transformed in place by the matrix of the current page, `P` being its record `0x2BD420 + 0x1C0 * [0x370728]`. Modes 1 and 3 apply the same transform at `0x250824` and `0x250878` under the same condition (read; `browser-shell.md`). Then targets `0x2BD2D0..0x2BD2D8` := 108, `0x2BD2DC` := 128, `0x3706DC` := the word at `0x36FE00`, `0x3706EC` := 384.0 (`0x43C00000`), `0x3706F4` := 0.
 - **Both**: `0x3706D0` := mode (`0x250960`), `0x3706E0` := 0 (`0x250970`).
 
 Calls by return address (counts over the captures; each is the verifier's `page change` line):
@@ -181,6 +187,8 @@ Calls by return address (counts over the captures; each is the verifier's `page 
 - `0 -> 0` from `0x255670` (`gatecross`): the leave with the control word 0, the mode 0 targets as written.
 
 **The colour step** (`0x24DC00` called from `0x250AB8`, return `0x250AC0`; *verified* by `colour step`, step 2). Each of `0x2BD2C0..0x2BD2CC` moves toward its target in `0x2BD2D0..0x2BD2DC`: `cur < tgt ? min(cur + 2, tgt) : max(cur - 2, tgt)` (read: `0x24DBD8`). Counts: `focus` 130 (101 at targets, 29 moving), `focusleave` 75 (65, 10), `focusdev` 66 (61, 5), `focusdev10` 45 (35, 10), `focuspal` 45 (40, 5), `gatecross` 65 (65, 0), `gatecross2` 65 (65, 0), `gatecrosspal` 65 (65, 0): 556 calls, 59 moving. Its reader (the 3D icon lighting) is outside this page.
+
+**The 3D flare** of the device row is verified in `browser-flare.md`: its eases of `0x3706E8` (E8) and `0x3706F0` (F0), its draw `0x250B00` (sprites on TEXBNAV1 and TEXBNAV2) and its position code `0x24FEB0`. The mode 2 page change's transform of `0x2BD250` (the mode 2 bullet above) is read and not compared: it is part of that page change's detour, counted there.
 
 **The right title is not called** (*verified* by `title call`, the probe at `0x253928` and the calls of `0x257370` from `0x253938`, return `0x253940`). The title is called once per frame when the control word is not 2, and not called when it is 2 (branch `0x253930`). Counts, called and not: `focus` 38 and 91; `focusleave` 12 and 62; `focusdev` 4 and 61; `focusdev10` 13 and 31; `focuspal` 4 and 40; `gatecross` 64 and 0; `gatecross2` 57 and 7; `gatecrosspal` 55 and 9. Totals 247 called with the control word 0 and 301 not called with the control word 2.
 
@@ -212,12 +220,11 @@ The leave's fade is stimulated: `w` is 0 naturally on a card save, and the other
 - **`c == full` with a negative step** is not reached by any capture. The leave writes the counter and the step together (section 7), so the state does not arise from it.
 - **Device 10.** The guide ramp for device 10 is not modelled: the path reads `[0x1F0D54]` and calls `0x246F68` (read, `0x252134..0x252174`); its 3 frames in `focusdev10` are not compared. The disable at `0x25218C` in those frames has no established cause.
 - **The leave in `focusdev10`** has no Circle press in its header and returns to `0x255670` with the control word 2 moved to 0; its cause is not established.
-- **The 3D flare**: the matrix `0x2BD250` moved by `sceVu0ApplyMatrix` in mode 2 (when the control word was 0), the eases of `0x3706E8` and `0x3706F0`, `0x250B00` and `0x24FEB0`. Not modelled.
 - **The device-grid slide alpha in mode 2** (`0x2517B0..0x251824`): it needs an empty card with `0x3706D0` = 2 and belongs to `verify_browser_devices.mjs`.
 - **Page change modes 1 and 3** are read only; their effects are in `facts/browser-shell.md`.
-- **Other callers of `0x250768`**: `0x25099C`, `0x24EC00`, `0x24EC60` and `0x255688` (mode 2) are not covered by the verifier.
+- **Other callers of `0x250768`**: `0x25099C`, `0x24EC00`, `0x24EC60` and `0x255688` (mode 2, the page entry of a page with no saves, read in section 12) are not covered by the verifier.
 - **The slot-ramp loop** at `0x4DA340`, at the start of `0x251DA0`, is not compared.
-- **Read, not probed**: `0x3706E0` stays 0 (the ticker `0x250980` increments it only when it is nonzero); no nonzero writer of `0x370850` was read.
+- **Read, not probed**: `0x3706E0` stays 0 (the ticker `0x250980` increments it only when it is nonzero). The angle `0x370850` has two stores: `func_00253488` at `0x2534CC` and the zeroing at `0x25A050` (`browser-flare.md`, section 5c).
 - **Enter with the saved cursor outside the window** (`first` taken): the branch is read (section 7), and none of the enters in the captures takes it.
 - **Record flag 8** in the appear counter is not modelled; no capture has one.
 - **Right title with the byte `0x370761` set** (nothing drawn, no call): read, not exercised.

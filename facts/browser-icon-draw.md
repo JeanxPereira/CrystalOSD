@@ -111,6 +111,8 @@ Item lights: `0x00256520` (HDD `0x256520..0x2565D0`; ROM `0x0024FC60`) is called
 - ROM 2.30 has no cull test.
 - The kick `0x0023A7F8` (HDD `0x23A7F8..0x23A890`; ROM `0x00236E38`). After the cull, `0x002567D0` calls, in order: `0x0024C200(1, 2)` (`0x256954`), `0x0023A708(0x3A98)` (`0x25695C`), `0x0023A478(VP)` (`0x256964`), `0x0023A898(slot, W)` (`0x256970`), `0x0023ACC0(slot, time, offset)` (`0x256980`), `0x0023A7F8(slot)` (`0x256988`). *Read*.
 
+The header card icon at the top left of a memory card page is drawn by this same function, with its own record, world matrix and view-projection; see `browser-icon-header.md`.
+
 ## 7. Weights and tracks
 
 `0x0023ACC0` (HDD `0x23ACC0..0x23AEB4`; ROM `0x00237300`) writes the slot's weights to `0x002A8100 + 0xE0 * slot` (ROM `0x00277280 + 0xE0 * slot`). Verified: `weights: shape weights at the kick`, every kick in every capture.

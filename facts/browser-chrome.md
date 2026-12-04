@@ -356,8 +356,8 @@ in the text runs).
 
 | Index | Member | tbp | Used by | Status |
 |---|---|---|---|---|
-| 0 | TEXBNAV1 | `0x2800` | flare `0x00250B00` (card row) | tbp *measured* in the flare; excluded from the verifier |
-| 1 | TEXBNAV2 | `0x2840` | flare `0x00250B00` | derived (*read*), not drawn in the verified chrome |
+| 0 | TEXBNAV1 | `0x2800` | flare `0x00250B00` (card row) | the flare's first sheet, *verified* in `browser-flare.md` (section 7); not drawn by the chrome verifier |
+| 1 | TEXBNAV2 | `0x2840` | flare `0x00250B00` | the flare's second sheet, *verified* in `browser-flare.md` (section 7); not drawn by the chrome verifier |
 | 2 | TEXBARRW | `0x2880` | no literal-index caller | derived, not drawn |
 | 3 | TEXBBTTN | `0x28C0` | button guide pictures (`0x00252398`) | *verified*: tbp and tex words probed on the root capture; quadrants Cross (0,32), Circle (32,32), Triangle (32,0) *measured* against both PNGs; Square (0,0) not drawn |
 | 4 | TEXBCPAR | `0x2900` | no literal-index caller | derived, not drawn |
@@ -383,7 +383,7 @@ the probes at the root (`0x002527A8`, ROM `0x0024C238`) and at its return (`0x00
 the 59 root frames (HDD OSD); per frame 30 (HDD OSD) and 23 (ROM 2.30) in the leave capture
 (*measured*). The EE side of the icon draw is verified in `browser-icon-draw.md` (the item's world
 matrix, lights, view-projection, the HDD OSD cull and kick, the weight tracks; the VU1 program is
-pending). The flare sprites' positions and colours are not verified here.
+pending). The flare's tick, positions, colours and sprites are verified in `browser-flare.md`.
 
 ## 5. Build differences seen in the chrome
 
@@ -418,7 +418,7 @@ on both builds.
   or disc error). Script that would settle each: `verify_browser_chrome.mjs` on an exact capture
   that varies the state.
 - **Card row passes**: excluded. The icon draw's EE side is verified in `browser-icon-draw.md`; its
-  VU1 program and the flare sprites are not verified (section 4).
+  VU1 program is pending; the flare sprites are verified in `browser-flare.md` (section 4).
 - **PAL** on both builds: bands 0x20 lines, fade length 0x4B, page fade maximum 0x15, dialog
   maximum, text scaling by `D_0036FD98`/`FDA4`/`FDAC`, `0x0024F4F0` PAL remap, texture
   environment tbp `0x1E00`.
