@@ -170,6 +170,8 @@ Devices<A>::Devices(const DeviceSlots& slots, bool pal) : m_slots(slots), m_pal(
     for (int32_t i = 0; i < 8; ++i)
         if (m_slots[static_cast<size_t>(i)].state != CardState::None) m_items.push_back({i + kDeviceFirstCard, i, kIcoCard});
     m_layout = pageLayout<A>(static_cast<int32_t>(m_items.size()));
+    m_flarePageIn = kPageFadeIn(pal);
+    enterFlarePage();
 }
 
 template <class A>
@@ -235,12 +237,13 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
     if (in.pad.pressed & browserpad::Circle) {
         if (m_page != 0) {
             m_savedCursor[static_cast<size_t>(m_cardSlot)] = m_saveCursor;
-            m_control = kControlGrid;
             m_page = 0;
             m_flags = 0;
             m_cardSlot = -1;
             m_pageIn = 0;
+            m_flarePageIn = 0;
             m_empty = 0;
+            enterFlarePage();
             out.popped = true;
         }
         return;
@@ -267,12 +270,14 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
         m_cardSlot = item.slot;
         enterCard(item.slot);
         m_pageIn = 0;
+        m_flarePageIn = 0;
         m_empty = 0;
         m_flags = 0;
         if (m_slots[static_cast<size_t>(item.slot)].state == CardState::Unformatted) {
             m_flags = kFlagUnformatted;
             m_format.open();
         }
+        enterFlarePage();
         out.pushed = true;
     }
 }
@@ -286,8 +291,11 @@ DevicesOutput Devices<A>::step(const DevicesInput& in) {
         else if (m_format.isOpen()) m_format.step(in.pad.pressed, out.sounds);
         else cursorAndPage(in, out);
     }
+    flareTick(in.pal);
     const int32_t max = kPageFadeIn(in.pal);
     m_pageIn = std::clamp(m_pageIn + 1, 0, max);
+    m_flarePageIn = std::clamp(m_flarePageIn + 1, 0, max);
+    m_flare.advanceAngle();
     const bool listEmpty = m_page != 0 && !m_slots[static_cast<size_t>(m_cardSlot)].hasSaves;
     m_empty = listEmpty ? std::min(m_empty + 1, kEmptyFadeMax) : 0;
     m_previousPhase = m_phase;
@@ -298,9 +306,87 @@ DevicesOutput Devices<A>::step(const DevicesInput& in) {
 }
 
 template <class A>
+Mat4 Devices<A>::flarePage() const {
+    return Flare<A>::pageMatrix(m_flareConstants, (m_page == 0 ? m_layout : saveLayout()).d8);
+}
+
+template <class A>
+void Devices<A>::changeMode(int32_t mode) {
+    m_flare.pageChange(mode, flarePage());
+}
+
+// HDD OSD 0x2555F8 through 0x2546D8: the page's setup, the appear counters of the root's items at 0.
+template <class A>
+void Devices<A>::enterFlarePage() {
+    const int32_t items = m_page == 0 ? count() : m_slots[static_cast<size_t>(m_cardSlot)].listCount;
+    if (m_page == 0) m_rootAppear.assign(m_items.size(), 0);
+    m_flare.enterPage(flarePage(), items == 0);
+}
+
+template <class A>
+void Devices<A>::setFlare(const FlareConstants& constants, const Mat4& viewProjection) {
+    m_flareConstants = constants;
+    m_flareView = viewProjection;
+    m_flare = Flare<A>(constants);
+    enterFlarePage();
+}
+
+// HDD OSD 0x250A40 with the cursor item's record: the page, the item's flag bit 4, count, appear counter (+0xAC) and vector
+// (+0x10, the grid cell of the cursor relative to the first record), the slide word and its float.
+template <class A>
+void Devices<A>::flareTick(bool pal) {
+    const bool root = m_page == 0;
+    const PageLayout layout = root ? m_layout : saveLayout();
+    FlareGrid g;
+    g.cursor = flareItem();
+    g.first = root ? 0 : m_first;
+    g.cols = layout.cols;
+    g.rows = layout.rows;
+    g.f0 = layout.f0;
+    g.f4 = layout.f4;
+    g.page = flarePage();
+    g.slide = m_slide;
+    g.slideFloat = Flare<A>::slideFloat(m_slide, pal);
+    const size_t at = g.cursor < 0 ? 0 : static_cast<size_t>(g.cursor);
+    if (root) {
+        g.count = count();
+        g.flagged = g.cursor >= 0 && g.cursor < count();
+        g.appear = at < m_rootAppear.size() ? m_rootAppear[at] : 0;
+    } else {
+        const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+        g.count = slot.listCount;
+        g.flagged = g.cursor >= 0 && at < slot.saves.size() && (slot.saves[at].flags & kFlagTitled) != 0;
+        g.appear = at < m_appear.size() ? m_appear[at] : 0;
+    }
+    const int32_t index = g.cursor - g.first;
+    g.item = {itemX(layout, index), itemY(layout, index), 0.0f, 1.0f};
+    m_flare.tick({m_flarePageIn, pal}, g);
+    if (root) {
+        const int32_t full = pal ? kAppearPal : kAppear;
+        for (int32_t& a : m_rootAppear) a = std::min(a + 1, full);
+    }
+}
+
+// HDD OSD 0x2599C8 (the four calls of 0x250B00): in mode 0 with the cursor in the visible window (0x4DB4F0) after the cursor's
+// mesh; in the other modes, or with the cursor in the first five rows of the list, before the meshes; otherwise after them.
+template <class A>
+FlareSlot Devices<A>::flareSlot() const {
+    const bool root = m_page == 0;
+    const int32_t first = root ? 0 : m_first;
+    const int32_t total = root ? count() : m_slots[static_cast<size_t>(m_cardSlot)].listCount;
+    const int32_t window = std::min(total - first, kWindowRecords);
+    const int32_t cursor = flareItem();
+    if (control() != kControlGrid) return FlareSlot::BeforeItems;
+    if (cursor >= first && cursor < first + window) return FlareSlot::AfterCursor;
+    if (cursor - first < 5 && cursor >= kFloor) return FlareSlot::BeforeItems;
+    return FlareSlot::AfterItems;
+}
+
+template <class A>
 void Devices<A>::tail(const DevicesInput& in) {
     m_detail.tail(in.pal, m_guide);
     if (m_page != 0) {
+        IconDraw<A>::headerUpdate(m_header, {m_pageIn, 1, in.pal});
         if (m_slide != 0) m_slide += m_slide > 0 ? -1 : 1;
         const int32_t full = in.pal ? kAppearPal : kAppear;
         const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
@@ -313,7 +399,7 @@ void Devices<A>::tail(const DevicesInput& in) {
     m_guide.enable(kGuideBack);
     m_guide.disable(kGuideEnter);
     const SaveRecord* save = selectedSave();
-    const bool options = m_page == 0 ? !in.dialogActive : m_control != kControlFocus && !m_format.isOpen() && m_pageIn == kPageFadeIn(in.pal) && save && detailMode(*save);
+    const bool options = m_page == 0 ? !in.dialogActive : control() != kControlFocus && !m_format.isOpen() && m_pageIn == kPageFadeIn(in.pal) && save && detailMode(*save);
     if (options) m_guide.enable(kGuideOptions);
     else m_guide.disable(kGuideOptions);
 }
@@ -334,6 +420,9 @@ void Devices<A>::enterCard(int32_t slot) {
     const int32_t saved = m_savedCursor[static_cast<size_t>(slot)];
     m_saveCursor = saved >= m_first && saved <= m_first + kWindowLast ? saved : m_first;
     m_appear.assign(m_slots[static_cast<size_t>(slot)].saves.size(), 0);
+    m_header = {};
+    m_header.flags = kIconFlagsHeader;
+    m_header.mode = kIcoCard;
 }
 
 // HDD OSD 0x254A00..0x254F80 with the floor 0 and a card device: Left, Right, Up, Down in that order, the window scrolled
@@ -350,10 +439,10 @@ bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
     const int32_t cols = std::min(saveLayout().cols, records);
     const int32_t slide = in.pal ? kSlidePal : kSlide;
     const int32_t c = m_saveCursor;
-    if (m_control == kControlFocus) {
+    if (control() == kControlFocus) {
         if (r & (browserpad::Left | browserpad::Up)) return true;
         m_saveCursor = kFloor;
-        m_control = kControlGrid;
+        changeMode(kControlGrid);
         browserSend(out.sounds, 6);
         return true;
     }
@@ -362,7 +451,7 @@ bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
         m_slide = slide;
     };
     const auto focus = [this, &out] {
-        m_control = kControlFocus;
+        changeMode(kControlFocus);
         browserSend(out.sounds, 6);
         return true;
     };
@@ -393,7 +482,7 @@ bool Devices<A>::moveSave(const DevicesInput& in, DevicesOutput& out) {
 template <class A>
 std::optional<RightSaveTitle> Devices<A>::saveTitle() const {
     const SaveRecord* save = selectedSave();
-    if (!save || m_control == kControlFocus || m_slots[static_cast<size_t>(m_cardSlot)].listCount == 0) return std::nullopt;
+    if (!save || control() == kControlFocus || m_slots[static_cast<size_t>(m_cardSlot)].listCount == 0) return std::nullopt;
     if (save->kind == kKindNoTitle || (save->flags & kFlagTitled) == 0) return std::nullopt;
     RightSaveTitle out;
     const std::string text = save->title;
@@ -460,7 +549,10 @@ template <class A>
 std::vector<DeviceIcon> Devices<A>::icons() const {
     std::vector<DeviceIcon> out;
     if (m_page != 0) {
+        const IconHeaderGate gate{pageDevice(), m_detail.count(), m_detail.active() ? kViewDetail : kViewGrid, 0, m_pal};
+        if (iconHeaderSkipped(gate)) return out;
         DeviceIcon header;
+        header.item = m_header;
         header.role = DeviceIcon::Role::Header;
         header.device = pageDevice();
         header.slot = m_cardSlot;

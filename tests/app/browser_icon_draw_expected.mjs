@@ -173,5 +173,76 @@ for (const tr of TRACKS) for (const [counter, stamp] of [[0, 0], [7, 100], [100,
   emit('weights', inputs, w.map(W));
 }
 
+// The header icon (References/scripts/verify_browser_icon_header.mjs, HDD OSD 0x00259540, 0x00259710, 0x00258F38).
+const POSE = asFloat(0x3f490fdb), HX = asFloat(0xc3878000), HPAL = asFloat(0x3f933333);
+const headerUpdate = (flags, counter, pageIn, step, pal, angle0, scale0, depth0) => {
+  if (!(flags & 4)) return { counter, scale: scale0, angle: angle0, depth: depth0 };
+  const cap = pal ? 14 : 16;
+  let c = counter;
+  if (!(flags & 8)) c = c + 1 < cap ? c + 1 : cap;
+  let sc = 1;
+  if (pageIn < (pal ? 21 : 26) && step < 0) {
+    const k = pal ? 10 : 13;
+    const q = div(f(pageIn - k), f(k));
+    sc = q < 0 ? mul(sc, 0) : mul(sc, q);
+  }
+  if (c !== cap) sc = pal ? mul(sc, div(f(c), f(14))) : mul(sc, mul(f(c), asFloat(0x3d800000)));
+  return { counter: c, scale: sc, angle: POSE, depth: asFloat(0x43c80000) };
+};
+const HUPDATES = [
+  [4, 0, 26, 1, 0], [4, 5, 26, 1, 0], [4, 15, 26, 1, 0], [4, 16, 26, 1, 0], [4, 99, 26, 1, 0], [6, 0, 0, 1, 0], [6, 7, 25, 0, 0], [6, 3, 25, -1, 0], [6, 3, 13, -1, 0], [6, 3, 12, -1, 0],
+  [6, 16, 20, -1, 0], [6, 16, 26, -1, 0], [0xc, 6, 26, 1, 0], [0xc, 16, 3, -1, 0], [0, 6, 26, 1, 0], [2, 9, 26, 1, 0],
+  [4, 0, 21, 1, 1], [4, 5, 21, 1, 1], [4, 13, 21, 1, 1], [4, 14, 21, 1, 1], [6, 0, 0, 1, 1], [6, 4, 20, -1, 1], [6, 4, 10, -1, 1], [6, 4, 9, -1, 1], [6, 14, 15, -1, 1], [6, 14, 21, -1, 1], [0xc, 6, 21, 1, 1],
+];
+for (const [flags, counter, pageIn, step, pal] of HUPDATES) {
+  const [angle0, scale0, depth0] = [fl(1.25), fl(0.375), fl(7)];
+  const r = headerUpdate(flags, counter, pageIn, step, pal, angle0, scale0, depth0);
+  emit('hupdate', [flags, counter, pageIn, step, pal, W(angle0), W(scale0), W(depth0)], [r.counter, W(r.scale), W(r.angle), W(r.depth)]);
+}
+
+const unitPage = unit().map((r) => r.map(fl));
+for (const it0 of ITEMS) {
+  const it = { ...it0, ang: it0.ang.map(fl), pos: it0.pos.map(fl), scale: fl(it0.scale), rootZ: fl(it0.rootZ) };
+  const [offset, state, base, span, pageState] = it.g;
+  const R = [wrap(it.ang[0]), wrap(it.ang[1]), wrap(it.ang[2]), 1];
+  const P = [...it.pos, 1];
+  let size = it.scale, arg = null;
+  if (it.mode === 1 || it.mode === 12) {
+    P[1] = sub(P[1], DROP);
+    arg = it.flags & 0x4000 || i32(it.stamp - base) < span || pageState === 3 ? i32(it.index - 1) : 23;
+    R[1] = wrap(add(it.ang[1], 0));
+    size = mul(size, GROW);
+  }
+  const S = state !== 5 ? mul(f(128 - offset), 0.0078125) : 1;
+  const scale = mul(size, S);
+  const rotated = rotMatrix(transMatrix(unit(), [0, asFloat(0x41200000), 0]), R);
+  const L = transMatrix(rotated.map((row, r) => (r < 3 ? row.map((x) => mul(x, scale)) : row)), P);
+  const Wm = mulMatrix(unit(), L);
+  emit('hworld', [...it.ang.map(W), ...it.pos.map(W), W(it.scale), I(it.flags), I(it.stamp), I(it.mode), I(it.index), ...flat(unitPage), W(it.rootZ), ...it.g.map(I)],
+    [...R.map(W), ...P.map(W), W(scale), W(size), arg === null ? 0 : 1, I(arg ?? 0), 40 < it.rootZ ? 1 : 0, ...flat(Wm)]);
+}
+{
+  const it = { ang: [POSE, 0, 0], pos: [0, 0, 400], scale: fl(0.375), flags: 6, stamp: 0, mode: 3, index: 2, rootZ: 240, g: [0, 5, 0, 0, 0] };
+  const R = [it.ang[0], 0, 0, 1], P = [0, 0, 400, 1];
+  const rotated = rotMatrix(transMatrix(unit(), [0, asFloat(0x41200000), 0]), R);
+  const L = transMatrix(rotated.map((row, r) => (r < 3 ? row.map((x) => mul(x, it.scale)) : row)), P);
+  emit('hworld', [...it.ang.map(W), ...it.pos.map(W), W(it.scale), I(it.flags), I(it.stamp), I(it.mode), I(it.index), ...flat(unitPage), W(240), ...it.g.map(I)],
+    [...R.map(W), ...P.map(W), W(it.scale), W(it.scale), 0, 0, 1, ...flat(mulMatrix(unit(), L))]);
+}
+
+const HY = [-84, -70, -81, -81, -80, -84, -84, -70, -70, -70, -70, -70, -70, -77, -79, -70, -70];
+for (const pal of [0, 1]) for (const aspect of [0, 1]) for (let mode = -1; mode <= 17; mode++) {
+  const VP = vpOf([0, 0, 0], [0, 0, 0], 1024, pal);
+  const Y = mode >>> 0 < 15 ? HY[mode] : -70;
+  const shifted = add(f(Y), aspect === 1 ? asFloat(0xc1600000) : 0);
+  const Yp = pal ? mul(shifted, HPAL) : shifted;
+  emit('hview', [I(mode), aspect, pal, ...flat(VP)], [W(f(Y)), ...flat(mulMatrix(transMatrix(unit(), [HX, Yp, asFloat(0x43c80000), 1]), VP))]);
+}
+
+for (const [device, count, view, other, pal] of [[10, 30, 2, 1, 0], [10, 30, 2, 2, 0], [10, 29, 2, 1, 0], [10, 25, 2, 0, 0], [10, 25, 2, 0, 1], [10, 30, 2, 0, 1], [3, 30, 2, 1, 0], [10, 30, 1, 0, 0], [10, 30, 3, 0, 0]]) {
+  const skip = device === 10 && count === (pal ? 25 : 30) && view === 2 && other !== view;
+  emit('hgate', [device, count, view, other, pal], [skip ? 1 : 0]);
+}
+
 fs.writeFileSync(out, lines.join('\n') + '\n');
 console.log(`${lines.length} lines`);

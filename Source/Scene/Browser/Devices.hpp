@@ -14,6 +14,8 @@
 #include "Scene/Browser/Chrome.hpp"
 #include "Scene/Browser/DetailInput.hpp"
 #include "Scene/Browser/Dialog.hpp"
+#include "Scene/Browser/Flare.hpp"
+#include "Scene/Browser/IconDraw.hpp"
 #include "Scene/Browser/Saves.hpp"
 #include "Scene/Browser/Shell.hpp"
 
@@ -75,9 +77,12 @@ struct DeviceIcon {
     std::array<float, 3> angles{};
     float scale = 1.0f;
     int32_t lightIndex = 0;
+    IconItem item;
 };
 
 using IconDrawer = std::function<void(Frame&, const DeviceIcon&)>;
+
+enum class FlareSlot { BeforeItems, AfterCursor, AfterItems };
 
 struct DevicesInput {
     PadWords pad;
@@ -130,9 +135,14 @@ public:
     const SaveRecord* selectedSave() const;
     int32_t saveCursor() const { return m_saveCursor; }
     int32_t saveFirst() const { return m_first; }
-    bool saveFocus() const { return m_control != 0; }
+    bool saveFocus() const { return m_flare.mode() != kFlareGrid; }
     std::optional<RightSaveTitle> saveTitle() const;
     void drawText(Text<A>& text, Frame& frame, int32_t width) const;
+    void setFlare(const FlareConstants& constants, const Mat4& viewProjection);
+    const Flare<A>& flare() const { return m_flare; }
+    int32_t flareItem() const { return m_page == 0 ? m_cursor : m_saveCursor; }
+    FlareSlot flareSlot() const;
+    void drawFlare(Frame& frame) const { m_flare.draw(frame, m_flareView); }
 
 private:
     struct Item {
@@ -150,6 +160,11 @@ private:
     void openSelected(DevicesOutput& out);
     bool moveSave(const DevicesInput& in, DevicesOutput& out);
     void enterCard(int32_t slot);
+    int32_t control() const { return m_flare.mode(); }
+    void changeMode(int32_t mode);
+    void enterFlarePage();
+    Mat4 flarePage() const;
+    void flareTick(bool pal);
 
     DeviceSlots m_slots;
     bool m_pal;
@@ -159,6 +174,7 @@ private:
     int32_t m_cursor = 0;
     int32_t m_flags = 0;
     int32_t m_pageIn = 0;
+    int32_t m_flarePageIn = 0;
     int32_t m_empty = 0;
     int32_t m_cardSlot = -1;
     float m_phase = 0, m_previousPhase = 0;
@@ -167,11 +183,15 @@ private:
     DetailFlow m_detail;
     DetailSettings m_detailSettings;
     int32_t m_saveCursor = 0;
-    int32_t m_control = 0;
     int32_t m_first = 0;
     int32_t m_slide = 0;
     std::array<int32_t, 8> m_savedCursor{};
     std::vector<int32_t> m_appear;
+    std::vector<int32_t> m_rootAppear;
+    FlareConstants m_flareConstants;
+    Flare<A> m_flare;
+    Mat4 m_flareView = Matrix<EeArithmetic>::identity();
+    IconItem m_header;
 };
 
 extern template class Devices<EeArithmetic>;

@@ -68,6 +68,9 @@ BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText
         const scene::TextSettings& settings = text.inputs.settings;
         m_devices.setDetailSettings({settings.settingsWord, static_cast<uint32_t>(settings.dateFormat), pal});
         if (text.icons) m_icons.emplace(text.program, text.icons, pal);
+        scene::browser::IconCamera camera;
+        camera.pal = pal;
+        m_devices.setFlare(scene::browser::FlareConstants::load(*text.program), scene::browser::IconDraw<scene::NativeArithmetic>::viewProjection(camera));
     }
 }
 
@@ -82,20 +85,34 @@ const assets::MemoryCard* BrowserScreen::cardImage(int32_t slot) {
     return m_cardImages[index] ? &*m_cardImages[index] : nullptr;
 }
 
+// HDD OSD 0x2599C8: the flare is sent after the cursor's mesh, before the meshes or after them (Devices::flareSlot).
 void BrowserScreen::drawIcons(scene::Frame& frame) {
-    if (!m_icons) return;
-    m_icons->beginFrame();
+    using scene::browser::FlareSlot;
+    if (m_icons) m_icons->beginFrame();
+    const FlareSlot slot = m_devices.flareSlot();
+    const int32_t cursor = m_devices.flareItem();
     const int32_t device = m_devices.pageDevice();
     if (m_devices.onRoot()) {
-        for (const scene::browser::DeviceIcon& icon : m_devices.icons()) m_icons->drawDevice(frame, icon, m_devices.layout(), device);
+        if (slot == FlareSlot::BeforeItems) m_devices.drawFlare(frame);
+        for (const scene::browser::DeviceIcon& icon : m_devices.icons()) {
+            if (m_icons) m_icons->drawDevice(frame, icon, m_devices.layout(), device);
+            if (slot == FlareSlot::AfterCursor && icon.index == cursor) m_devices.drawFlare(frame);
+        }
+        if (slot == FlareSlot::AfterItems) m_devices.drawFlare(frame);
         return;
     }
-    const int32_t slot = device - scene::browser::kDeviceFirstCard;
-    const assets::MemoryCard* card = cardImage(slot);
-    if (!card) return;
-    const SaveIconReader reader = cardFiles(*card);
+    const int32_t card = device - scene::browser::kDeviceFirstCard;
     const scene::browser::PageLayout layout = m_devices.saveLayout();
-    for (const scene::browser::SaveItem& item : m_devices.saveItems()) m_icons->drawSave(frame, item, layout, slot, reader);
+    if (m_icons)
+        for (const scene::browser::DeviceIcon& icon : m_devices.icons()) m_icons->drawDevice(frame, icon, layout, device);
+    if (slot == FlareSlot::BeforeItems) m_devices.drawFlare(frame);
+    const assets::MemoryCard* image = m_icons ? cardImage(card) : nullptr;
+    const SaveIconReader reader = image ? cardFiles(*image) : SaveIconReader{};
+    for (const scene::browser::SaveItem& item : m_devices.saveItems()) {
+        if (image) m_icons->drawSave(frame, item, layout, card, reader);
+        if (slot == FlareSlot::AfterCursor && item.index == cursor) m_devices.drawFlare(frame);
+    }
+    if (slot == FlareSlot::AfterItems) m_devices.drawFlare(frame);
 }
 
 void BrowserScreen::step() {

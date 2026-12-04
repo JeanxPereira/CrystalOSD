@@ -1,5 +1,7 @@
 #include "Scene/Browser/IconDraw.hpp"
 
+#include <algorithm>
+
 #include "Scene/Opening/Vu0.hpp"
 
 namespace scene::browser {
@@ -15,6 +17,10 @@ const float kYScaleNtsc = asFloat(0x3ef0a3d7u), kYScalePal = asFloat(0x3f0a5e35u
 constexpr float kS = 0.0078125f;
 constexpr float kPosition = 0.0009765625f;
 constexpr float kLarge = 40.0f;
+// HDD OSD 0x0036FF10, 0x0036FEF4, 0x0036FEF8: the header pose pi / 4, the view's X -271 and the PAL factor 1.15.
+const float kHeaderPose = asFloat(0x3f490fdbu), kHeaderX = asFloat(0xc3878000u), kHeaderPal = asFloat(0x3f933333u);
+// HDD OSD 0x00259540 and 0x00258F38: the header's depth 400, the lift of its model 10 and the aspect step -14.
+constexpr float kHeaderDepth = 400.0f, kHeaderLift = 10.0f, kHeaderAspect = -14.0f;
 
 template <class A>
 float intToFloat(int64_t v) { return A::cut(static_cast<double>(v)); }
@@ -102,11 +108,11 @@ Mat4 IconDraw<A>::viewProjection(const IconCamera& camera) {
     return V::mulMatrix(screen, view);
 }
 
-// HDD OSD 0x00259240: R = the wrapped angles; modes 1 and 12 lower P.y by the drop, call the item lights and store the scale
-// times the grow back; mode 0 turns R.y by pi / 8; L = TransMatrix(RotMatrix(unit, R), P) with rows 0..2 scaled by
-// scale * S (S = (128 - offset) * 2^-7 unless the state is 5, 0x00264498); W = MulMatrix(page matrix, L).
+// HDD OSD 0x00259240 and 0x00258F38: R = the wrapped angles; modes 1 and 12 lower P.y by the drop, call the item lights and store the
+// scale times the grow back; mode 0 turns R.y by pi / 8 where the caller asks; L = TransMatrix(RotMatrix(base, R), P) with rows 0..2
+// scaled by scale * S (S = (128 - offset) * 2^-7 unless the state is 5, 0x00264498); W = MulMatrix(page matrix, L).
 template <class A>
-IconWorld IconDraw<A>::itemWorld(IconItem& item, const IconRoot& root, const IconGlobals& globals) {
+IconWorld IconDraw<A>::place(IconItem& item, const Mat4& page, float z, const IconGlobals& globals, const Mat4& base, bool spin) {
     using V = opening::Vu0<A>;
     IconWorld out;
     Vec4 angles{wrapAngle(item.angles[0]), wrapAngle(item.angles[1]), wrapAngle(item.angles[2]), 1.0f};
@@ -117,21 +123,84 @@ IconWorld IconDraw<A>::itemWorld(IconItem& item, const IconRoot& root, const Ico
         out.lightArgument = indexed ? static_cast<int32_t>(static_cast<uint32_t>(item.index) - 1u) : 23;
         angles[1] = wrapAngle(A::add(item.angles[1], 0.0f));
         item.scale = A::mul(item.scale, kGrow);
-    } else if (item.mode == kIconModeSpin) {
+    } else if (spin && item.mode == kIconModeSpin) {
         angles[1] = wrapAngle(A::add(angles[1], kEighth));
     }
     const float s = globals.scaleState != 5 ? A::mul(intToFloat<A>(128 - globals.scaleOffset), kS) : 1.0f;
     const float scale = A::mul(item.scale, s);
-    Mat4 local = V::transMatrix(V::rotMatrix(V::unitMatrix(), angles), position);
+    Mat4 local = V::transMatrix(V::rotMatrix(base, angles), position);
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 4; ++c) local[r][c] = A::mul(local[r][c], scale);
     out.local = local;
     out.angles = angles;
     out.position = position;
     out.scale = scale;
-    out.world = V::mulMatrix(root.page, local);
-    out.near = kLarge < root.z;
+    out.world = V::mulMatrix(page, local);
+    out.near = kLarge < z;
     return out;
+}
+
+template <class A>
+IconWorld IconDraw<A>::itemWorld(IconItem& item, const IconRoot& root, const IconGlobals& globals) {
+    return place(item, root.page, root.z, globals, opening::Vu0<A>::unitMatrix(), true);
+}
+
+// HDD OSD 0x00259540: only with flags & 4; the counter is min(c + 1, cap) unless flags & 8 (cap 16, PAL 14); R = (pi / 4, 0, 0),
+// P = (0, 0, 400); the scale is s * (c * 0.0625) (PAL s * (c / 14)), skipped at the cap, s = (pageIn - K) / K while the page-in counter
+// is below 26 (PAL 21) with a negative step, K 13 (PAL 10), and 0 for a negative quotient.
+template <class A>
+void IconDraw<A>::headerUpdate(IconItem& item, const IconHeaderPage& page) {
+    if (!(item.flags & kIconFlagUpdate)) return;
+    const int32_t cap = page.pal ? 14 : 16;
+    if (!(item.flags & kIconFlagFrozen)) item.counter = std::min(item.counter + 1, cap);
+    item.angles = {kHeaderPose, 0.0f, 0.0f};
+    item.position = {0.0f, 0.0f, kHeaderDepth};
+    float s = 1.0f;
+    if (page.pageIn < (page.pal ? 21 : 26) && page.pageStep < 0) {
+        const int32_t k = page.pal ? 10 : 13;
+        const float q = A::div(intToFloat<A>(page.pageIn - k), intToFloat<A>(k));
+        s = q < 0.0f ? A::mul(s, 0.0f) : A::mul(s, q);
+    }
+    if (item.counter != cap) {
+        const float c = intToFloat<A>(item.counter);
+        s = page.pal ? A::mul(s, A::div(c, 14.0f)) : A::mul(s, A::mul(c, 0.0625f));
+    }
+    item.scale = s;
+}
+
+// HDD OSD 0x00259754: the world code and the draw are skipped when the device is 10, the detail counter 30 (PAL 25), the view word 2
+// and [0x00370460] is not the view word.
+bool iconHeaderSkipped(const IconHeaderGate& gate) {
+    return gate.device == 10 && gate.count == (gate.pal ? 25 : 30) && gate.view == 2 && gate.other != gate.view;
+}
+
+// HDD OSD 0x00366570: the jump table of modes 0 to 14, each target a lui of the mode's Y; any other mode takes the fallback block.
+float iconHeaderY(int32_t mode) {
+    switch (mode) {
+    case 0: case 5: case 6: return -84.0f;
+    case 2: case 3: return -81.0f;
+    case 4: return -80.0f;
+    case 13: return -77.0f;
+    case 14: return -79.0f;
+    default: return -70.0f;
+    }
+}
+
+// HDD OSD 0x00258F38: W = MulMatrix(I, L) with L from the record on TransMatrix(I, (0, 10, 0)), no page matrix; the draw is wanted
+// when 40.0 < root.z.
+template <class A>
+IconWorld IconDraw<A>::headerWorld(IconItem& item, float rootZ, const IconGlobals& globals) {
+    using V = opening::Vu0<A>;
+    return place(item, V::unitMatrix(), rootZ, globals, V::transMatrix(V::unitMatrix(), {0.0f, kHeaderLift, 0.0f, 1.0f}), false);
+}
+
+// HDD OSD 0x00258F38: T = (-271, Y', 400, 1) with Y' = Y - 14 for the aspect word 1, times 1.15 on PAL; VPp = MulMatrix(TransMatrix(I, T), VP).
+template <class A>
+Mat4 IconDraw<A>::headerView(int32_t mode, bool aspectOne, bool pal, const Mat4& vp) {
+    using V = opening::Vu0<A>;
+    const float shifted = A::add(iconHeaderY(mode), aspectOne ? kHeaderAspect : 0.0f);
+    const float y = pal ? A::mul(shifted, kHeaderPal) : shifted;
+    return V::mulMatrix(V::transMatrix(V::unitMatrix(), {kHeaderX, y, kHeaderDepth, 1.0f}), vp);
 }
 
 // HDD OSD 0x00256450: k = (a0 == 10); the directions, colours and ambient of row k; the ambient x, y, z through sub(a, 0).

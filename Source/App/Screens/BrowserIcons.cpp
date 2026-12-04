@@ -113,8 +113,24 @@ void BrowserIcons::drawSlot(Frame& frame, int32_t slot, float x, float y, const 
     m_renderer.draw(frame, slot, call);
 }
 
+// HDD OSD 0x00258F38: the header's own world matrix and view (VPp from VP and the mode's Y), drawn with the record's slot and
+// stamp when 40.0 < root.z; root.z is the page's depth, the layout's d8.
+void BrowserIcons::drawHeader(Frame& frame, const DeviceIcon& icon, const PageLayout& layout, int32_t device) {
+    IconItem item = icon.item;
+    const IconWorld world = IconDraw<NativeArithmetic>::headerWorld(item, layout.d8, IconGlobals{});
+    if (!world.near) return;
+    IconDrawCall call;
+    call.world = world.world;
+    call.vp = IconDraw<NativeArithmetic>::headerView(item.mode, false, m_pal, m_vp);
+    call.counter = static_cast<int32_t>(m_counter);
+    call.stamp = item.stamp;
+    call.lights = world.lightArgument ? IconDraw<NativeArithmetic>::itemLights(*world.lightArgument, m_tables) : IconDraw<NativeArithmetic>::rowLights(device, m_tables);
+    m_renderer.draw(frame, icon.ico, call);
+}
+
 void BrowserIcons::drawDevice(Frame& frame, const DeviceIcon& icon, const PageLayout& layout, int32_t device) {
-    if (icon.role != DeviceIcon::Role::Row || icon.ico < 0 || icon.ico >= kDeviceSlots) return;
+    if (icon.ico < 0 || icon.ico >= kDeviceSlots) return;
+    if (icon.role == DeviceIcon::Role::Header) return drawHeader(frame, icon, layout, device);
     drawSlot(frame, icon.ico, icon.x, icon.y, layout, icon.ico, device, icon.index, 1.0f);
 }
 

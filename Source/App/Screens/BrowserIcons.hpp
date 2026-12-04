@@ -37,6 +37,7 @@ private:
     Pose pose(float x, float y, const scene::browser::PageLayout& layout, int32_t mode, int32_t stamp, float scale) const;
     scene::browser::IconSlotData slotData(const assets::Ico& ico) const;
     void queueTexture(int32_t slot, const assets::Ico& ico);
+    void drawHeader(scene::Frame& frame, const scene::browser::DeviceIcon& icon, const scene::browser::PageLayout& layout, int32_t device);
     void drawSlot(scene::Frame& frame, int32_t slot, float x, float y, const scene::browser::PageLayout& layout, int32_t mode, int32_t device, int32_t stamp, float scale);
 
     std::shared_ptr<const scene::ProgramImage> m_program;

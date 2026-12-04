@@ -58,7 +58,7 @@ void vp(const Words& in, const Words& out, int line) {
     expect(same(bitsOf(E::viewProjection(camera)), out), "vp line " + std::to_string(line));
 }
 
-void item(const Words& in, const Words& out, int line) {
+void item(const Words& in, const Words& out, int line, bool header = false) {
     IconItem it;
     it.angles = {fl(in[0]), fl(in[1]), fl(in[2])};
     it.position = {fl(in[3]), fl(in[4]), fl(in[5])};
@@ -76,8 +76,8 @@ void item(const Words& in, const Words& out, int line) {
     g.stampBase = static_cast<int32_t>(in[30]);
     g.stampSpan = static_cast<int32_t>(in[31]);
     g.pageState = static_cast<int32_t>(in[32]);
-    const IconWorld w = E::itemWorld(it, root, g);
-    const std::string where = " item line " + std::to_string(line);
+    const IconWorld w = header ? E::headerWorld(it, root.z, g) : E::itemWorld(it, root, g);
+    const std::string where = (header ? " header world line " : " item line ") + std::to_string(line);
     Words head;
     for (float x : w.angles) head.push_back(floatBits(x));
     for (float x : w.position) head.push_back(floatBits(x));
@@ -100,6 +100,30 @@ IconLightTables tablesAt(const Words& in, size_t at) {
     at += 24;
     for (int k = 0; k < 2; ++k) t.ambient[k] = vecAt(in, at + k * 4);
     return t;
+}
+
+void headerUpdate(const Words& in, const Words& out, int line) {
+    IconItem it;
+    it.flags = static_cast<int32_t>(in[0]);
+    it.counter = static_cast<int32_t>(in[1]);
+    it.angles = {fl(in[5]), 0.0f, 0.0f};
+    it.scale = fl(in[6]);
+    it.position = {0.0f, 0.0f, fl(in[7])};
+    E::headerUpdate(it, {static_cast<int32_t>(in[2]), static_cast<int32_t>(in[3]), in[4] != 0});
+    const Words got = {static_cast<uint32_t>(it.counter), floatBits(it.scale), floatBits(it.angles[0]), floatBits(it.position[2])};
+    expect(same(got, out), "header update line " + std::to_string(line));
+}
+
+void headerView(const Words& in, const Words& out, int line) {
+    const int32_t mode = static_cast<int32_t>(in[0]);
+    const Mat4 vp = matrixAt(in, 3);
+    const Mat4 got = E::headerView(mode, in[1] != 0, in[2] != 0, vp);
+    expect(floatBits(iconHeaderY(mode)) == out[0] && same(bitsOf(got), out, 1), "header view line " + std::to_string(line));
+}
+
+void headerGate(const Words& in, const Words& out, int line) {
+    const IconHeaderGate gate{static_cast<int32_t>(in[0]), static_cast<int32_t>(in[1]), static_cast<int32_t>(in[2]), static_cast<int32_t>(in[3]), in[4] != 0};
+    expect(iconHeaderSkipped(gate) == (out[0] != 0), "header gate line " + std::to_string(line));
 }
 
 void lights(const Words& in, const Words& out, bool row, int line) {
@@ -184,6 +208,10 @@ int oracle(const char* path) {
         ++cases;
         if (kind == "vp") vp(in, out, line);
         else if (kind == "item") item(in, out, line);
+        else if (kind == "hworld") item(in, out, line, true);
+        else if (kind == "hupdate") headerUpdate(in, out, line);
+        else if (kind == "hview") headerView(in, out, line);
+        else if (kind == "hgate") headerGate(in, out, line);
         else if (kind == "row") lights(in, out, true, line);
         else if (kind == "lights") lights(in, out, false, line);
         else if (kind == "box") box(in, out, line);
@@ -191,7 +219,7 @@ int oracle(const char* path) {
         else if (kind == "weights") weights(in, out, line);
         else expect(false, "unknown kind " + kind);
     }
-    CHECK(cases == 50);
+    CHECK(cases == 171);
     return failures;
 }
 

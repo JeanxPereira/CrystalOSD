@@ -16,6 +16,8 @@ constexpr int32_t kIconModeSpin = 0;
 constexpr int32_t kIconModeDrop = 1;
 constexpr int32_t kIconModeDropLarge = 12;
 constexpr uint32_t kIconFlagLight = 0x4000;
+constexpr int32_t kIconFlagUpdate = 0x4, kIconFlagFrozen = 0x8;
+constexpr int32_t kIconFlagsHeader = 0x6;
 constexpr int32_t kIconVuQuads = 28;
 constexpr int32_t kIconVuB = 0, kIconVuA = 4, kIconVuColours = 8, kIconVuDirections = 12, kIconVuP = 16, kIconVuWeights = 20;
 
@@ -28,6 +30,7 @@ struct IconItem {
     int32_t mode = 0;
     int32_t slot = 0;
     int32_t index = 0;
+    int32_t counter = 0;
 };
 
 struct IconRoot {
@@ -71,6 +74,20 @@ struct IconWorld {
     bool near = false;
 };
 
+struct IconHeaderPage {
+    int32_t pageIn = 0;
+    int32_t pageStep = 1;
+    bool pal = false;
+};
+
+struct IconHeaderGate {
+    int32_t device = 0;
+    int32_t count = 0;
+    int32_t view = 0;
+    int32_t other = 0;
+    bool pal = false;
+};
+
 struct IconKick {
     bool kicked = false;
     bool culled = false;
@@ -79,18 +96,24 @@ struct IconKick {
 
 int32_t iconLightStep(int32_t n);
 int64_t iconNextFrameCounter(int64_t counter);
+bool iconHeaderSkipped(const IconHeaderGate& gate);
+float iconHeaderY(int32_t mode);
 
 template <class A>
 struct IconDraw {
     static float wrapAngle(float x);
     static Mat4 viewProjection(const IconCamera& camera);
     static IconWorld itemWorld(IconItem& item, const IconRoot& root, const IconGlobals& globals);
+    static IconWorld headerWorld(IconItem& item, float rootZ, const IconGlobals& globals);
+    static void headerUpdate(IconItem& item, const IconHeaderPage& page);
+    static Mat4 headerView(int32_t mode, bool aspectOne, bool pal, const Mat4& vp);
     static IconLights rowLights(int32_t a0, const IconLightTables& tables);
     static IconLights itemLights(int32_t argument, const IconLightTables& tables);
     static IconBox box(std::span<const int16_t> positions);
     static std::array<std::array<int32_t, 4>, kIconBoxCorners> corners(const IconBox& box, const Mat4& world, const Mat4& vp);
     static bool culled(const IconBox& box, const Mat4& world, const Mat4& vp);
     static void weights(IconSlots::Slot& slot, int32_t counter, int32_t stamp);
+    static IconWorld place(IconItem& item, const Mat4& page, float z, const IconGlobals& globals, const Mat4& base, bool spin);
     static IconKick draw(IconSlots& slots, int32_t slot, const Mat4& world, const Mat4& vp, int32_t counter, int32_t stamp, const IconLights& lights);
 };
 
