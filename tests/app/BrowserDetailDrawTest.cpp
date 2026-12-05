@@ -198,11 +198,16 @@ int flow() {
     detail.input(down, false, guide, sounds);
     CHECK(detail.selection() == 0);
 
+    scene::PadWords last;
+    last.repeating = browserpad::Up;
+    detail.input(last, false, guide, sounds);
+    CHECK(detail.selection() == 4);
     scene::PadWords cross;
     cross.pressed = browserpad::Cross | browserpad::Circle;
     sounds.clear();
     detail.input(cross, false, guide, sounds);
-    CHECK(sounds.empty());
+    CHECK(sounds.size() == 1 && sounds[0].a2 == 4 && detail.state() == -1);
+    sounds.clear();
     scene::PadWords circle;
     circle.pressed = browserpad::Circle;
     detail.input(circle, false, guide, sounds);

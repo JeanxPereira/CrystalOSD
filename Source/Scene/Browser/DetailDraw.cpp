@@ -15,6 +15,13 @@ constexpr uint32_t kTitleRatios = 0x2bd140;
 constexpr uint32_t kCentreScale = 0x36fdac;
 constexpr uint32_t kRightScale = 0x36fda4;
 constexpr uint32_t kLineScale = 0x36fdb8;
+constexpr uint32_t kHintStep = 0x36fcec;
+constexpr uint32_t kHintStepPal = 0x36fce8;
+constexpr uint32_t kAngleWrap = 0x36fdc0;
+constexpr int32_t kHintRow = 179, kHintRowWide = 168;
+constexpr int32_t kHeaderRow = 103;
+constexpr int32_t kQuestionRow = 128, kAnswerRow = 148;
+constexpr float kTargetRatio = 0.65f;
 
 constexpr const char* kEllipsis = "\xe2\x80\xa6";
 constexpr int32_t kNameWidth = 360;
@@ -86,6 +93,9 @@ DetailConstants DetailConstants::load(const ProgramImage& program) {
     c.centreScale = program.single(kCentreScale);
     c.lineScale = program.single(kLineScale);
     c.rightScale = program.single(kRightScale);
+    c.hintStep = program.single(kHintStep);
+    c.hintStepPal = program.single(kHintStepPal);
+    for (uint32_t i = 0; i < 7; ++i) c.wrap[i] = program.single(kAngleWrap + 4u * i);
     return c;
 }
 
@@ -152,6 +162,16 @@ std::string detailName(const std::string& name, const MeasureText& measure, floa
     return out;
 }
 
+// HDD OSD 0x24DFC8: the angle brought into -pi..pi by whole turns.
+template <class A>
+float detailAngle(float a, const std::array<float, 7>& w) {
+    const bool inside = a <= 0.0f ? w[1] >= -a : w[0] >= a;
+    if (!inside) a = A::sub(a, A::mul(static_cast<float>(A::toInt(A::div(a, w[2]))), w[2]));
+    if (w[3] < a) return A::sub(a, w[4]);
+    if (a < w[5]) return A::add(a, w[6]);
+    return a;
+}
+
 template <class A>
 DetailText detailText(const DetailPage& page, const DetailView& view, const DetailConstants& c, const OsdString& string, const MeasureText& measure) {
     DetailText out;
@@ -197,6 +217,26 @@ DetailText detailText(const DetailPage& page, const DetailView& view, const Deta
     place(measure(page.date, c.dateRatio) < kDetailAreaWidth ? Placement::Centre : Placement::Right, 0, y, page.date, grey, c.dateRatio);
     place(Placement::Centre, 0, y + kSizeBelow, detailSizeText(view.sizeZero ? 0 : view.size, string), grey, c.sizeRatio);
 
+    const bool menu = view.state != -1 && view.state != 2;
+    if (menu && view.sub != 0 && (view.state == 0 || view.state == 6 || view.state == 1)) {
+        const std::string name = string(view.state == 1 ? 24 : view.state == 6 ? 371 : 23);
+        if (view.state == 1 || view.sub < 6) {
+            place(Placement::Centre, kOptionX, kHeaderRow, name, yellow, 1.0f);
+        } else {
+            const std::string text = name + " \ar0.65\ao004 " + view.target + "\ar0.00";
+            const bool fits = measure("\ao004 " + view.target, kTargetRatio) + measure(name, 1.0f) < kDetailAreaWidth;
+            place(fits ? Placement::Centre : Placement::Right, 0, kHeaderRow, text, yellow, 1.0f);
+        }
+        const bool ask = view.state == 1 ? view.sub == 3 : view.sub >= 10;
+        if (ask) {
+            const int32_t shown = view.state == 1 || view.sub <= 12 ? alpha : alpha >> 2;
+            const std::array<int32_t, 4> faint{grey[0], grey[1], grey[2], shown};
+            place(Placement::Centre, 0, kQuestionRow, string(48), faint, 1.0f);
+            const std::string row = "\ac" + std::to_string(view.answer == 1 ? 2 : 4) + string(49) + "    \ac" + std::to_string(view.answer == 1 ? 4 : 2) + string(50);
+            place(Placement::Centre, 0, kAnswerRow, row, faint, 1.0f);
+        }
+    }
+
     if ((view.state == -1 || view.state == 2) && alpha != 0) {
         out.options = true;
         const auto n = static_cast<int32_t>(page.options.size());
@@ -215,6 +255,18 @@ DetailText detailText(const DetailPage& page, const DetailView& view, const Deta
             const std::array<int32_t, 4> colour = view.selected == i ? std::array<int32_t, 4>{d + 30, d + 110, d + 156, alpha} : std::array<int32_t, 4>{44, 44, 44, alpha};
             place(Placement::Centre, kOptionX, top + step * i + lift, string(optionString(page.options[static_cast<size_t>(i)])), colour, 1.0f);
         }
+    }
+    if (view.hint != -1) {
+        const float phase = A::add(view.hintPhase, view.pal ? c.hintStepPal : c.hintStep);
+        out.hintPhase = phase;
+        const float s = A::sinf(detailAngle<A>(phase, c.wrap));
+        const float v = s <= 0.0f ? A::mul(-s, 127.0f) : A::mul(s, 127.0f);
+        const bool wide = view.aspect == 2;
+        const std::string text = string(view.hint);
+        int32_t i = wide ? 3 : 1;
+        for (; i < static_cast<int32_t>(c.titleRatios.size()) - 1; ++i)
+            if (measure(text, c.titleRatios[static_cast<size_t>(i)]) < kDetailAreaWidth) break;
+        place(Placement::Centre, 0, wide ? kHintRowWide : kHintRow, text, {grey[0], grey[1], grey[2], A::toInt(v)}, c.titleRatios[static_cast<size_t>(i)]);
     }
     return out;
 }

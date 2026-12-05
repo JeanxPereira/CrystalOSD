@@ -11,7 +11,8 @@ namespace {
 
 constexpr uint32_t kOtherRouteFlags = 0x10020;
 constexpr int32_t kKindDeviceList = 14;
-constexpr uint16_t kSoundMove = 6, kSoundClose = 10;
+constexpr uint16_t kSoundMove = 6, kSoundClose = 10, kSoundEnter = 4;
+constexpr int32_t kSizeFrames = 2;
 
 }
 
@@ -43,6 +44,29 @@ void DetailFlow::open(DetailPage page, GuideRamp& guide) {
     m_selection = 0;
     m_shade = 0;
     m_state = kOptionIdle;
+    m_sub = 0;
+    m_hint = -1;
+    m_hintPhase = 0;
+    m_sizeZero = false;
+    m_sizeWait = -1;
+    m_host = nullptr;
+    m_events = {};
+}
+
+// HDD OSD 0x2497B8: a card save's size is queued as the size job; it is set a few frames later (0x23D910).
+void DetailFlow::bind(const OptionHost* host, int32_t slot, const SaveRecord& record) {
+    m_host = host;
+    m_slot = slot;
+    m_record = record;
+    m_sizeWait = host && host->sizeKb && m_page && m_page->size < 0 ? kSizeFrames : -1;
+}
+
+void DetailFlow::resolveSize() {
+    m_sizeWait = -1;
+    if (!m_page || !m_host || !m_host->sizeKb) return;
+    m_page->size = m_host->sizeKb(m_slot, m_record);
+    m_record.sizeKb = m_page->size;
+    m_events.size = m_page->size;
 }
 
 // HDD OSD 0x242228 and 0x241FF8 with the option state -1, mode 0, no hint and the page not leaving.
@@ -57,7 +81,18 @@ void DetailFlow::input(const PadWords& pad, bool pal, GuideRamp& guide, std::vec
         }
         return;
     }
-    if (m_state != kOptionIdle || !m_page) return;
+    if (!m_page) return;
+    if (m_state != kOptionIdle) {
+        const Step step = m_state == kOptionDelete ? remove(pad, pal, guide, sounds)
+                        : m_state == kOptionRename ? rename(pad, guide)
+                                                   : copyMove(pad, pal, guide, sounds);
+        if (step.back) idle(guide);
+        if (step.close) {
+            idle(guide);
+            m_step = -1;
+        }
+        return;
+    }
     const int32_t n = static_cast<int32_t>(m_page->options.size());
     std::vector<int32_t>& timers = m_page->timers;
     const auto zero = [&](int32_t row) {
@@ -70,7 +105,11 @@ void DetailFlow::input(const PadWords& pad, bool pal, GuideRamp& guide, std::vec
         zero(m_selection);
         browserSend(sounds, kSoundMove);
     }
-    if (guide.gate(kGuideEnter) && (pad.pressed & browserpad::Cross)) return;
+    if (guide.gate(kGuideEnter) && (pad.pressed & browserpad::Cross)) {
+        browserSend(sounds, kSoundEnter);
+        if (n > 0) begin(m_page->options[static_cast<size_t>(m_selection)], guide);
+        return;
+    }
     if (guide.gate(kGuideBack) && (pad.pressed & browserpad::Circle)) {
         browserSend(sounds, kSoundClose);
         m_step = -1;
@@ -80,6 +119,7 @@ void DetailFlow::input(const PadWords& pad, bool pal, GuideRamp& guide, std::vec
 
 // HDD OSD 0x253488 (the counter) and 0x252300..0x252364 (the ramp in view mode 2, after its counters).
 void DetailFlow::tail(bool pal, GuideRamp& guide) {
+    if (m_sizeWait > 0 && --m_sizeWait == 0) resolveSize();
     m_count = detailCounterStep(m_count, m_step, pal);
     m_shade = detailShadeStep(m_shade, m_state, 0);
     guide.advance();

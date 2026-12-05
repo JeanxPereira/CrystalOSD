@@ -31,6 +31,7 @@ struct DetailPage {
     std::string date;
     std::array<int32_t, 16> colours{};
     int32_t transparency = 0;
+    int32_t size = -1;
     bool fixedColours = false;
     std::vector<int32_t> options;
     std::array<int32_t, 8> enabled{kOptionNotWritten, kOptionNotWritten, kOptionNotWritten, kOptionNotWritten,

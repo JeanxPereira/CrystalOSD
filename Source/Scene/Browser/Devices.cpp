@@ -276,6 +276,7 @@ DevicesOutput Devices<A>::step(const DevicesInput& in) {
         else if (m_format.isOpen()) m_format.step(in.pad.pressed, out.sounds);
         else cursorAndPage(in, out);
     }
+    applyDetailEvents();
     Transition<A>::tick(m_motion[static_cast<size_t>(m_page)]);
     poseRoot(in.pal);
     flareTick(in.pal);
@@ -480,6 +481,24 @@ void Devices<A>::tail(const DevicesInput& in) {
     else m_guide.disable(kGuideOptions);
 }
 
+// HDD OSD 0x23D910 (the size lands in the record), 0x2496F0..0x249928 (a copy changes the target card) and 0x257FD0 (the record leaves the grid).
+template <class A>
+void Devices<A>::applyDetailEvents() {
+    const OptionEvents e = m_detail.takeEvents();
+    if (m_page == 0) return;
+    DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+    if (e.size >= 0 && m_saveCursor >= 0 && m_saveCursor < static_cast<int32_t>(slot.saves.size())) slot.saves[static_cast<size_t>(m_saveCursor)].sizeKb = e.size;
+    if (e.reloadTarget >= 0 && m_reload) m_slots[static_cast<size_t>(e.reloadTarget)] = m_reload(e.reloadTarget);
+    if (!e.removed || !m_reload) return;
+    slot = m_reload(m_cardSlot);
+    const auto at = static_cast<size_t>(m_saveCursor);
+    if (at < m_appear.size()) m_appear.erase(m_appear.begin() + static_cast<std::ptrdiff_t>(at));
+    m_appear.resize(slot.saves.size(), 0);
+    const auto left = static_cast<int32_t>(slot.saves.size());
+    m_saveCursor = std::clamp(m_saveCursor, 0, std::max(left - 1, 0));
+    m_first = std::clamp(m_first, 0, std::max(left - 1, 0));
+}
+
 template <class A>
 const SaveRecord* Devices<A>::selectedSave() const {
     if (m_page == 0) return nullptr;
@@ -586,6 +605,7 @@ void Devices<A>::openSelected(DevicesOutput& out) {
     std::optional<DetailPage> page = openDetail(*save, settings);
     if (!page) return;
     m_detail.open(std::move(*page), m_guide);
+    m_detail.bind(&m_host, m_cardSlot, *save);
     browserSend(out.sounds, 4);
 }
 

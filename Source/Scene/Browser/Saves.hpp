@@ -53,6 +53,7 @@ struct SaveRecord {
     int32_t flags = 0;
     int32_t picture = -1;
     int32_t transparency = 0;
+    int32_t sizeKb = -1;
     std::array<int32_t, 16> background{};
 };
 

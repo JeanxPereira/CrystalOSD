@@ -15,28 +15,46 @@ namespace {
 constexpr int32_t kGuideLabelBase = 0x54;
 constexpr int32_t kGuideOptionsLabel = 0x1B5;
 
-scene::browser::DeviceSlot readCard(const std::optional<std::filesystem::path>& path) {
+scene::browser::DeviceSlot slotOf(const assets::MemoryCard& card) {
     scene::browser::DeviceSlot slot;
-    if (!path) return slot;
-    std::string error;
-    const std::optional<assets::MemoryCard> card = assets::MemoryCard::open(*path, &error);
-    if (!card) {
-        std::fprintf(stderr, "memory card: %s: %s\n", path->string().c_str(), error.c_str());
-        return slot;
-    }
-    const assets::CardInfo& info = card->info();
+    const assets::CardInfo& info = card.info();
     if (info.state == assets::CardInfo::Unformatted) {
         slot.state = scene::browser::CardState::Unformatted;
     } else if (info.state == assets::CardInfo::Formatted) {
         slot.state = scene::browser::CardState::Formatted;
         slot.kb = info.displayKb;
-        const scene::browser::SaveList list = scene::browser::listSaves(cardDirectory(*card), 0, 0);
+        const scene::browser::SaveList list = scene::browser::listSaves(cardDirectory(card), 0, 0);
         slot.hasSaves = list.listCount > 0;
         slot.listCount = list.listCount;
-        slot.saves = scene::browser::makeRecords(list, 0, cardFiles(*card));
+        slot.saves = scene::browser::makeRecords(list, 0, cardFiles(card));
     }
     return slot;
 }
+
+scene::browser::DeviceSlot readCard(const std::optional<std::filesystem::path>& path) {
+    if (!path) return {};
+    std::string error;
+    const std::optional<assets::MemoryCard> card = assets::MemoryCard::open(*path, &error);
+    if (!card) {
+        std::fprintf(stderr, "memory card: %s: %s\n", path->string().c_str(), error.c_str());
+        return {};
+    }
+    return slotOf(*card);
+}
+
+std::vector<scene::browser::SaveEntry> listing(const assets::MemoryCard& card, const std::string& save) {
+    std::vector<scene::browser::SaveEntry> out;
+    for (const assets::DirEntry& e : card.readDir("/" + save)) {
+        scene::browser::SaveEntry entry;
+        entry.mode = e.mode;
+        entry.size = e.length;
+        entry.name = e.name;
+        out.push_back(std::move(entry));
+    }
+    return out;
+}
+
+constexpr std::array<int32_t, 2> kCardSlots{0, 4};
 
 scene::browser::DeviceSlots readCards(const CardPaths& cards) {
     scene::browser::DeviceSlots slots;
@@ -72,9 +90,56 @@ BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText
         camera.pal = pal;
         m_devices.setFlare(scene::browser::FlareConstants::load(*text.program), scene::browser::IconDraw<scene::NativeArithmetic>::viewProjection(camera));
     }
+    m_devices.setOptionHost(optionHost(), [this](int32_t slot) {
+        const assets::MemoryCard* card = cardImage(slot);
+        return card ? slotOf(*card) : scene::browser::DeviceSlot{};
+    });
 }
 
-const assets::MemoryCard* BrowserScreen::cardImage(int32_t slot) {
+// HDD OSD 0x2497B8..0x249988: the option jobs, run on the card images the app opened and written back to their files.
+scene::browser::OptionHost BrowserScreen::optionHost() {
+    scene::browser::OptionHost host;
+    host.sizeKb = [this](int32_t slot, const scene::browser::SaveRecord& record) {
+        const assets::MemoryCard* card = cardImage(slot);
+        return card ? scene::browser::saveSizeKb(listing(*card, record.entry.name)) : 0;
+    };
+    host.targets = [this](int32_t slot) {
+        std::vector<int32_t> out;
+        for (const int32_t other : kCardSlots) {
+            const assets::MemoryCard* card = other == slot ? nullptr : cardImage(other);
+            if (card && card->info().state == assets::CardInfo::Formatted) out.push_back(other);
+        }
+        return out;
+    };
+    host.probe = [this](int32_t target, const scene::browser::SaveRecord& record) {
+        scene::browser::OptionProbe probe;
+        const assets::MemoryCard* card = cardImage(target);
+        if (!card) return probe;
+        probe.freeKb = static_cast<int32_t>(card->info().freeKb);
+        probe.full = card->info().rootEntries >= static_cast<uint32_t>(scene::browser::kSaveListLimit);
+        probe.exists = card->hasDirectory(record.entry.name);
+        if (probe.exists) probe.existingKb = scene::browser::saveSizeKb(listing(*card, record.entry.name));
+        return probe;
+    };
+    host.copy = [this](int32_t slot, int32_t target, const scene::browser::SaveRecord& record) {
+        const assets::MemoryCard* from = cardImage(slot);
+        assets::MemoryCard* to = cardImage(target);
+        std::string error;
+        const bool ok = from && to && to->copySave(*from, record.entry.name, &error) && to->save(&error);
+        if (!ok) std::fprintf(stderr, "memory card: copy %s: %s\n", record.entry.name.c_str(), error.c_str());
+        return ok;
+    };
+    host.remove = [this](int32_t slot, const scene::browser::SaveRecord& record) {
+        assets::MemoryCard* card = cardImage(slot);
+        std::string error;
+        const bool ok = card && card->removeSave(record.entry.name, &error) && card->save(&error);
+        if (!ok) std::fprintf(stderr, "memory card: delete %s: %s\n", record.entry.name.c_str(), error.c_str());
+        return ok;
+    };
+    return host;
+}
+
+assets::MemoryCard* BrowserScreen::cardImage(int32_t slot) {
     const size_t index = static_cast<size_t>(slot);
     if (index >= m_cardImages.size()) return nullptr;
     if (!m_cardTried[index]) {
@@ -156,8 +221,16 @@ void BrowserScreen::drawDetail(scene::Frame& frame, const scene::browser::Chrome
     view.state = detail.state();
     view.selected = detail.selection();
     view.name = titleOf(*m_text, scene::browser::titleIds(m_devices.pageDevice()));
+    view.size = detail.page()->size;
+    view.sizeZero = detail.sizeZero();
+    view.sub = detail.sub();
+    view.hint = detail.hint();
+    view.answer = detail.answer();
+    view.hintPhase = detail.hintPhase();
+    if (detail.target() >= 0) view.target = titleOf(*m_text, scene::browser::titleIds(detail.target() + scene::browser::kDeviceFirstCard));
     const scene::browser::DetailText text = m_chrome->detail(frame, state, *detail.page(), view, *m_detailConstants);
     if (text.options) m_devices.advanceDetailTimers();
+    if (view.hint != -1) m_devices.setDetailHintPhase(text.hintPhase);
 }
 
 void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {

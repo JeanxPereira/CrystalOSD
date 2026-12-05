@@ -21,6 +21,8 @@ struct DetailConstants {
     float headerRatio = 0, dateRatio = 0, sizeRatio = 0;
     std::array<float, 8> titleRatios{};
     float centreScale = 1, lineScale = 1, rightScale = 1;
+    float hintStep = 0, hintStepPal = 0;
+    std::array<float, 7> wrap{};
 
     static DetailConstants load(const ProgramImage& program);
 };
@@ -37,6 +39,11 @@ struct DetailView {
     std::string name;
     int32_t size = -1;
     bool sizeZero = false;
+    int32_t sub = 0;
+    int32_t hint = -1;
+    int32_t answer = 0;
+    float hintPhase = 0;
+    std::string target;
 };
 
 struct DetailString {
@@ -53,6 +60,7 @@ struct DetailText {
     int32_t alpha = 0;
     int32_t titleSize = 0;
     bool options = false;
+    float hintPhase = 0;
 };
 
 using OsdString = std::function<std::string(int32_t)>;

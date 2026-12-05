@@ -51,7 +51,8 @@ private:
     void compose(int fadeCounter, int fadeAlpha);
     void drawDetail(scene::Frame& frame, const scene::browser::ChromeState& state);
     void drawIcons(scene::Frame& frame);
-    const assets::MemoryCard* cardImage(int32_t slot);
+    assets::MemoryCard* cardImage(int32_t slot);
+    scene::browser::OptionHost optionHost();
 
     bool m_pal;
     CardPaths m_cards;

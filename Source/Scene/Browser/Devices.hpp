@@ -135,6 +135,12 @@ public:
     const DetailFlow& detail() const { return m_detail; }
     void advanceDetailTimers() { m_detail.advanceTimers(m_pal); }
     void setDetailSettings(const DetailSettings& settings) { m_detailSettings = settings; }
+    void setOptionHost(OptionHost host, std::function<DeviceSlot(int32_t)> reload) {
+        m_host = std::move(host);
+        m_reload = std::move(reload);
+    }
+    void setDetailHintPhase(float phase) { m_detail.setHintPhase(phase); }
+    int32_t cardSlot() const { return m_cardSlot; }
     const SaveRecord* selectedSave() const;
     int32_t saveCursor() const { return m_saveCursor; }
     int32_t saveFirst() const { return m_first; }
@@ -163,6 +169,7 @@ private:
     void openSelected(DevicesOutput& out);
     bool moveSave(const DevicesInput& in, DevicesOutput& out);
     void enterCard(int32_t slot);
+    void applyDetailEvents();
     int32_t control() const { return m_flare.mode(); }
     void changeMode(int32_t mode);
     void enterFlarePage();
@@ -197,6 +204,8 @@ private:
     GuideRamp m_guide;
     DetailFlow m_detail;
     DetailSettings m_detailSettings;
+    OptionHost m_host;
+    std::function<DeviceSlot(int32_t)> m_reload;
     int32_t m_saveCursor = 0;
     int32_t m_first = 0;
     int32_t m_slide = 0;

@@ -79,6 +79,7 @@ std::optional<DetailPage> openDetail(const SaveRecord& record, const DetailSetti
     page.flags = record.flags;
     page.group = record.group;
     page.length = record.length;
+    page.size = record.sizeKb;
     page.lineBreak = record.lineBreak > 48 ? 48 : record.lineBreak;
     page.title = record.title;
     page.date = detailDate(record, settings);
