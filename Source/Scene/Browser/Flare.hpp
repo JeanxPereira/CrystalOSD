@@ -5,6 +5,7 @@
 #include "Scene/Frame.hpp"
 #include "Scene/Math/Arithmetic.hpp"
 #include "Scene/Math/Matrix.hpp"
+#include "Scene/Browser/Transition.hpp"
 #include "Scene/Program/ProgramImage.hpp"
 
 namespace scene::browser {
@@ -19,6 +20,7 @@ struct FlareConstants {
     float rootAngle = 0;
     float rootY = 0;
     std::array<int32_t, 4> blend{0, 2, 0, 1};
+    TransitionConstants transition;
     static FlareConstants load(const ProgramImage& program);
 };
 

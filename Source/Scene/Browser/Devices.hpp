@@ -50,6 +50,7 @@ struct SaveItem {
     const SaveRecord* record = nullptr;
     int32_t appear = 0;
     int32_t appearFull = 16;
+    float transition = 1.0f;
 };
 
 struct StatusLine {
@@ -113,6 +114,8 @@ public:
     bool rootCircleReady() const;
     bool onRoot() const { return m_page == 0; }
     int32_t pageIn() const { return m_pageIn; }
+    int32_t pageStep() const { return m_pageStep; }
+    const Mat4& pageMatrix() const { return m_motion[static_cast<size_t>(m_page)].matrix; }
     int32_t cursor() const { return m_cursor; }
     int32_t count() const { return static_cast<int32_t>(m_items.size()); }
     int32_t pageDevice() const;
@@ -165,6 +168,13 @@ private:
     void enterFlarePage();
     Mat4 flarePage() const;
     void flareTick(bool pal);
+    void tickEnd(bool pal);
+    void startCross();
+    void startCircle();
+    void swapPage();
+    void enterMotion();
+    void poseRoot(bool pal);
+    TransitionView transitionView(bool pal) const;
 
     DeviceSlots m_slots;
     bool m_pal;
@@ -174,7 +184,12 @@ private:
     int32_t m_cursor = 0;
     int32_t m_flags = 0;
     int32_t m_pageIn = 0;
-    int32_t m_flarePageIn = 0;
+    int32_t m_pageStep = 1;
+    bool m_crossed = true;
+    int32_t m_kindNew = 0, m_kindOld = 0xb, m_kindPrev = 0xb;
+    std::array<PageMotion, 2> m_motion;
+    std::vector<ItemMotion> m_rootMotion;
+    std::vector<float> m_rootScale;
     int32_t m_empty = 0;
     int32_t m_cardSlot = -1;
     float m_phase = 0, m_previousPhase = 0;

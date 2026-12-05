@@ -301,6 +301,8 @@ int devices() {
     CHECK(grid.flareSlot() == FlareSlot::AfterCursor && grid.flareItem() == 0);
     step(grid, browserpad::Right, 1);
     step(grid, browserpad::Cross, 1);
+    CHECK(grid.onRoot());
+    step(grid, 0, 60);
     CHECK(!grid.onRoot() && grid.flare().mode() == kFlareGrid);
 
     Grid empty(cardOf(0), false);
@@ -308,12 +310,14 @@ int devices() {
     step(empty, 0, 40);
     step(empty, browserpad::Right, 1);
     step(empty, browserpad::Cross, 1);
+    step(empty, 0, 60);
     CHECK(!empty.onRoot() && empty.flare().mode() == kFlareDeviceRow && empty.saveFocus());
     CHECK(empty.flare().state().target == (std::array<int32_t, 4>{108, 108, 108, 128}));
     CHECK(empty.flareSlot() == FlareSlot::BeforeItems);
     step(empty, 0, 40);
     CHECK(empty.flare().state().position == (Vec4{-106.0f, -58.0f, 400.0f, 1.0f}) && empty.flare().state().current == empty.flare().state().position);
     step(empty, browserpad::Circle, 1);
+    step(empty, 0, 60);
     CHECK(empty.onRoot() && empty.flare().mode() == kFlareGrid && !empty.saveFocus());
     return 0;
 }

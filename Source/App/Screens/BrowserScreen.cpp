@@ -88,7 +88,10 @@ const assets::MemoryCard* BrowserScreen::cardImage(int32_t slot) {
 // HDD OSD 0x2599C8: the flare is sent after the cursor's mesh, before the meshes or after them (Devices::flareSlot).
 void BrowserScreen::drawIcons(scene::Frame& frame) {
     using scene::browser::FlareSlot;
-    if (m_icons) m_icons->beginFrame();
+    if (m_icons) {
+        m_icons->beginFrame();
+        m_icons->setPage(m_devices.pageMatrix());
+    }
     const FlareSlot slot = m_devices.flareSlot();
     const int32_t cursor = m_devices.flareItem();
     const int32_t device = m_devices.pageDevice();

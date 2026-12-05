@@ -74,6 +74,19 @@ FlareConstants FlareConstants::load(const ProgramImage& program) {
     c.rootAngle = program.single(kRootAngle);
     c.rootY = program.single(kRootY);
     for (uint32_t k = 0; k < 4; ++k) c.blend[k] = program.integer(kBlendTable + 8u * k);
+    TransitionConstants& t = c.transition;
+    t.leaveScale = program.single(0x36fe34);
+    t.slideAngle = program.single(0x36fe3c);
+    t.lift = program.single(0x36fe40);
+    t.leftTurn = {program.single(0x36fe44), program.single(0x36fe48)};
+    t.rightTurn = {program.single(0x36fe4c), program.single(0x36fe50)};
+    t.returnRest = {program.single(0x36fe54), program.single(0x36fe58)};
+    t.returnSpin = program.single(0x36fe5c);
+    t.returnLeftX = program.single(0x36fe60);
+    t.returnRight = {program.single(0x36fe64), program.single(0x36fe68)};
+    t.entryAngle = program.single(0x36fe84);
+    t.entryY = program.single(0x36fe8c);
+    t.itemAngle = program.single(0x36fea4);
     return c;
 }
 

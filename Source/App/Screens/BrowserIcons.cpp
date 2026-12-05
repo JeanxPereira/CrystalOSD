@@ -12,7 +12,7 @@ using namespace scene::browser;
 using V = opening::Vu0<NativeArithmetic>;
 
 constexpr uint32_t kDirections = 0x002BD7B0, kColours = 0x002BD810, kAmbient = 0x002BD870;
-constexpr uint32_t kItemAngle = 0x0036FEA4, kRootAngle = 0x0036FE84, kRootY = 0x0036FEB0;
+constexpr uint32_t kItemAngle = 0x0036FEA4;
 constexpr int32_t kDeviceSlots = 16;
 
 Vec4 vector(const ProgramImage& program, uint32_t address) { return {program.single(address), program.single(address + 4), program.single(address + 8), program.single(address + 12)}; }
@@ -36,6 +36,7 @@ BrowserIcons::BrowserIcons(std::shared_ptr<const ProgramImage> program, std::sha
     IconCamera camera;
     camera.pal = pal;
     m_vp = IconDraw<NativeArithmetic>::viewProjection(camera);
+    m_saveAngles = {m_program->single(kItemAngle), 0.0f, 0.0f};
     for (int32_t slot = 0; slot < kDeviceSlots; ++slot) {
         const assets::Ico& ico = m_image->icons[static_cast<size_t>(slot)];
         m_renderer.slots().install(slot, "ICOB" + std::string(assets::kIconNames[static_cast<size_t>(slot)]), slotData(ico), m_counter);
@@ -84,23 +85,23 @@ void BrowserIcons::queueTexture(int32_t slot, const assets::Ico& ico) {
     m_uploads.push_back(std::move(upload));
 }
 
-// HDD OSD 0x00257860: the item sits at the grid position with z 0 and angles (the item angle, 0, 0); the page matrix is
-// TransMatrix(RotMatrix(unit, (a, 0, 0)), (0, y, d8)), d8 the layout's depth (0x002551B0) and root.z (0x00257FD0).
-BrowserIcons::Pose BrowserIcons::pose(float x, float y, const PageLayout& layout, int32_t mode, int32_t stamp, float scale) const {
+// HDD OSD 0x00257860: the item sits at the grid position with z 0 and the angles its pose left (0x00257860, 0x002577A8); the page matrix
+// is the page record's (0x00254578), the root's z the layout's depth d8 (0x002551B0).
+BrowserIcons::Pose BrowserIcons::pose(float x, float y, const std::array<float, 3>& angles, const PageLayout& layout, int32_t mode, int32_t stamp, float scale) const {
     Pose out;
-    out.item.angles = {m_program->single(kItemAngle), 0.0f, 0.0f};
+    out.item.angles = angles;
     out.item.position = {x, y, 0.0f};
     out.item.flags = 4;
     out.item.mode = mode;
     out.item.stamp = stamp;
     out.item.scale = scale;
     out.root.z = layout.d8;
-    out.root.page = V::transMatrix(V::rotMatrix(V::unitMatrix(), {m_program->single(kRootAngle), 0.0f, 0.0f, 1.0f}), {0.0f, m_program->single(kRootY), layout.d8, 1.0f});
+    out.root.page = m_pageMatrix;
     return out;
 }
 
-void BrowserIcons::drawSlot(Frame& frame, int32_t slot, float x, float y, const PageLayout& layout, int32_t mode, int32_t device, int32_t stamp, float scale) {
-    Pose p = pose(x, y, layout, mode, stamp, scale);
+void BrowserIcons::drawSlot(Frame& frame, int32_t slot, float x, float y, const std::array<float, 3>& angles, const PageLayout& layout, int32_t mode, int32_t device, int32_t stamp, float scale) {
+    Pose p = pose(x, y, angles, layout, mode, stamp, scale);
     const IconGlobals globals;
     const IconWorld world = IconDraw<NativeArithmetic>::itemWorld(p.item, p.root, globals);
     if (!world.near) return;
@@ -131,15 +132,13 @@ void BrowserIcons::drawHeader(Frame& frame, const DeviceIcon& icon, const PageLa
 void BrowserIcons::drawDevice(Frame& frame, const DeviceIcon& icon, const PageLayout& layout, int32_t device) {
     if (icon.ico < 0 || icon.ico >= kDeviceSlots) return;
     if (icon.role == DeviceIcon::Role::Header) return drawHeader(frame, icon, layout, device);
-    drawSlot(frame, icon.ico, icon.x, icon.y, layout, icon.ico, device, icon.index, 1.0f);
+    drawSlot(frame, icon.ico, icon.x, icon.y, icon.angles, layout, icon.ico, device, icon.index, icon.scale);
 }
 
-// HDD OSD 0x00257860: the item's scale is 1 at rest and, until its appear counter (record +0xAC) reaches its cap, the
+// HDD OSD 0x00257860: the item's scale is the transition's, then, until its appear counter (record +0xAC) reaches its cap, the
 // counter times 0.0625 (NTSC) or over 14 (PAL).
 static float appearScale(const SaveItem& item) {
-    if (item.appear == item.appearFull) return 1.0f;
-    const float counter = static_cast<float>(item.appear);
-    return item.appearFull == 14 ? NativeArithmetic::mul(1.0f, NativeArithmetic::quotientExact(counter, 14.0f)) : NativeArithmetic::mul(1.0f, NativeArithmetic::mul(counter, 0.0625f));
+    return Transition<NativeArithmetic>::appear(item.transition, item.appear, item.appearFull == 14);
 }
 
 // HDD OSD 0x0023E368 and 0x0023F970: the card file "mc%d:<save>/<icon file>" through the 44-slot table, a hit starting no
@@ -155,7 +154,7 @@ void BrowserIcons::drawSave(Frame& frame, const SaveItem& item, const PageLayout
             m_renderer.slots().install(slot, m_renderer.slots().entry(slot).path, slotData(ico), m_counter);
             queueTexture(slot, ico);
         }
-        drawSlot(frame, slot, item.x, item.y, layout, kIconModeSave, 0, item.index, scale);
+        drawSlot(frame, slot, item.x, item.y, m_saveAngles, layout, kIconModeSave, 0, item.index, scale);
     };
     if (record->kind == kSaveKindError && record->picture >= 0 && record->picture < static_cast<int32_t>(m_image->icons.size())) return picture(record->picture);
     if (record->kind != kSaveKindSave || record->iconName.empty()) return;
@@ -176,7 +175,7 @@ void BrowserIcons::drawSave(Frame& frame, const SaveItem& item, const PageLayout
     });
     if (loaded.result == IconLoad::Failed) return loaded.pictureSlot >= 0 ? picture(kErrorPicture) : void();
     if (loaded.result == IconLoad::Loaded && parsed) queueTexture(loaded.slot, *parsed);
-    drawSlot(frame, loaded.slot, item.x, item.y, layout, kIconModeSave, 0, item.index, scale);
+    drawSlot(frame, loaded.slot, item.x, item.y, m_saveAngles, layout, kIconModeSave, 0, item.index, scale);
 }
 
 }

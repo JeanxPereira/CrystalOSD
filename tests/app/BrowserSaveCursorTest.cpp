@@ -45,7 +45,7 @@ void enterCard(Grid& grid) {
     step(grid, 0, 40);
     step(grid, browserpad::Right, 1);
     step(grid, browserpad::Cross, 1);
-    step(grid, 0, 40);
+    step(grid, 0, 60);
 }
 
 }
@@ -111,10 +111,10 @@ int main() {
     CHECK(grid.saveTitle()->first == "Save 2");
 
     step(grid, browserpad::Circle, 1);
+    step(grid, 0, 60);
     CHECK(grid.onRoot());
-    step(grid, 0, 40);
     step(grid, browserpad::Cross, 1);
-    step(grid, 0, 40);
+    step(grid, 0, 60);
     CHECK(grid.saveCursor() == 2);
     CHECK(grid.saveTitle()->alpha == 128);
     step(grid, browserpad::Left);
@@ -122,6 +122,7 @@ int main() {
     step(grid, browserpad::Left);
     CHECK(grid.saveFocus());
     step(grid, browserpad::Circle, 1);
+    step(grid, 0, 60);
     CHECK(grid.onRoot());
     CHECK(!grid.saveFocus());
 

@@ -170,7 +170,10 @@ Devices<A>::Devices(const DeviceSlots& slots, bool pal) : m_slots(slots), m_pal(
     for (int32_t i = 0; i < 8; ++i)
         if (m_slots[static_cast<size_t>(i)].state != CardState::None) m_items.push_back({i + kDeviceFirstCard, i, kIcoCard});
     m_layout = pageLayout<A>(static_cast<int32_t>(m_items.size()));
-    m_flarePageIn = kPageFadeIn(pal);
+    m_pageIn = kPageFadeIn(pal);
+    m_rootMotion.assign(m_items.size(), {});
+    m_rootScale.assign(m_items.size(), 1.0f);
+    enterMotion();
     enterFlarePage();
 }
 
@@ -236,14 +239,7 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
     if (m_pageIn != kPageFadeIn(in.pal) || m_slide != 0) return;
     if (in.pad.pressed & browserpad::Circle) {
         if (m_page != 0) {
-            m_savedCursor[static_cast<size_t>(m_cardSlot)] = m_saveCursor;
-            m_page = 0;
-            m_flags = 0;
-            m_cardSlot = -1;
-            m_pageIn = 0;
-            m_flarePageIn = 0;
-            m_empty = 0;
-            enterFlarePage();
+            startCircle();
             out.popped = true;
         }
         return;
@@ -265,19 +261,7 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
     if (in.pad.repeating & (browserpad::Up | browserpad::Down)) return;
     if (in.pad.held & kHeldStops) return;
     if ((in.pad.pressed & browserpad::Cross) && selectedIsCard()) {
-        const Item& item = m_items[static_cast<size_t>(m_cursor)];
-        m_page = 1;
-        m_cardSlot = item.slot;
-        enterCard(item.slot);
-        m_pageIn = 0;
-        m_flarePageIn = 0;
-        m_empty = 0;
-        m_flags = 0;
-        if (m_slots[static_cast<size_t>(item.slot)].state == CardState::Unformatted) {
-            m_flags = kFlagUnformatted;
-            m_format.open();
-        }
-        enterFlarePage();
+        startCross();
         out.pushed = true;
     }
 }
@@ -285,16 +269,16 @@ void Devices<A>::cursorAndPage(const DevicesInput& in, DevicesOutput& out) {
 template <class A>
 DevicesOutput Devices<A>::step(const DevicesInput& in) {
     DevicesOutput out;
+    tickEnd(in.pal);
     tail(in);
     if (in.inputOpen) {
         if (m_detail.active()) m_detail.input(in.pad, in.pal, m_guide, out.sounds);
         else if (m_format.isOpen()) m_format.step(in.pad.pressed, out.sounds);
         else cursorAndPage(in, out);
     }
+    Transition<A>::tick(m_motion[static_cast<size_t>(m_page)]);
+    poseRoot(in.pal);
     flareTick(in.pal);
-    const int32_t max = kPageFadeIn(in.pal);
-    m_pageIn = std::clamp(m_pageIn + 1, 0, max);
-    m_flarePageIn = std::clamp(m_flarePageIn + 1, 0, max);
     m_flare.advanceAngle();
     const bool listEmpty = m_page != 0 && !m_slots[static_cast<size_t>(m_cardSlot)].hasSaves;
     m_empty = listEmpty ? std::min(m_empty + 1, kEmptyFadeMax) : 0;
@@ -307,7 +291,98 @@ DevicesOutput Devices<A>::step(const DevicesInput& in) {
 
 template <class A>
 Mat4 Devices<A>::flarePage() const {
-    return Flare<A>::pageMatrix(m_flareConstants, (m_page == 0 ? m_layout : saveLayout()).d8);
+    return m_motion[static_cast<size_t>(m_page)].matrix;
+}
+
+template <class A>
+TransitionView Devices<A>::transitionView(bool pal) const {
+    return {m_pageIn, m_pageStep, m_crossed, m_kindNew, m_kindOld, control(), pal};
+}
+
+// HDD OSD 0x253488 from the page-in update: page-in := clamp(page-in + step, 0, full) (0x24DFA8); at 0 the swap 0x2533F0, the page entry
+// 0x2555F8 and, after a Circle leave, the restore 0x253018. The frame's draw has run before this, so it runs at the start of the next step.
+template <class A>
+void Devices<A>::tickEnd(bool pal) {
+    m_pageIn = std::clamp(m_pageIn + m_pageStep, 0, kPageFadeIn(pal));
+    if (m_pageIn == 0) swapPage();
+}
+
+// HDD OSD 0x252B68: byte 0x37073C := 1, step -1, page-in - 1, the new page's kind 0x370748 from the item (+0x690), the page's own kind into
+// 0x370750 and 0x370758, the leave target of the page (0x2528D8) and the first leave setter of the cursor item (0x252EE8).
+template <class A>
+void Devices<A>::startCross() {
+    const Item& item = m_items[static_cast<size_t>(m_cursor)];
+    m_crossed = true;
+    m_pageStep = -1;
+    --m_pageIn;
+    m_kindNew = item.device;
+    m_kindPrev = pageDevice();
+    m_kindOld = pageDevice();
+    const float x = itemX(m_layout, m_cursor), y = itemY(m_layout, m_cursor);
+    Transition<A>::leaveTarget(m_motion[0], x, y, m_flareConstants.transition);
+    Transition<A>::leave(m_rootMotion[static_cast<size_t>(m_cursor)], x, m_kindNew, m_flareConstants.transition);
+}
+
+// HDD OSD 0x252C48 at the full page-in: byte 0x37073C := 0, step -1, page-in - 1, the page's kind into 0x370750, the kind to go to from
+// 0x370758 (which becomes (kind != 0 and kind >= 12)), the cursor into the page record.
+template <class A>
+void Devices<A>::startCircle() {
+    m_savedCursor[static_cast<size_t>(m_cardSlot)] = m_saveCursor;
+    m_crossed = false;
+    m_pageStep = -1;
+    --m_pageIn;
+    m_kindOld = pageDevice();
+    m_kindNew = m_kindPrev;
+    m_kindPrev = m_kindPrev != 0 && m_kindPrev >= 12;
+}
+
+// HDD OSD 0x2533F0, 0x2555F8 and, for the Circle leave, 0x253018: the page flips, step 1, the page is entered; the root's cursor item takes
+// the return setter of the kind it left.
+template <class A>
+void Devices<A>::swapPage() {
+    const bool toCard = m_page == 0;
+    m_pageStep = 1;
+    m_empty = 0;
+    m_flags = 0;
+    if (toCard) {
+        const int32_t slot = m_kindNew - kDeviceFirstCard;
+        m_page = 1;
+        m_cardSlot = slot;
+        enterCard(slot);
+        if (m_slots[static_cast<size_t>(slot)].state == CardState::Unformatted) {
+            m_flags = kFlagUnformatted;
+            m_format.open();
+        }
+    } else {
+        m_page = 0;
+        m_cardSlot = -1;
+    }
+    enterMotion();
+    enterFlarePage();
+    if (!toCard) Transition<A>::restore(m_rootMotion[static_cast<size_t>(m_cursor)], itemX(m_layout, m_cursor), m_kindOld, m_flareConstants.transition);
+}
+
+// HDD OSD 0x2555F8: the page's rest vectors at its depth; after a Circle leave (byte 0x37073C is 0) the slide start 0x252A80 from the cursor's cell.
+template <class A>
+void Devices<A>::enterMotion() {
+    const PageLayout layout = m_page == 0 ? m_layout : saveLayout();
+    PageMotion& page = m_motion[static_cast<size_t>(m_page)];
+    Transition<A>::enter(page, m_flareConstants.transition, layout.d8);
+    if (m_crossed) return;
+    const int32_t index = m_page == 0 ? m_cursor : m_saveCursor - m_first;
+    Transition<A>::slideStart(page, itemX(layout, index), itemY(layout, index), m_flareConstants.transition);
+}
+
+// HDD OSD 0x257860 for the root's items: the angles (the 0x400 interpolation or the plain ones), the transition scale, then the appear ramp.
+template <class A>
+void Devices<A>::poseRoot(bool pal) {
+    if (m_page != 0) return;
+    const TransitionView view = transitionView(pal);
+    for (size_t i = 0; i < m_rootMotion.size(); ++i) {
+        Transition<A>::pose(m_rootMotion[i], pal, m_flareConstants.transition.itemAngle);
+        const float scale = Transition<A>::scale(view, static_cast<int32_t>(i) == m_cursor);
+        m_rootScale[i] = Transition<A>::appear(scale, i < m_rootAppear.size() ? m_rootAppear[i] : 0, pal);
+    }
 }
 
 template <class A>
@@ -328,6 +403,7 @@ void Devices<A>::setFlare(const FlareConstants& constants, const Mat4& viewProje
     m_flareConstants = constants;
     m_flareView = viewProjection;
     m_flare = Flare<A>(constants);
+    enterMotion();
     enterFlarePage();
 }
 
@@ -360,7 +436,7 @@ void Devices<A>::flareTick(bool pal) {
     }
     const int32_t index = g.cursor - g.first;
     g.item = {itemX(layout, index), itemY(layout, index), 0.0f, 1.0f};
-    m_flare.tick({m_flarePageIn, pal}, g);
+    m_flare.tick({m_pageIn, pal}, g);
     if (root) {
         const int32_t full = pal ? kAppearPal : kAppear;
         for (int32_t& a : m_rootAppear) a = std::min(a + 1, full);
@@ -386,7 +462,7 @@ template <class A>
 void Devices<A>::tail(const DevicesInput& in) {
     m_detail.tail(in.pal, m_guide);
     if (m_page != 0) {
-        IconDraw<A>::headerUpdate(m_header, {m_pageIn, 1, in.pal});
+        IconDraw<A>::headerUpdate(m_header, {m_pageIn, m_pageStep, in.pal});
         if (m_slide != 0) m_slide += m_slide > 0 ? -1 : 1;
         const int32_t full = in.pal ? kAppearPal : kAppear;
         const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
@@ -538,9 +614,10 @@ std::vector<SaveItem> Devices<A>::saveItems() const {
     if (m_page == 0) return out;
     const PageLayout layout = saveLayout();
     const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
+    const TransitionView view = transitionView(m_pal);
     for (size_t i = 0; i < slot.saves.size(); ++i) {
         const int32_t index = static_cast<int32_t>(i);
-        out.push_back({index, itemX(layout, index), itemY(layout, index), &slot.saves[i], m_appear[i], m_pal ? kAppearPal : kAppear});
+        out.push_back({index, itemX(layout, index), itemY(layout, index), &slot.saves[i], m_appear[i], m_pal ? kAppearPal : kAppear, Transition<A>::scale(view, index == m_saveCursor)});
     }
     return out;
 }
@@ -576,6 +653,8 @@ std::vector<DeviceIcon> Devices<A>::icons() const {
         icon.selected = i == m_cursor;
         icon.x = itemX(m_layout, i);
         icon.y = itemY(m_layout, i);
+        icon.angles = m_rootMotion[static_cast<size_t>(i)].angles;
+        icon.scale = m_rootScale[static_cast<size_t>(i)];
         icon.phase = m_phase;
         icon.previousPhase = m_previousPhase;
         icon.lightIndex = i;
