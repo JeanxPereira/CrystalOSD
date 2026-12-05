@@ -79,7 +79,7 @@ With `L = TransMatrix(RotMatrix(unit, R), P)` and `W = MulMatrix(page matrix, L)
 3. Mode 0: `R.y = wrap(R.y + eighth)` with `eighth` = pi/8 (HDD `0x0036FF04`).
 4. HDD only: `S` = `(128 - [0x004E70FC]) * 2^-7` when `[0x00310CE8] != 5`, else 1.0; `S` is the return of `0x00264498` (`0x264498..0x2644E4`, *read*). `S` differs from 1 only in `hddosd-110U-browser-icons-math-fade` among the captures (*measured*, `item: S`). ROM 2.30 has no `S`.
 5. Scale: `item+0x60`, times `S` on HDD OSD. Rows 0 to 2 of `L` are multiplied by it.
-6. `W` = `MulMatrix(root+0x30, L)`, written to `item+0x20`; `root` is the entry's `a1` (0x100 bytes probed). The page matrix at `root+0x30` is a probed input; no store that writes it has been identified. `root.z` is `root+0x08`.
+6. `W` = `MulMatrix(root+0x30, L)`, written to `item+0x20`; `root` is the entry's `a1` (0x100 bytes probed). The page matrix at `root+0x30` is a probed input; its writer is `0x00254578`, see `browser-transition.md`. `root.z` is `root+0x08`.
 
 Item lights: `0x00256520` (HDD `0x256520..0x2565D0`; ROM `0x0024FC60`) is called exactly when the mode is 1 or 12 (verified, all items). Its argument is `index - 1` when `flags & 0x4000`, or when `(stamp - [0x003709A0]) < [0x00370960]` (signed), or when `[0x003706F8]` is 3 (ROM: `0x002C8E44`, `0x002C8DF8`, `0x002C8CE0` and the value 2); otherwise 23. Verified: `item: 256520 argument`, 58 of 58 in the edge capture.
 
@@ -157,7 +157,7 @@ GS memory is compared in every capture that uploads (`GS memory equal`). The `st
 
 ## 11. Open
 
-- The page root's matrix (`root+0x30`): its writer is not identified; it is a probed input.
+- The page root's matrix (`root+0x30`) is a probed input here; its writer and ease are in `browser-transition.md`.
 - Mode 0's path `0x00259420` (via `0x00248D48`) is not covered by any verifier here; the mode 0 items of the HDD edge, states and stress captures enter at `0x00259240`.
 - The y lane and the angle histogram of section 4 are measured from the item probe; no script prints them. Script that would settle the counts: `verify_browser_icon_draw.mjs` with a counting line added to its probe read, on the HDD card and detail captures.
 - Angles: `z` is never nonzero and `|x|` never exceeds pi in any capture, so the wrap's boundary branches (section 3) and the z lane are unexercised. Script that would settle it: `verify_browser_icon_draw.mjs` on a capture with an item whose angles lie outside [-pi, pi] or whose z is nonzero.

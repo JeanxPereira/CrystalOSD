@@ -783,6 +783,314 @@
   }
  },
  {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-focus",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-open",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-open",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-stim-clear",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-stim-early",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-stim-focus",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-stim-focus2",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-stim-mwrap",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-pal-stim-scroll",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-root",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-scroll",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-clear",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-clear2",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-early",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-float",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-mramp",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-mwrap",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-sheet",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-size",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-tail",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "hddosd-110U-browser-flare-stim-tint",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-open",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-pal-stim-clear",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-pal-stim-early",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-pal-stim-gate",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-pal-stim-m",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-pal-stim-mwrap",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-root",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-scroll",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-aim",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-clear",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-early",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-gate",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-m",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-mramp",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-mwrap",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-sheet",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-size",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-slide",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230A-browser-flare-stim-tint",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230E-browser-flare-open",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_flare.mjs",
+  "capture": "rom-0230E-browser-flare-root",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
   "verifier": "verify_browser_icon_draw.mjs",
   "capture": "hddosd-110U-browser-icons-edge",
   "env": {
@@ -1633,6 +1941,131 @@
   "capture": "hddosd-110U-browser-saves-titles",
   "env": {
    "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-cursor",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-open",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-stim-detail",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-stim-empty",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-stim-kind-a",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-stim-kind-b",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-browser-transition-stim-kind-c",
+  "env": {
+   "CLOCK_BUILD": "hdd"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-pal-browser-transition-cursor",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-pal-browser-transition-stim-empty",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "hddosd-110U-pal-browser-transition-stim-kind",
+  "env": {
+   "CLOCK_BUILD": "hdd",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230A-browser-transition-stim-empty",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230A-browser-transition-stim-kind-a",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230A-browser-transition-stim-kind-b",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230A-browser-transition-stim-return",
+  "env": {
+   "CLOCK_BUILD": "rom"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230E-pal-browser-transition-stim-empty",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230E-pal-browser-transition-stim-kind",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
+  }
+ },
+ {
+  "verifier": "verify_browser_transition.mjs",
+  "capture": "rom-0230E-pal-browser-transition-stim-return",
+  "env": {
+   "CLOCK_BUILD": "rom",
+   "CLOCK_VIDEO": "pal"
   }
  },
  {
@@ -8754,314 +9187,6 @@
   "env": {
    "CLOCK_BUILD": "rom",
    "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-focus",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-open",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-open",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-stim-clear",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-stim-early",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-stim-focus",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-stim-focus2",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-stim-mwrap",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-pal-stim-scroll",
-  "env": {
-   "CLOCK_BUILD": "hdd",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-root",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-scroll",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-clear",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-clear2",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-early",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-float",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-mramp",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-mwrap",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-sheet",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-tail",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-tint",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-open",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-pal-stim-clear",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-pal-stim-early",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-pal-stim-gate",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-pal-stim-m",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-pal-stim-mwrap",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-root",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-scroll",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-clear",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-early",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-gate",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-m",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-mramp",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-mwrap",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-sheet",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-slide",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-tint",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230E-browser-flare-open",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230E-browser-flare-root",
-  "env": {
-   "CLOCK_BUILD": "rom",
-   "CLOCK_VIDEO": "pal"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "hddosd-110U-browser-flare-stim-size",
-  "env": {
-   "CLOCK_BUILD": "hdd"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-aim",
-  "env": {
-   "CLOCK_BUILD": "rom"
-  }
- },
- {
-  "verifier": "verify_browser_flare.mjs",
-  "capture": "rom-0230A-browser-flare-stim-size",
-  "env": {
-   "CLOCK_BUILD": "rom"
   }
  }
 ]
