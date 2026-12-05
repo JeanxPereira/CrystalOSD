@@ -92,13 +92,22 @@ The app (`Source/`) ports what these pages state; the regression suite
 meaning on a PC are out of scope and are not ported: booting a disc (PS1, PS2, DVD), a real HDD,
 and the disc-state senders.
 
-Not in the app yet:
-- The Browser: the native shell, page chrome, device row, card image and icons are on the branch
-  `feat/browser`; the save grid of a card page is in `browser-saves.md`, the opening of a save's detail page in `browser-detail.md` (its date, title, colours, options and timers computed by `Scene/Browser/Detail`, not yet reached by any input) its draw in `browser-detail-draw.md` and its input in `browser-detail-input.md` (`Scene/Browser/DetailDraw` and `DetailInput`: Triangle opens the selected save, Up and Down move, Circle closes; Cross and the option menus are not ported, the size stays "Counting..."); the save grid cursor in `browser-save-cursor.md` (`Scene/Browser/Devices`: the four directions, the scroll and slide, the appear counter, the cursor kept per card, the right title, the device-row focus with its 3D flare (`Scene/Browser/Flare`, measured in `browser-flare.md`); the held-direction repeat in `browser-pad-repeat.md` and `Scene/Browser/PadRepeat`; the 3D icons, the header card icon included (`IconDraw`'s header path), are ported in `Scene/Browser/IconDraw`, `IconVu`, `IconRender` and `IconSlots` (not the page transitions or the fade scale); their math is in `browser-icon-draw.md`, its VU1 program in `browser-icon-vu1.md`, its slot load in `browser-save-icon-load.md`); Copy, Delete and the size job are not started.
-- The Options dialog; the front page of a Version row with sub-rows; the row-enter sound and the
-  sub-page sound (`0x6300` with 4 and `0xA`).
-- Sounds not wired or not measured: the Browser's own sounds, the Options dialog, the IOP spacing
-  of sends within one drain, the tick jitter of the console.
+Ported without a verifier, from readings of HDD OSD 1.10U (*read*):
+- The Browser's save options: Copy, Move, Delete, the size count and the Rename refusal
+  (`Scene/Browser/DetailOptions`, writes to the card image in `Assets/MemoryCard`; reading
+  `References/readings/browser-options-scout.md`).
+- The Options dialog of System Configuration: Clock Adjustment, Mouse and Keyboard
+  (`Scene/Menus`; reading `References/readings/options-dialog-scout.md`).
+
+Not in the app:
+- The Browser: the 3D target picker of Copy and Move, Delete's own panel, unformatted and PS1
+  targets, the rename entry and the software keyboard (a card save cannot be renamed).
+- The Options dialog: the Time Zone row's language order, its zone change, GMT line and slide;
+  the "(Summer Time)" line; Mouse and Keyboard values are not persisted.
+- The front page of a Version row with sub-rows; the row-enter sound and the sub-page sound
+  (`0x6300` with 4 and `0xA`).
+- Sounds: the Browser's disc, CD player and file-list senders (no meaning on a PC), the IOP
+  spacing of sends within one drain, the tick jitter of the console.
 
 What the pages list as open, deliberately, one line each, grouped by page:
 
