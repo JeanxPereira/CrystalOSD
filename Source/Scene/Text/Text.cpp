@@ -43,6 +43,9 @@ constexpr uint32_t kIconPlaces = 0x002b22a0;                     // u0, v0, u1, 
 // The menus' strings and colours (draw_clock_menu_items, browser_str_related, func_002311E8, clock_str_related).
 constexpr uint32_t kChosenColour = 0x002b2540, kPlainColour = 0x002b2550, kValueColour = 0x002b2560, kTitleColour = 0x002b2570;
 constexpr uint32_t kArrow = 0x003702c0;                          // "o018"
+constexpr uint32_t kLeftArrow = 0x003701e8, kRightArrow = 0x003701f0;  // the arrows of a value line
+constexpr uint32_t kOptionsDivisor = 0x0036fbb4, kZoneTable = 0x002ad988;
+constexpr uint32_t kZoneEntry = 24, kZoneName = 4, kZoneChange = 0x0022ccc0;
 constexpr uint32_t kAdjustTemplate = 0x003655b0;                 // year, month, day: item, lowest, highest (func_00226E68)
 constexpr uint32_t kFormatYear = 0x00370160, kFormat02 = 0x00370168, kFormat2 = 0x00370170;  // "%04d", "%02d", "%2d"
 constexpr uint32_t kFixedOpen = 0x00370178, kFixedClose = 0x00370180;                        // "p@0", "p00"
@@ -876,6 +879,111 @@ bool Text<A>::clockValue(const PagesInputs& in, const ConfigEntry& entry, const 
     return true;
 }
 
+// HDD OSD 0x22BE28, 0x22CE38: the string of the row's chosen value; a Time Zone row's is the city's name.
+template <class A>
+std::string Text<A>::optionsValueName(const OptionsPage& page, size_t row) {
+    const ProgramImage& p = *m_program;
+    const ConfigEntry& entry = page.rows.at(row);
+    if (entry.rest[1] == kZoneChange) return languageString(p.integer(kZoneTable + kZoneEntry * static_cast<uint32_t>(page.words.at(row).at(static_cast<size_t>(entry.valueIndex))) + kZoneName));
+    return languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(entry.valueIndex) + 4));
+}
+
+// HDD OSD 0x22BED0, 0x22BE28, 0x22C450: the row's value line. Inside the row (`editing`) every value side by side when they fit
+// between 24 and the width less 24, the chosen one in D_002B2540, the others in D_002B2550; otherwise the chosen one between the
+// arrows. Outside it the chosen value in D_002B2560.
+template <class A>
+void Text<A>::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
+    const ProgramImage& p = *m_program;
+    const ConfigEntry& entry = page.rows.at(row);
+    if (!editing) {
+        menuItem(x, y, kValueColour, alpha, optionsValueName(page, row), out);
+        return;
+    }
+    const bool zone = entry.rest[1] == kZoneChange;
+    int32_t total = 0, widest = 0;
+    std::vector<std::string> names;
+    if (!zone)
+        for (int32_t v = 0; v < entry.valueCount; ++v) {
+            names.push_back(languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(v) + 4)));
+            const int32_t width = widthOf(names.back(), out);
+            total += width;
+            widest = std::max(widest, width);
+        }
+    const int32_t span = total + 16 * (entry.valueCount - 1);
+    const int32_t left = x - (span + 1) / 2;
+    if (!zone && left >= 24 && left + span < m_width - 24) {
+        int32_t at = left;
+        for (int32_t v = 0; v < entry.valueCount; ++v) {
+            drawItem(at, y, v == entry.valueIndex ? kChosenColour : kPlainColour, alpha, names[static_cast<size_t>(v)], out);
+            at += 16 + widthOf(names[static_cast<size_t>(v)], out);
+        }
+        return;
+    }
+    const std::string name = optionsValueName(page, row);
+    const int32_t side = ((zone ? widthOf(name, out) : widest) + 1) / 2 + 1;
+    setColour(0x7f, 0x7f, 0x7f, alpha);
+    const std::string left5 = p.string(kLeftArrow), right5 = p.string(kRightArrow);
+    setLocate(x - side - 16 - widthOf(left5, out), y);
+    putString(left5, false, out);
+    setLocate(x + side + 16, y);
+    putString(right5, false, out);
+    menuItem(x, y, kChosenColour, alpha, name, out);
+}
+
+// HDD OSD 0x22AF60: the Options dialog's page.
+template <class A>
+void Text<A>::optionsPage(const PagesInputs& in, TextFrame& out) {
+    const OptionsDialog& o = in.options;
+    if (o.current < 0) return;
+    const OptionsPage& page = o.pages.at(static_cast<size_t>(o.current));
+    const ConfigPage& state = page.page;
+    if (state.ramp.state == 0) return;
+    const ProgramImage& p = *m_program;
+    const int32_t top = pal() ? 0x65 : 0x58;
+    const int32_t nameY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalChosen) : 24.0)));
+    const int32_t valueY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalValue) : 42.0)));
+    const int32_t alpha = scaleOf(state.ramp, 0x80);
+    setRatio(1.0f);
+    menuItem(430, top, kTitleColour, alpha, languageString(state.word0), out);
+    int32_t widest = 0;
+    for (const ConfigEntry& row : page.rows) widest = std::max(widest, widthOf(languageString(row.id), out));
+    const std::string arrow = p.string(kArrow);
+    const int32_t arrows = widthOf(arrow, out) + 0x10;
+    int32_t pulseAt = 430;
+    if (430 + half(widest) + arrows >= in.width - 0x18) pulseAt = in.width - (half(widest) + arrows + 0x18);
+    if (state.count >= 2 && state.level != 1 && state.ramp.state == 2) {
+        const int32_t period = (pal() ? 50 : 60) * 0x7aa8 / 60;
+        const int32_t counter = static_cast<int32_t>(static_cast<uint32_t>(state.glow) * 0x7aa8u) / period;
+        const int32_t pulse = A::toInt(A::mul(A::sinf(A::div(static_cast<float>(counter), p.single(kOptionsDivisor))), 128.0f));
+        drawItem(pulseAt + half(widest) + 0x10, nameY, kValueColour, pulse < 0 ? -pulse : pulse, arrow, out);
+    }
+    const auto centre = [&](const std::string& name) {
+        const int32_t end = 430 + half(widthOf(name, out)) + arrows;
+        return end >= in.width - 0x18 ? 430 - (end + 0x18 - in.width) : 430;
+    };
+    if (o.fading.state != 0) {
+        const size_t row = static_cast<size_t>(o.leftRow);
+        const int32_t a = scaleOf(o.fading, alpha);
+        const std::string name = languageString(page.rows.at(row).id);
+        menuItem(centre(name), nameY, state.level == 0 ? kChosenColour : kValueColour, a, name, out);
+        optionsValues(page, row, 430, valueY, a, false, out);
+    }
+    const size_t row = static_cast<size_t>(state.selected);
+    const int32_t a = scaleOf(o.fresh, alpha);
+    const std::string name = languageString(page.rows.at(row).id);
+    menuItem(centre(name), nameY, state.level == 0 ? kChosenColour : kValueColour, a, name, out);
+    optionsValues(page, row, 430, valueY, a, state.level == 1, out);
+}
+
+static void settingsOf(TextSettings& settings, uint32_t word, uint32_t date) {
+    settings.timeFormat = static_cast<int32_t>((word >> 30) & 1);
+    settings.dateFormat = (date & 3) < 3 ? static_cast<int32_t>(date & 3) : 0;
+    settings.settingsWord = word;
+}
+
+template <class A>
+void Text<A>::settingsSaved(uint32_t word, uint32_t date) { settingsOf(m_settings, word, date); }
+
 // The pages function: the main menu's items, then System Configuration's list.
 template <class A>
 PagesFrame Text<A>::pages(const PagesInputs& in) {
@@ -886,6 +994,7 @@ PagesFrame Text<A>::pages(const PagesInputs& in) {
     PagesFrame out;
     mainMenuItems(in, out.text);
     out.titleWidth = list(in, out.text, out.unmodelled);
+    optionsPage(in, out.text);
     versionPage(in, out.text);
     finish(out.text);
     return out;
@@ -909,6 +1018,12 @@ TextRamps textRampsOf(const MenusState& menus, const TextRamps& constants) {
         r.panel8 = v.panelAlpha;
         if (menus.versionRamp.state != 0) r.panel8Ids = v.hints;
         r.adjustRow = v.rows.at(static_cast<size_t>(std::clamp(v.selected, 0, int(kVersionRows) - 1))).subRows;
+    }
+    // func_002266E0(1, 0x55, 0x56, 1), func_002266C0 and func_002266C8 as the Options page's tick and drawing leave them.
+    if (menus.options.panelOn != 0) {
+        r.panel8On = 1;
+        r.panel8 = menus.options.panelAlpha;
+        r.panel8Ids = {1, 0x55, 0x56, 1};
     }
     return r;
 }
@@ -947,6 +1062,7 @@ PagesInputs pagesOf(const MenusState& menus, const ClockState& clock, const Conf
     in.width = width;
     in.height = height;
     in.pending = menus.pagePointers[4];
+    in.options = menus.options;
     in.version = menus.version;
     return in;
 }

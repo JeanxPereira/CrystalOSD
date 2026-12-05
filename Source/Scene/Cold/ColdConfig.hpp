@@ -27,6 +27,9 @@ struct ColdConfigOut {
 
 ColdSettingsWords coldSettingsWords(const ProgramImage& program, const ColdInputs& inputs);
 
+// The Options pages of System Configuration (HDD OSD 1.10U 0x2B3240, 0x2B44D0, 0x2B4660), the city count and items 20 to 29, as the program holds them.
+OptionsDialog coldOptions(const ProgramImage& program);
+
 template <class A>
 ColdConfigOut coldConfig(const ProgramImage& program, const ColdSettingsWords& words, int videoMode, const ColdLengths& lengths, const ColdTimeOut& time, int selected = 0);
 

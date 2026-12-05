@@ -543,6 +543,8 @@ Frame Clock<A>::frame(const FrameInputs& in) {
             m_notes.push_back("an entry whose value is not modelled cannot be entered");
         }
         m_menus->step(world, ext, m_notes);
+        if (m_text && ext.mechaconParam && in.menu.mechaconParam && *ext.mechaconParam != *in.menu.mechaconParam)
+            m_text->settingsSaved(ext.mechaconParam->at(0), ext.mechaconParam->at(1));
         const TextRamps& constants = in.textRamps ? *in.textRamps : m_textRamps;
         pageRamps = textRampsOf(menusAtPages(before, m_menusState), constants);
         pages = pagesOf(menusAtPages(before, m_menusState), atMenus, atItems, pageRamps, m_width, m_height);

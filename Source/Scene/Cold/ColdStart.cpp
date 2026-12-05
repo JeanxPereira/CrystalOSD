@@ -174,6 +174,7 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
 
     MenusInputs menus;
     MenusState& m = menus.menus;
+    m.options = coldOptions(p);
     m.page = config.page;
     m.entries = config.entries;
     m.mainMenu = config.menu;

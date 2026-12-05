@@ -140,6 +140,7 @@ struct PagesInputs {
     TextRamps ramps;
     int32_t width = 640, height = 224;
     int32_t pending = 0;   // D_003701D0, what func_0022AAF0 answers
+    OptionsDialog options;
     VersionPage version;   // D_002B2FE8 and its table, as the page's drawing sees them
 };
 struct PagesFrame {
@@ -165,6 +166,8 @@ public:
     TextFrame frame(const TextFrameInputs& in);
     // The pages function's text (the main menu's items, System Configuration's list), before the bars, the cache carried.
     PagesFrame pages(const PagesInputs& in);
+    // The settings words the menus saved: time format (bit 30), date format (the date word's low two bits), the word itself.
+    void settingsSaved(uint32_t word, uint32_t date);
     // func_00213EE8: the width of a string through calcDrawArea at the font state as it stands.
     int32_t stringWidth(const std::string& text);
     // One string through Font_PutsPackets at the font state as it stands, as a frame of its own (for tests).
@@ -205,6 +208,9 @@ private:
     void mainMenuItems(const PagesInputs& in, TextFrame& out);
     std::optional<int32_t> list(const PagesInputs& in, TextFrame& out, std::vector<uint32_t>& unmodelled);
     void versionPage(const PagesInputs& in, TextFrame& out);
+    void optionsPage(const PagesInputs& in, TextFrame& out);
+    void optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out);
+    std::string optionsValueName(const OptionsPage& page, size_t row);
     void listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFrame& out, std::vector<uint32_t>& unmodelled);
     bool clockValue(const PagesInputs& in, const ConfigEntry& entry, const std::array<AdjustField, 6>& fields, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out);
     void valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, TextFrame& out);

@@ -84,8 +84,31 @@ struct VersionPage {
     bool operator==(const VersionPage&) const = default;
 };
 
+// HDD OSD 1.10U 0x2B3240, 0x2B44D0, 0x2B4660: an Options page of System Configuration. `page` has the layout of ConfigPage (word2c and
+// word30 are the centre and top overrides, glow the pulse); `offset` is page + 56, `hints` page + 64..76; `words` the item word of
+// each value of each row (the value table's first word).
+struct OptionsPage {
+    ConfigPage page;
+    int32_t offset = 0;
+    std::array<int32_t, 4> hints{1, 1, 1, 1};
+    std::vector<ConfigEntry> rows;
+    std::vector<std::vector<int32_t>> words;
+};
+// The dialog's state: the page pushed (D_00370230), the page open (D_003701C4[3]), the crossfade ramps of the rows (D_002B3010 the
+// one fading out, D_002B3020 the one fading in), the row left (D_003709A0[59]), the page's focus (D_003701E0), the guide's flag (D_0037013C[1]) and
+// alpha (D_0037013C[0]), the Time Zone's second-line toggle (D_003701FC[1]) and configuration items 20 to 29.
+struct OptionsDialog {
+    std::array<OptionsPage, 3> pages;
+    int32_t pushed = -1, current = -1;
+    Ramp fading, fresh;
+    int32_t leftRow = 0, focused = 0, panelOn = 0, panelAlpha = 0, toggle = 0, cities = 0;
+    std::array<int32_t, 10> items{};
+};
+constexpr int32_t kOptionsClock = 0, kOptionsKeyboard = 1, kOptionsMouse = 2;
+
 // What the menus own (clock_menus.mjs); the clock owns the rest of what they write (MenuWorld).
 struct MenusState {
+    OptionsDialog options;
     ConfigPage page;
     std::array<ConfigEntry, 9> entries{};
     MainMenu mainMenu;

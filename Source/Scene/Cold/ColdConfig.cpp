@@ -24,6 +24,8 @@ constexpr uint32_t kTemplateLast = 0x2B2F30;
 constexpr int32_t kBaseCity = 0x33;
 constexpr int32_t kCityLimit = 0x80;
 constexpr int32_t kLanguageDefault = 1;
+constexpr std::array<uint32_t, 3> kOptionPages{0x2B3240, 0x2B44D0, 0x2B4660};
+constexpr uint32_t kCityCount = 0x2AE5A0, kItems = 0x409130;
 
 struct Table {
     int32_t count;
@@ -72,6 +74,36 @@ ColdSettingsWords coldSettingsWords(const ProgramImage& program, const ColdInput
     w.date = (program.word(kDateWord) & ~3u) | (static_cast<uint32_t>(inputs.dateFormat) & 3u);
     w.keyboard = 0;
     return w;
+}
+
+OptionsDialog coldOptions(const ProgramImage& program) {
+    OptionsDialog out;
+    for (size_t n = 0; n < kOptionPages.size(); ++n) {
+        const uint32_t at = kOptionPages[n];
+        OptionsPage& p = out.pages[n];
+        p.page.word0 = program.integer(at);
+        p.page.entries = program.word(at + 4);
+        p.page.count = program.integer(at + 8);
+        p.page.titleWidth = program.integer(at + 12);
+        p.page.selected = program.integer(at + 0x10);
+        p.page.word14 = program.integer(at + 0x14);
+        p.page.level = program.integer(at + 0x18);
+        p.page.word2c = program.integer(at + 0x2C);
+        p.page.word30 = program.integer(at + 0x30);
+        p.page.glow = program.integer(at + 0x34);
+        p.offset = program.integer(at + 0x38);
+        for (uint32_t i = 0; i < 4; ++i) p.hints[i] = program.integer(at + 0x40 + 4 * i);
+        for (int32_t r = 0; r < p.page.count; ++r) {
+            const ConfigEntry row = entryAt(program, p.page.entries + kEntrySize * static_cast<uint32_t>(r));
+            std::vector<int32_t> words;
+            for (int32_t v = 0; v < row.valueCount; ++v) words.push_back(program.integer(row.valueTable + 32u * static_cast<uint32_t>(v)));
+            p.rows.push_back(row);
+            p.words.push_back(std::move(words));
+        }
+    }
+    out.cities = program.integer(kCityCount);
+    for (size_t i = 0; i < out.items.size(); ++i) out.items[i] = program.integer(kItems + 4 * (20 + static_cast<uint32_t>(i)));
+    return out;
 }
 
 // HDD OSD 1.10U 0x234F78 config_load_clock_osd 0x234F88, 0x227F08 verify_cold_config.mjs

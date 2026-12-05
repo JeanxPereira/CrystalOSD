@@ -522,6 +522,24 @@ int main(int argc, char** argv) {
             }
             produced = clockPtr->frame(inputs);
             queueSounds(clockPtr->sounds());
+            if (const auto& saved = clockPtr->externals().mechaconParam; saved && inputs.menu.mechaconParam && *saved != *inputs.menu.mechaconParam) {
+                inputs.menu.mechaconParam = saved;
+                const auto keep = [&](app::StoredSettings& stored) {
+                    stored.timeFormat = static_cast<int>(saved->at(0) >> 30 & 1);
+                    stored.summerTime = (saved->at(0) >> 29 & 1) != 0;
+                    stored.dateFormat = static_cast<int>(saved->at(1) & 3);
+                };
+                keep(storedAtStart);
+                if (save) {
+                    try {
+                        app::StoredSettings stored = app::readStored(options.settings);
+                        keep(stored);
+                        app::writeStored(options.settings, stored);
+                    } catch (const std::exception& error) {
+                        core::log(core::Level::Error, core::Subsystem::Clock, "settings not saved: {}", error.what());
+                    }
+                }
+            }
             if (const auto& written = clockPtr->rtcWrite()) {
                 setConsoleTo(*written);
                 ++adjustWrites;

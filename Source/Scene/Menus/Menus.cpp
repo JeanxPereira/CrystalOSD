@@ -252,6 +252,259 @@ void crossfadeStart(ListFade& fade, int32_t selected) {
     fade.first = 0;
 }
 
+constexpr int32_t kRemoteItem = 0x13, kOptionsPeriod = 31400, kGlowStep = 310;
+constexpr uint32_t kItemChange = 0x0022cc58, kZoneChange = 0x0022ccc0, kZoneOpen = 0x0022ca80, kZoneHook = 0x0022cdb0;
+constexpr int32_t kTimeFormat = 13, kDateFormat = 14, kCity = 15, kSummerTime = 16, kCityLimit = 0x80;
+
+int32_t& optionItem(MenuWorld& w, int32_t n) {
+    if (n < 0 || n > 29) throw std::runtime_error("the option's item is outside 0..29");
+    return n < 20 ? w.items[static_cast<size_t>(n)] : w.menus.options.items[static_cast<size_t>(n - 20)];
+}
+
+int32_t scaleOf(const Ramp& ramp, int32_t scale) {
+    if (ramp.length == 0) throw std::runtime_error("a ramp of length 0 divides");
+    return ramp.counter * scale / ramp.length;
+}
+
+// HDD OSD 0x22BB50: the row's index from the item; the first value whose word is the item, 0 when none is.
+void indexFromItem(MenuWorld& w, OptionsPage& page, size_t r) {
+    ConfigEntry& row = page.rows[r];
+    const std::vector<int32_t>& words = page.words[r];
+    if (row.valueCount <= 0) return;
+    const int32_t item = optionItem(w, row.item);
+    if (item == words.at(static_cast<size_t>(row.valueIndex))) return;
+    row.valueIndex = 0;
+    if (item == words[0]) return;
+    for (int32_t v = 1; v < row.valueCount; ++v)
+        if (item == words[static_cast<size_t>(v)]) {
+            row.valueIndex = v;
+            return;
+        }
+}
+
+// HDD OSD 0x22CA80: the city list, one value for each city, the row's index the one whose word is the item (the last when none is).
+void zoneOpens(MenuWorld& w, OptionsPage& page, size_t r) {
+    ConfigEntry& row = page.rows[r];
+    const int32_t count = w.menus.options.cities;
+    row.valueCount = count;
+    page.words[r].resize(static_cast<size_t>(count));
+    for (int32_t i = 0; i < count; ++i) page.words[r][static_cast<size_t>(i)] = i;
+    const int32_t item = optionItem(w, row.item);
+    row.valueIndex = count - 1;
+    for (int32_t v = 0; v < count; ++v)
+        if (item == page.words[r][static_cast<size_t>(v)]) {
+            row.valueIndex = v;
+            break;
+        }
+}
+
+// HDD OSD 0x234F78 config_load_clock_osd, items 13 to 16.
+void settingsLoaded(MenuWorld& w, const MenuExternals& ext) {
+    if (!ext.mechaconParam) return;
+    const uint32_t param = ext.mechaconParam->at(0), date = ext.mechaconParam->at(1) & 3;
+    w.items[kTimeFormat] = static_cast<int32_t>((param >> 30) & 1);
+    w.items[kDateFormat] = date < 3 ? static_cast<int32_t>(date) : 0;
+    w.items[kCity] = std::min(static_cast<int32_t>((param >> 20) & 0x1FF), kCityLimit);
+    w.items[kSummerTime] = static_cast<int32_t>((param >> 29) & 1);
+}
+
+// The inverse for the three the host keeps: time format bit 30 and summer time bit 29 of the settings word, date format the low two bits of the date word.
+void settingsSaved(MenuWorld& w, MenuExternals& ext) {
+    if (!ext.mechaconParam) return;
+    uint32_t& param = ext.mechaconParam->at(0);
+    uint32_t& date = ext.mechaconParam->at(1);
+    param = (param & ~0x60000000u) | (static_cast<uint32_t>(w.items[kTimeFormat] & 1) << 30) | (static_cast<uint32_t>(w.items[kSummerTime] & 1) << 29);
+    date = (date & ~3u) | static_cast<uint32_t>(w.items[kDateFormat] & 3);
+}
+
+void optionsPush(MenuWorld& w, std::vector<std::string>& notes) {
+    OptionsDialog& o = w.menus.options;
+    ConfigPage& list = w.menus.page;
+    const int32_t mouse = w.items[kRemoteItem] != 0 ? 6 : 5;
+    int32_t which = -1;
+    if (list.selected == 0) which = kOptionsClock;
+    else if (list.selected == mouse) which = kOptionsMouse;
+    else if (list.selected == mouse + 1) which = kOptionsKeyboard;
+    if (which < 0) return;
+    if (o.pages[static_cast<size_t>(which)].rows.empty()) {
+        notes.push_back("the Options pages are not in the inputs");
+        return;
+    }
+    send(w.sounds, 4);
+    Menus::hide(list.ramp);
+    // HDD OSD 0x22D558
+    Ramp& dialog = w.menus.dialogRamp;
+    dialog.length = w.clock.tail + w.menus.body;
+    Menus::show(dialog);
+    o.pushed = which;
+    o.pages[static_cast<size_t>(which)].page.ramp.length = w.clock.tail;
+}
+
+// HDD OSD 0x22ABC8
+void optionsOpen(MenuWorld& w) {
+    OptionsDialog& o = w.menus.options;
+    o.current = o.pushed;
+    OptionsPage& p = o.pages[static_cast<size_t>(o.current)];
+    const int32_t fps = w.menus.videoMode == 2 ? 50 : 60;
+    o.fading = {16 * fps / 60, 0, 0, 0};
+    o.fresh = {16 * fps / 60, 0, 0, 0};
+    o.leftRow = p.page.selected;
+    Menus::show(o.fresh);
+    p.page.glow = 0;
+    for (size_t r = 0; r < p.rows.size(); ++r) {
+        if (p.rows[r].rest[0] == kZoneOpen) zoneOpens(w, p, r);
+        else indexFromItem(w, p, r);
+    }
+    Menus::show(p.page.ramp);
+}
+
+// HDD OSD 0x22D5A0, 0x230F48
+void optionsClose(MenuWorld& w) {
+    Menus::hide(w.menus.dialogRamp);
+    ConfigPage& list = w.menus.page;
+    list.ramp.length = w.menus.menuLengths[0] + w.menus.body + w.clock.tail;
+    list.ramp.counter = w.menus.menuLengths[0] - 1;
+    list.ramp.state = 1;
+    list.glow = 0;
+    send(w.sounds, 0xA);
+}
+
+// HDD OSD 0x22B8E8: the row the page moves to; the row it leaves fades out on the ramp the new row was fading in on.
+void optionsMove(MenuWorld& w, OptionsPage& p, int32_t to) {
+    OptionsDialog& o = w.menus.options;
+    ConfigPage& page = p.page;
+    if (to == page.selected) return;
+    o.fading = o.fresh;
+    o.fading.state = 3;
+    o.leftRow = page.selected;
+    o.fresh = {o.fresh.length, 0, 0, 0};
+    Menus::show(o.fresh);
+    page.selected = to < page.count ? std::max(to, 0) : page.count - 1;
+    send(w.sounds, 5);
+}
+
+void rowChanged(MenuWorld& w, OptionsPage& p, size_t r) {
+    ConfigEntry& row = p.rows[r];
+    if (row.rest[1] == kItemChange || row.rest[1] == kZoneChange) optionItem(w, row.item) = p.words[r].at(static_cast<size_t>(row.valueIndex));
+}
+
+// HDD OSD 0x22B5F8
+void optionsList(MenuWorld& w, MenuExternals& ext, OptionsPage& p) {
+    ConfigPage& page = p.page;
+    if (scaleOf(page.ramp, 128) < 128) return;
+    const uint32_t pressed = ext.pad.pressed;
+    const bool arrows = page.count >= 2;
+    if ((pressed & pad::Up) && arrows) {
+        optionsMove(w, p, page.selected - 1 < 0 ? page.count : page.selected - 1);
+    } else if ((pressed & pad::Down) && arrows) {
+        optionsMove(w, p, page.selected + 1 >= page.count ? 0 : page.selected + 1);
+    } else if (pressed & pad::Cross) {
+        // HDD OSD 0x22BBD8
+        page.glow = 0;
+        ConfigEntry& row = p.rows[static_cast<size_t>(page.selected)];
+        if (row.rest[0] == kZoneOpen) w.menus.options.toggle = 0;
+        setGate(w, 0);
+        page.level = 1;
+        send(w.sounds, 4);
+    } else if (pressed & pad::Circle) {
+        if (page.ramp.state == 2) Menus::hide(page.ramp);
+    }
+}
+
+// HDD OSD 0x22B790
+void optionsValue(MenuWorld& w, MenuExternals& ext, OptionsPage& p) {
+    ConfigPage& page = p.page;
+    const size_t r = static_cast<size_t>(page.selected);
+    ConfigEntry& row = p.rows[r];
+    uint32_t pressed = ext.pad.pressed;
+    if (row.rest[2] == kZoneHook) pressed |= ext.pad.held & (pad::Left | pad::Right);
+    pressed &= pad::Left | pad::Right | pad::Cross | pad::Circle;
+    if (pressed & pad::Left) {
+        const int32_t index = row.valueIndex - 1;
+        row.valueIndex = index < 0 ? index + row.valueCount : index;
+        rowChanged(w, p, r);
+        send(w.sounds, 6);
+    } else if (pressed & pad::Right) {
+        const int32_t index = row.valueIndex + 1;
+        row.valueIndex = index >= row.valueCount ? index - row.valueCount : index;
+        rowChanged(w, p, r);
+        send(w.sounds, 6);
+    } else if (pressed & pad::Cross) {
+        // HDD OSD 0x22BC80
+        page.glow = 0;
+        optionItem(w, row.item) = p.words[r].at(static_cast<size_t>(row.valueIndex));
+        if (!ext.configDirty) throw std::runtime_error("configDirty is not in the inputs");
+        (*ext.configDirty)[0] = 1;
+        settingsSaved(w, ext);
+        settingsLoaded(w, ext);
+        setGate(w, 1);
+        page.level = 2;
+        send(w.sounds, 4);
+    } else if (pressed & pad::Circle) {
+        // HDD OSD 0x22BD60
+        page.glow = 0;
+        setGate(w, 1);
+        settingsLoaded(w, ext);
+        indexFromItem(w, p, r);
+        page.level = 3;
+        send(w.sounds, 0xA);
+    }
+}
+
+// HDD OSD 0x22B3A8
+void optionsTick(MenuWorld& w, MenuExternals& ext) {
+    OptionsDialog& o = w.menus.options;
+    if (o.current < 0) {
+        o.focused = 0;
+        return;
+    }
+    OptionsPage& p = o.pages[static_cast<size_t>(o.current)];
+    ConfigPage& page = p.page;
+    Ramp& ramp = page.ramp;
+    if (ramp.state != 0) o.panelAlpha = scaleOf(ramp, 128);
+    tickRamp(o.fading);
+    tickRamp(o.fresh);
+    tickRamp(ramp);
+    const int32_t period = (w.menus.videoMode == 2 ? 50 : 60) * kOptionsPeriod / 60;
+    const int32_t glow = page.glow + kGlowStep;
+    page.glow = glow >= period ? glow - 2 * period : glow;
+    if (ramp.state == 1 || ramp.state == 2) {
+        if (scaleOf(ramp, 128) != 0) {
+            o.focused = 1;
+            o.panelOn = 1;
+        }
+        if (page.level == 0) optionsList(w, ext, p);
+        else if (page.level == 1) optionsValue(w, ext, p);
+        else if (page.level == 2) {
+            if (!dirty(ext)) page.level = 0;
+        } else if (page.level == 3) page.level = 0;
+    } else if (ramp.state == 3 && scaleOf(ramp, 128) == 0) {
+        if (o.focused != 0) {
+            o.focused = 0;
+            o.panelOn = 0;
+        }
+    }
+}
+
+// HDD OSD 0x22D5D8
+void optionsDialog(MenuWorld& w, MenuExternals& ext, std::vector<std::string>& notes) {
+    OptionsDialog& o = w.menus.options;
+    Ramp& dialog = w.menus.dialogRamp;
+    optionsTick(w, ext);
+    tickRamp(dialog);
+    if (o.pushed < 0) {
+        if (dialog.state != 0) notes.push_back("dialogRamp is not hidden: that page is not modelled");
+        return;
+    }
+    if (dialog.state == 1) {
+        if (dialog.counter == w.menus.body) optionsOpen(w);
+    } else if (dialog.state == 0) {
+        if (o.current == o.pushed) o.current = -1;
+    } else if (dialog.state == 2) {
+        if (o.current >= 0 && o.pages[static_cast<size_t>(o.current)].page.ramp.state == 3) optionsClose(w);
+    }
+}
+
 void listInput(MenuWorld& w, MenuExternals& ext, std::vector<std::string>& notes) {
     ConfigPage& page = w.menus.page;
     const uint32_t pressed = ext.pad.pressed;
@@ -281,7 +534,7 @@ void listInput(MenuWorld& w, MenuExternals& ext, std::vector<std::string>& notes
         send(w.sounds, 0xA, 0x180);
         Menus::hide(page.ramp);
     } else if (pressed & pad::Triangle) {
-        notes.push_back("the Options dialog of System Configuration (triangle) is not modelled");
+        optionsPush(w, notes);
     }
 }
 
@@ -559,13 +812,12 @@ void Menus::menuStep(MenuWorld& w, const MenuExternals& ext) {
 }
 
 void Menus::step(MenuWorld& w, MenuExternals& ext, std::vector<std::string>& notes) const {
-    if (w.menus.dialogRamp.state != 0) notes.push_back("dialogRamp is not hidden: that page is not modelled");
     if (w.menus.firstRunRamp.state != 0) notes.push_back("firstRunRamp is not hidden: that page is not modelled");
     versionStep(w.menus, ext.pad.pressed, notes, w.sounds);
     configPage(w, ext, notes);
     mainMenu(w, ext, notes, m_options.browserEnters);
     tickRamp(w.menus.firstRunRamp);
-    tickRamp(w.menus.dialogRamp);
+    optionsDialog(w, ext, notes);
 }
 
 void Menus::between(MenuWorld& w, const MenuExternals& ext, std::vector<std::string>& notes) {
