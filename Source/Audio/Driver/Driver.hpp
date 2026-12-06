@@ -31,10 +31,8 @@ public:
     Driver(const Driver&) = delete;
     Driver& operator=(const Driver&) = delete;
 
-    void seedRegister(uint32_t address, uint16_t value);
     void enableTiming();
     void setDmaCompletion(DmaCompletion completion);
-    bool timing() const;
     void beginFrame(uint32_t frame);
     void command(const DriverCommand& command);
     void tick();

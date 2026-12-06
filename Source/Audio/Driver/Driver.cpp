@@ -38,11 +38,6 @@ Driver::Driver(const Snapshot& snapshot, assets::Bytes libsd, EnvxFeed feed, boo
 
 Driver::~Driver() = default;
 
-void Driver::seedRegister(uint32_t address, uint16_t value) {
-    m_state->regs.seed(address, value);
-    if (m_state->clock) m_state->clock->seed(address, value);
-}
-
 void Driver::beginFrame(uint32_t frame) { m_state->regs.frame = frame; }
 
 namespace {
@@ -85,7 +80,6 @@ void Driver::setDmaCompletion(DmaCompletion completion) {
     m_state->clock->setDmaCompletion(std::move(completion));
 }
 
-bool Driver::timing() const { return bool(m_state->clock); }
 
 void Driver::command(const DriverCommand& command) {
     State& s = *m_state;

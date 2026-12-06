@@ -48,26 +48,6 @@ bool isControl(uint32_t word) {
 
 }
 
-void addVblankPreemption(std::span<SpuWrite> writes, uint64_t entryCycle, std::span<const uint64_t> vblankCycles) {
-    size_t next = size_t(std::lower_bound(vblankCycles.begin(), vblankCycles.end(), entryCycle) - vblankCycles.begin());
-    uint64_t shift = 0;
-    uint32_t segment = 0;
-    for (SpuWrite& w : writes) {
-        if (w.resume != segment) {
-            segment = w.resume;
-            shift = 0;
-            while (next < vblankCycles.size() && vblankCycles[next] - entryCycle <= segment) ++next;
-        }
-        uint64_t t = w.cycle + shift;
-        while (next < vblankCycles.size() && vblankCycles[next] - entryCycle <= t) {
-            shift += kVblankHandlerCycles;
-            t += kVblankHandlerCycles;
-            ++next;
-        }
-        w.cycle = uint32_t(t);
-    }
-}
-
 IopClock::IopClock(assets::View libsd, assets::View osdsnd, assets::View iop) : m_ram(kRamSize, 0) {
     const auto place = [&](uint32_t at, assets::View data) {
         if (at + data.size() > m_ram.size()) throw std::runtime_error("IOP clock image runs past RAM");

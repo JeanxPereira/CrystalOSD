@@ -66,11 +66,6 @@ constexpr std::array<Timed, 43> kInitCommands{{
     {8419, 0x6200, {4u, 68u, 0u, 2684496400u, 64u}},
 }};
 
-class ModelledStamp final : public WriteTiming {
-public:
-    uint64_t sample(const WriteContext& context) override { return context.eventSample + context.write.cycle / kCyclesPerSample; }
-};
-
 constexpr uint32_t kWarmupTicks = 14;
 constexpr uint32_t kWarmupTickCycles = 299872;
 constexpr uint32_t kWarmupEndCycles = 362012;
@@ -105,9 +100,7 @@ ClockSoundSources clockSoundSources(const assets::AssetSet& decoded) {
     return sources;
 }
 
-ClockSound::ClockSound(const std::filesystem::path& resources, ClockSoundOptions options) : ClockSound(clockSoundSources(resources), options) {}
-
-ClockSound::ClockSound(ClockSoundSources sources, ClockSoundOptions options) : m_options(options), m_timing(std::make_shared<EntryStamp>()) {
+ClockSound::ClockSound(ClockSoundSources sources, ClockSoundOptions options) : m_options(options) {
     m_spu.loadRam(sources.spuRam);
     m_spu.setTicks(sources.spuTicks);
     driver::EnvxFeed feed;
@@ -115,35 +108,21 @@ ClockSound::ClockSound(ClockSoundSources sources, ClockSoundOptions options) : m
     feed.tick = own;
     feed.allocation = own;
     m_driver = std::make_unique<driver::Driver>(sources.snapshot, std::move(sources.libsd), feed, true);
-    if (m_options.modelledWrites) {
-        m_driver->enableTiming();
-        m_driver->setDmaCompletion(driver::nominalDmaCompletion());
-        m_timing = std::make_shared<ModelledStamp>();
+    m_driver->enableTiming();
+    m_driver->setDmaCompletion(driver::nominalDmaCompletion());
+    for (const Timed& t : kInitCommands) {
+        DriverCommand c;
+        c.id = t.id;
+        c.words = t.words;
+        enqueue(t.offset, c);
     }
-    uint64_t firstTick = 0;
-    if (m_options.replayInit) {
-        for (const Timed& t : kInitCommands) {
-            DriverCommand c;
-            c.id = t.id;
-            c.words = t.words;
-            enqueue(t.offset, c);
-        }
-        firstTick = kFirstTickAfterInit;
-        m_log.clear();
-    }
-    if (m_options.autoTicks) {
-        m_nextTickCycle = firstTick * kCyclesPerSample;
-        scheduleAutoTick();
-    }
+    m_log.clear();
+    m_nextTickCycle = kFirstTickAfterInit * kCyclesPerSample;
+    scheduleAutoTick();
     if (m_options.preRollSamples > 0) {
         std::vector<int16_t> discard(size_t(2) * m_options.preRollSamples);
         render(discard.data(), m_options.preRollSamples);
     }
-}
-
-void ClockSound::setWriteTiming(std::shared_ptr<WriteTiming> timing) {
-    std::lock_guard lock(m_lock);
-    m_timing = timing ? std::move(timing) : std::make_shared<EntryStamp>();
 }
 
 uint32_t ClockSound::frameOf(uint64_t sample) const {
@@ -170,14 +149,6 @@ void ClockSound::scheduleAutoTick() {
     m_nextTickCycle += tickCycles(m_options.video, m_tickIndex++);
 }
 
-void ClockSound::scheduleTick(uint64_t sample, uint32_t frame) {
-    std::lock_guard lock(m_lock);
-    Event e;
-    e.tick = true;
-    e.frame = frame;
-    m_events.emplace(std::pair<uint64_t, int>{sample, 1}, std::move(e));
-}
-
 void ClockSound::queue(const DriverCommand& command) {
     std::lock_guard lock(m_lock);
     enqueue(std::max<uint64_t>(command.sample, m_mixed), command);
@@ -198,15 +169,8 @@ void ClockSound::run(uint64_t sample, const Event& event) {
     if (event.tick) m_driver->tick();
     else m_driver->command(event.command);
     for (const driver::FillEvent& f : m_driver->takeFills()) m_spu.clearRam(f.start, f.bytes);
-    size_t index = 0;
     for (const SpuWrite& w : m_driver->takeWrites()) {
-        WriteContext context;
-        context.tick = event.tick;
-        context.id = event.command.id;
-        context.eventSample = sample;
-        context.index = index++;
-        context.write = w;
-        const uint64_t stamp = std::max<uint64_t>(m_timing->sample(context), m_mixed);
+        const uint64_t stamp = std::max<uint64_t>(sample + w.cycle / kCyclesPerSample, m_mixed);
         m_pending.emplace(stamp, Pending{w.address, w.value});
     }
 }

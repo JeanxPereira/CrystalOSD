@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 namespace audio {
@@ -24,8 +23,5 @@ struct DriverCommand {
 };
 
 using WriteStream = std::vector<SpuWrite>;
-
-bool sameWrite(const SpuWrite& a, const SpuWrite& b);
-std::optional<size_t> firstDifference(const WriteStream& expected, const WriteStream& actual);
 
 }

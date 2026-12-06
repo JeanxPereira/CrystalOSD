@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -52,7 +51,5 @@ struct Snapshot {
     assets::Bytes osdsnd;
     assets::Bytes iop;
 };
-
-Snapshot loadSnapshot(const std::filesystem::path& stem);
 
 }

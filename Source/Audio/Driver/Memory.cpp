@@ -46,13 +46,4 @@ assets::View LibsdImage::slice(int64_t address, int64_t length) const {
     return assets::View(m_image).subspan(i, size_t(length));
 }
 
-Snapshot loadSnapshot(const std::filesystem::path& stem) {
-    Snapshot s;
-    s.osdsnd = assets::readFile(stem.string() + ".start.osdsnd.bin");
-    const std::filesystem::path iop = stem.string() + ".start.iopsound.bin";
-    if (std::filesystem::exists(iop)) s.iop = assets::readFile(iop);
-    if (s.osdsnd.size() > kOsdsndSize) throw std::runtime_error(stem.string() + ": OSDSND snapshot larger than its region");
-    return s;
-}
-
 }

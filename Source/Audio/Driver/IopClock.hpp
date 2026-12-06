@@ -13,8 +13,6 @@
 
 namespace audio::driver {
 
-inline constexpr uint32_t kVblankHandlerCycles = 8431;
-inline constexpr uint32_t kIopCyclesPerSample = 768;
 
 struct EnvxRead {
     uint32_t core = 0;
@@ -46,10 +44,6 @@ struct HandlerTiming {
     uint32_t unmodelledStubs = 0;
     uint32_t unmeasuredOps = 0;
 };
-
-void addVblankPreemption(std::span<SpuWrite> writes, uint64_t entryCycle, std::span<const uint64_t> vblankCycles);
-
-inline uint64_t sampleOfCycle(uint64_t cycle, uint64_t originCycle) { return (cycle - originCycle) / kIopCyclesPerSample; }
 
 class IopClock {
 public:

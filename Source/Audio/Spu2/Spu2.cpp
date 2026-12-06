@@ -20,33 +20,7 @@ uint32_t offsetOf(uint32_t address) {
     return address - kBase;
 }
 
-bool statusOffset(uint32_t offset) {
-    if (offset >= 0x760 && offset < 0x7B0) {
-        const uint32_t i = (offset - 0x760) % 0x28 / 2;
-        return i == 8 || i == 9;
-    }
-    if (offset >= 0x800) return false;
-    const uint32_t o = offset & 0x3FF;
-    if (o < 0x180) return (o % 16) / 2 >= 5;
-    if (o >= 0x1C0 && o < 0x2E0) return ((o - 0x1C0) % 12) / 2 >= 4;
-    return (o >= 0x1A0 && o < 0x1A8) || (o >= 0x340 && o < 0x346);
 }
-
-}
-
-Where decode(uint32_t address) {
-    const uint32_t offset = offsetOf(address) & 0x7FF;
-    if (offset >= 0x760) return {uint8_t(offset >= 0x788 && offset < 0x7B0 ? 1 : 0), offset < 0x7B0 ? Kind::Reverb : Kind::Unknown, 0, uint16_t(offset)};
-    const uint8_t core = offset >= 0x400 ? 1 : 0;
-    const uint32_t o = offset & 0x3FF;
-    if (o < 0x180) return {core, Kind::Voice, uint8_t(o / 16), uint16_t(o % 16)};
-    if (o >= 0x1C0 && o < 0x2E0) return {core, Kind::VoiceAddress, uint8_t((o - 0x1C0) / 12), uint16_t((o - 0x1C0) % 12)};
-    if (o >= 0x2E0 && o < 0x340) return {core, Kind::Reverb, 0, uint16_t(o)};
-    if (o < 0x346) return {core, Kind::Core, 0, uint16_t(o)};
-    return {core, Kind::Unknown, 0, uint16_t(o)};
-}
-
-bool isStatus(uint32_t address) { return statusOffset(offsetOf(address) & 0x7FF); }
 
 Spu2::Spu2() : m_ram(kRamBytes) {
     for (uint32_t i = 0; i < 2; ++i) m_core[i].index = i;
@@ -146,20 +120,10 @@ uint8_t* Spu2::slot(uint32_t off) const {
     }
 }
 
-uint16_t Spu2::read(uint32_t address) const {
-    uint16_t v;
-    std::memcpy(&v, slot(offsetOf(address)), 2);
-    return v;
-}
-
 void Spu2::writeRamWord(uint32_t wordAddress, uint16_t value) {
     const uint32_t at = (wordAddress & 0xFFFFF) * 2;
     m_ram[at] = uint8_t(value);
     m_ram[at + 1] = uint8_t(value >> 8);
-}
-
-void Spu2::upload(uint32_t wordAddress, const uint16_t* words, size_t count) {
-    for (size_t i = 0; i < count; ++i) writeRamWord(uint32_t(wordAddress + i), words[i]);
 }
 
 void Spu2::loadRam(const assets::Bytes& image) {
@@ -329,18 +293,6 @@ void Spu2::writeRegister(uint32_t off, uint16_t value) {
     default: break;
     }
     store(off);
-}
-
-void Spu2::advance(uint32_t samples) {
-    for (uint32_t i = 0; i < samples; ++i) mix();
-}
-
-void Spu2::render(int16_t* interleaved, size_t frames) {
-    for (size_t i = 0; i < frames; ++i) {
-        mix();
-        interleaved[2 * i] = finalLeft();
-        interleaved[2 * i + 1] = finalRight();
-    }
 }
 
 }
