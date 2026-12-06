@@ -150,30 +150,6 @@ void emitRodSend(DrawList& out, const std::string& name, const RodSend& send, bo
     }
 }
 
-// The trail (an antialiased line strip) and the two sprites, to the frame and to the refraction buffer.
-void emitOrb(DrawList& out, const OrbDraw& orb) {
-    const std::string name = out.names() ? "orb " + std::to_string(orb.k) : std::string();
-    for (size_t s = 0; s < orb.sends.size(); ++s) {
-        const OrbSend& send = orb.sends[s];
-        const TargetName target = s == 0 ? TargetName::Display : TargetName::RefractionSource;
-        out.state({label(out.names(), name, " trail"), target, PassTopology::Lines, withState(Material{}, BlendOp::Add, DepthTest::Greater), true, true});
-        std::vector<Vertex>& points = out.scratch();
-        for (const OrbVertex& p : send.trail.points)
-            points.push_back({p.x, p.y, depthOf(p.z), 0, 0, 1, byteOf(p.r, 255), byteOf(p.g, 255), byteOf(p.b, 255), byteOf(p.a, 128)});
-        out.lineStrip(points);
-        const auto sprite = [&](const char* what, int32_t texture, const OrbSprite& corners) {
-            out.state({out.names() ? name + " " + what : std::string(), target, PassTopology::Sprites, withState(fromTexture(texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::Add, DepthTest::Always), false,
-                     true});
-            const auto corner = [](const OrbVertex& c) {
-                return Vertex{c.x, c.y, depthOf(c.z), c.u * 64.0f, c.v * 64.0f, 1, byteOf(c.r, 128), byteOf(c.g, 128), byteOf(c.b, 128), byteOf(c.a, 128)};
-            };
-            out.sprite(corner(corners.first), corner(corners.second));
-        };
-        sprite("glow", 7, send.glow);
-        sprite("disc", 6, send.disc);
-    }
-}
-
 // The state of each send. The far faces
 // sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
 // the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
@@ -360,16 +336,16 @@ Frame Clock::frame(const FrameInputs& in) {
     orbs.width = m_width;
     orbs.height = m_height;
     m_orbs.fraction = m_state.eased.fraction;
-    const OrbFrame orbFrame = Orbs::frame(m_orbs, orbs, camera.view, camera.screen);
+    const std::array<OrbPlacement, kOrbCount> placed = Orbs::step(m_orbs, orbs, camera.view, camera.screen);
     m_state.eased.fraction = m_orbs.fraction;
-    m_rods.rodTemplate().local = orbFrame.orbs[kOrbCount - 1].local;
+    m_rods.rodTemplate().local = placed[kOrbCount - 1].local;
 
     // The rods, then the orbs 0 to 6, by the depth of their origin.
     std::vector<DepthNode> list = rodFrame.list;
-    for (int k = 0; k < kOrbCount; ++k) insertByDepth(list, {true, k, orbFrame.orbs[static_cast<size_t>(k)].depthKey});
+    for (int k = 0; k < kOrbCount; ++k) insertByDepth(list, {true, k, placed[static_cast<size_t>(k)].depthKey});
     for (const DepthNode& node : list) {
         if (node.orb) {
-            emitOrb(out, orbFrame.orbs[static_cast<size_t>(node.index)]);
+            Orbs::draw(out, m_orbs, orbs, node.index, placed[static_cast<size_t>(node.index)]);
             continue;
         }
         const Rod& rod = rodFrame.rods[static_cast<size_t>(node.index)];

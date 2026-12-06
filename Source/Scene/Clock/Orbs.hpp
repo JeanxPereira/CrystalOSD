@@ -1,8 +1,8 @@
 #pragma once
 #include <array>
 #include <cstdint>
-#include <vector>
 
+#include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Math/Ramp.hpp"
 
@@ -54,51 +54,19 @@ struct OrbInputs {
     std::array<std::array<int32_t, 4>, kOrbCount> colours{};
 };
 
-// Native units: x, y in pixels from the screen's top-left corner (the GS value less the screen
-// corner's offset, over 16); z in the screen matrix's depth units (the GS z over 16); u, v
-// normalized; trail colour 0..1 (over 255), sprite colour a texture multiplier (over 128), alpha
-// over 128.
-struct OrbVertex {
-    float x = 0, y = 0, z = 0;
-    float u = 0, v = 0, q = 1;
-    float r = 0, g = 0, b = 0, a = 0;
-};
-
-struct OrbTrail {
-    std::vector<OrbVertex> points;
-    float headerAlpha = 0;
-};
-
-struct OrbSprite {
-    OrbVertex first;
-    OrbVertex second;
-};
-
-struct OrbSend {
-    OrbTrail trail;
-    OrbSprite glow;
-    OrbSprite disc;
-};
-
-struct OrbDraw {
-    int k = 0;
-    int drawn = 0;
+// What one orb carries from its placement to its draw: the depth that sorts it against the rods,
+// its place in the clock, and the sprite fade's counter as it stood when the orb was placed.
+struct OrbPlacement {
     float depthKey = 0;
     Mat4 local{};
-    float cx = 0, cy = 0, cz = 0;
-    std::array<OrbSend, 2> sends{};
-};
-
-struct OrbFrame {
-    std::array<OrbDraw, kOrbCount> orbs{};
-    std::array<int, kOrbCount> order{};
+    int32_t fade = 0;
 };
 
 // The orbits, the rings, the trails and the sprites.
 struct Orbs {
     static Mat4 orbitMatrix(int k, int32_t hourHand, int32_t secondHand, float minuteTurn, float secondsTurn, float factor, float radius);
-    static OrbFrame frame(OrbState& state, const OrbInputs& in, const Mat4& view, const Mat4& screen);
+    static std::array<OrbPlacement, kOrbCount> step(OrbState& state, const OrbInputs& in, const Mat4& view, const Mat4& screen);
+    static void draw(DrawList& out, const OrbState& state, const OrbInputs& in, int k, const OrbPlacement& placed);
 };
-
 
 }
