@@ -47,6 +47,11 @@ the reference for behaviour and is never changed from here.
   - `--golden check <file> --golden-output x2-msaa4`
   - `--pal --golden check <file>`
   - `--golden-route browser --card1 <card.ps2> --golden check <file>` (a card's page and a save's detail)
+- Pictures: add `--golden-pictures <file>` to a golden run and `record` also stores every frame, while `check`
+  compares the pictures instead of the scene and pixel hashes. `--golden-tolerance <channel>,<pixels>` (default
+  `2,0`): a pixel is off when a colour channel differs by more than `channel`, a frame fails with more than
+  `pixels` such pixels. The reference pictures were recorded from the faithful port and live in
+  `D:/CodingProjects/CrystalOSD-Data/golden/native/`, outside git; a failing frame is written to `out/golden/different/`.
 
 ## Commits
 

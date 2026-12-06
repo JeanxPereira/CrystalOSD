@@ -34,7 +34,7 @@ private:
 
 class GoldenChecker {
 public:
-    explicit GoldenChecker(std::filesystem::path path);
+    explicit GoldenChecker(std::filesystem::path path, bool exactPicture = true);
     bool check(const GoldenLine& line);
     const std::string& report() const { return m_report; }
     uint64_t compared() const { return m_compared; }
@@ -44,6 +44,7 @@ private:
     std::vector<GoldenLine> m_lines;
     std::string m_report;
     uint64_t m_compared = 0;
+    bool m_exactPicture = true;
 };
 
 }

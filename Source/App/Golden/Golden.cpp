@@ -90,7 +90,7 @@ GoldenWriter::GoldenWriter(std::filesystem::path path) {
 
 void GoldenWriter::add(const GoldenLine& line) { m_out << formatLine(line) << std::endl; }
 
-GoldenChecker::GoldenChecker(std::filesystem::path path) {
+GoldenChecker::GoldenChecker(std::filesystem::path path, bool exactPicture) : m_exactPicture(exactPicture) {
     std::ifstream in(path);
     std::string text;
     while (std::getline(in, text))
@@ -104,8 +104,8 @@ bool GoldenChecker::check(const GoldenLine& line) {
     }
     const GoldenLine& want = m_lines[m_compared];
     std::string what;
-    if (want.scene != line.scene) what += " scene";
-    if (want.pixels != line.pixels) what += " pixels";
+    if (m_exactPicture && want.scene != line.scene) what += " scene";
+    if (m_exactPicture && want.pixels != line.pixels) what += " pixels";
     if (want.sound != line.sound) what += " sound";
     if (want.frame != line.frame) what += " frame-number";
     if (!what.empty()) {

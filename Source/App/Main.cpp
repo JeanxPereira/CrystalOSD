@@ -40,6 +40,7 @@
 #include "App/Debug/Profile.hpp"
 #include "App/Golden/Golden.hpp"
 #include "App/Golden/GoldenScenario.hpp"
+#include "App/Golden/Pictures.hpp"
 #include "Assets/ClockTextures.hpp"
 #include "Assets/Program.hpp"
 #include "Audio/LiveAudio.hpp"
@@ -106,6 +107,8 @@ struct Options {
     std::filesystem::path goldenFile;
     std::string goldenOutput = "native";
     bool goldenBrowser = false;
+    std::filesystem::path goldenPictures;
+    app::PictureTolerance goldenTolerance;
 };
 
 // The folder of raw OSD resource files: --resources, else "resources" beside the executable (where --bios extracts to).
@@ -221,9 +224,11 @@ int main(int argc, char** argv) {
         else if (arg == "--trace" && more) options.traceFile = argv[++i];
         else if (arg == "--golden" && i + 2 < argc && (std::string(argv[i + 1]) == "record" || std::string(argv[i + 1]) == "check")) options.golden = argv[i + 1], options.goldenFile = argv[i + 2], i += 2;
         else if (arg == "--golden-route" && more && (std::string(argv[i + 1]) == "menus" || std::string(argv[i + 1]) == "browser")) options.goldenBrowser = std::string(argv[++i]) == "browser";
+        else if (arg == "--golden-pictures" && more) options.goldenPictures = argv[++i];
+        else if (arg == "--golden-tolerance" && more && app::parseTolerance(argv[i + 1])) options.goldenTolerance = *app::parseTolerance(argv[++i]);
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--no-validation] [--validate sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-pictures file] [--golden-tolerance channel,pixels] [--no-validation] [--validate sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return 1;
         }
@@ -946,8 +951,16 @@ int main(int argc, char** argv) {
             renderer.configure(options.goldenOutput == "x2-msaa4" ? render::NativeOutput{1280, 896, 4} : render::NativeOutput{640, 448, 1});
             std::optional<app::GoldenWriter> writer;
             std::optional<app::GoldenChecker> checker;
+            const bool pictures = !options.goldenPictures.empty();
             if (options.golden == "record") writer.emplace(options.goldenFile);
-            else checker.emplace(options.goldenFile);
+            else checker.emplace(options.goldenFile, !pictures);
+            std::optional<app::PictureWriter> pictureWriter;
+            std::optional<app::PictureReader> pictureReader;
+            if (pictures && writer) pictureWriter.emplace(options.goldenPictures, renderer.output().width, renderer.output().height);
+            if (pictures && checker) pictureReader.emplace(options.goldenPictures);
+            app::PictureDifference widest;
+            uint64_t unequal = 0;
+            std::vector<uint8_t> wanted;
             const app::GoldenRoute route = options.goldenBrowser ? app::GoldenRoute::Browser : app::GoldenRoute::Menus;
             const std::span<const app::ScenarioPress> presses = app::goldenScenario(route);
             bool reachedClock = false;
@@ -978,6 +991,29 @@ int main(int argc, char** argv) {
                     const std::vector<int16_t>& samples = audio->lastFrame();
                     line.sound = app::hashBytes({reinterpret_cast<const uint8_t*>(samples.data()), samples.size() * sizeof(int16_t)});
                 }
+                if (pictureWriter) pictureWriter->add(pixels);
+                if (pictureReader) {
+                    const app::PictureDifference difference = pictureReader->next(wanted) ? app::comparePictures(wanted, pixels, options.goldenTolerance.channel) : app::PictureDifference{255, pixels.size() / 4};
+                    widest.worst = std::max(widest.worst, difference.worst);
+                    widest.over = std::max(widest.over, difference.over);
+                    if (difference.worst != 0) ++unequal;
+                    if (!options.goldenTolerance.accepts(difference)) {
+                        std::printf("frame %llu (%s): the picture is off by up to %u in %llu pixels beyond %u\n", static_cast<unsigned long long>(logicFrames), line.screen.c_str(), difference.worst,
+                                    static_cast<unsigned long long>(difference.over), unsigned(options.goldenTolerance.channel));
+                        if (wanted.size() == pixels.size()) {
+                            const std::filesystem::path stem = std::filesystem::path("out") / "golden" / "different" / ("frame-" + std::to_string(logicFrames));
+                            std::filesystem::create_directories(stem.parent_path());
+                            std::vector<uint8_t> opaque = wanted;
+                            for (size_t i = 3; i < opaque.size(); i += 4) opaque[i] = 255;
+                            app::writePng(stem.string() + "-want.png", renderer.output().width, renderer.output().height, opaque);
+                            opaque = pixels;
+                            for (size_t i = 3; i < opaque.size(); i += 4) opaque[i] = 255;
+                            app::writePng(stem.string() + "-now.png", renderer.output().width, renderer.output().height, opaque);
+                        }
+                        identical = false;
+                        break;
+                    }
+                }
                 if (writer) writer->add(line);
                 else if (!checker->check(line)) {
                     std::printf("%s\n", checker->report().c_str());
@@ -987,6 +1023,8 @@ int main(int argc, char** argv) {
                 if (!chain || chain->phase() == app::BootPhase::Clock) reachedClock = true;
                 if (reachedClock) ++clockFrames;
             }
+            if (pictureReader) std::printf("golden: pictures off by up to %u, %llu frames not equal, at most %llu pixels beyond %u in a frame\n", widest.worst, static_cast<unsigned long long>(unequal),
+                                           static_cast<unsigned long long>(widest.over), unsigned(options.goldenTolerance.channel));
             if (checker && identical && checker->compared() != checker->size()) {
                 identical = false;
                 std::printf("golden: DIFFERENT - file has %llu frames, run compared %llu\n", static_cast<unsigned long long>(checker->size()), static_cast<unsigned long long>(checker->compared()));

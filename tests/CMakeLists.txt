@@ -9,6 +9,8 @@ set(BROWSER_SAVES ${CMAKE_SOURCE_DIR}/Source/App/Screens/BrowserSaves.cpp)
 
 crystal_test(ScreensTest SOURCES app/ScreensTest.cpp LIBRARIES ClockInput)
 crystal_test(InputTest SOURCES app/InputTest.cpp LIBRARIES ClockInput)
+crystal_test(PicturesTest SOURCES app/PicturesTest.cpp ${CMAKE_SOURCE_DIR}/Source/App/Golden/Pictures.cpp LIBRARIES Scene
+    ARGUMENTS ${CMAKE_BINARY_DIR}/assets-scratch)
 crystal_test(HostInputsTest SOURCES app/HostInputsTest.cpp LIBRARIES HostInputs)
 crystal_test(PanelConfigTest SOURCES app/PanelConfigTest.cpp LIBRARIES HostInputs)
 crystal_test(BrowserPadRepeatTest SOURCES app/BrowserPadRepeatTest.cpp LIBRARIES Scene)
