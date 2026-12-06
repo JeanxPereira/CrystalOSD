@@ -8,6 +8,9 @@
 
 namespace scene {
 
+struct ClockState;
+struct ClockConstants;
+
 constexpr int kOrbCount = 7;
 constexpr int kRingLength = 50;
 
@@ -29,29 +32,6 @@ struct OrbRing {
 struct OrbState {
     std::array<OrbRing, kOrbCount> rings{};
     Ramp spriteFade{};
-    float fraction = 0;
-};
-
-// What the orbs read of the rest of the clock at the frame's start.
-struct OrbInputs {
-    float milliseconds = 0;
-    int32_t seconds = 0;
-    int32_t minutes = 0;
-    int32_t secondHand = 0;
-    int32_t hourHand = 0;
-    float progress = 0;
-    float minuteFactor = 0;
-    float fractionEasing = 0;
-    float sceneScale = 0;
-    std::array<int32_t, 4> colour{};
-    int32_t width = 640;
-    int32_t height = 224;
-    int32_t mode = 0;
-    int32_t overlayLevel = 0;
-    bool hasEntryData = false;
-    int32_t wide = 0;
-    std::array<int32_t, kOrbCount> random{};
-    std::array<std::array<int32_t, 4>, kOrbCount> colours{};
 };
 
 // What one orb carries from its placement to its draw: the depth that sorts it against the rods,
@@ -65,8 +45,8 @@ struct OrbPlacement {
 // The orbits, the rings, the trails and the sprites.
 struct Orbs {
     static Mat4 orbitMatrix(int k, int32_t hourHand, int32_t secondHand, float minuteTurn, float secondsTurn, float factor, float radius);
-    static std::array<OrbPlacement, kOrbCount> step(OrbState& state, const OrbInputs& in, const Mat4& view, const Mat4& screen);
-    static void draw(DrawList& out, const OrbState& state, const OrbInputs& in, int k, const OrbPlacement& placed);
+    static std::array<OrbPlacement, kOrbCount> step(OrbState& state, ClockState& clock, const ClockConstants& constants, const Mat4& view, const Mat4& screen);
+    static void draw(DrawList& out, const OrbState& state, const ClockConstants& constants, int k, const OrbPlacement& placed);
 };
 
 }

@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <stdexcept>
 #include <utility>
 
 #include "Scene/Clock/RodEmitters.hpp"
@@ -67,12 +68,66 @@ void place(CubeState& c, int32_t index, int32_t position, float scale, int32_t s
 
 constexpr size_t kExpectedDraws = 96;
 
+// The state of each send. The far faces
+// sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
+// the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
+DrawState cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
+    const BlendOp bent = edge ? BlendOp::AlphaOver : BlendOp::Opaque;
+    const Material grain = fromTexture(2, CoordinateKind::Projective, Sampling::Repeat);
+    switch (send) {
+    case CubeSend::RefractedFar:
+        return {"cube refracted far", TargetName::Work, PassTopology::Triangles, withState(fromTarget(TargetName::Display, true, width, height), bent, DepthTest::Always), edge, true};
+    case CubeSend::GrainOffsetFar:
+        return {"cube grain offset far", TargetName::Work, PassTopology::Triangles, withState(grain, BlendOp::Add, DepthTest::GreaterEqual), false, true};
+    case CubeSend::GrainPlainFar:
+        return {"cube grain plain far", TargetName::Work, PassTopology::Triangles, withState(grain, BlendOp::Subtract, DepthTest::GreaterEqual), false, true};
+    case CubeSend::EdgeColour:
+        return {"cube edge colour", TargetName::RefractionSource, PassTopology::Triangles, withState(Material{}, BlendOp::AlphaOver, DepthTest::Always), true, true, true};
+    case CubeSend::Depth:
+        return {"cube depth", TargetName::RefractionSource, PassTopology::Triangles, withState(Material{}, BlendOp::Add, DepthTest::GreaterEqual), true, true, true};
+    case CubeSend::RefractedNear:
+        return {"cube refracted near", TargetName::RefractionSource, PassTopology::Triangles, withState(fromTarget(TargetName::Work, false, width, height), bent, DepthTest::Always), edge,
+                true};
+    case CubeSend::GrainOffsetNear:
+        return {"cube grain offset near", TargetName::RefractionSource, PassTopology::Triangles, withState(grain, BlendOp::Add, DepthTest::GreaterEqual), false, true};
+    case CubeSend::GrainPlainNear:
+        return {"cube grain plain near", TargetName::RefractionSource, PassTopology::Triangles, withState(grain, BlendOp::Subtract, DepthTest::GreaterEqual), false, true};
+    case CubeSend::LayerReflection:
+        return {"cube layer reflection", TargetName::Work, PassTopology::Triangles, withState(fromTexture(5, CoordinateKind::Texel, Sampling::Clamp), bent, DepthTest::Always), edge, true};
+    case CubeSend::LayerAlpha:
+        return {"cube layer alpha", TargetName::Work, PassTopology::Triangles, withState(Material{}, BlendOp::Add, DepthTest::GreaterEqual), edge, true, true};
+    case CubeSend::LayerClear:
+    case CubeSend::HalfBuffer:
+    case CubeSend::Added:
+    case CubeSend::ChainShrink:
+    case CubeSend::ChainStretch:
+    case CubeSend::ToDisplay:
+        break;
+    }
+    throw std::runtime_error("a cube send that is not a face send");
+}
+
+void emitCubes(DrawList& out, const std::vector<CubeDraw>& draws, int32_t width, int32_t height) {
+    for (const CubeDraw& d : draws) {
+        if (d.send == CubeSend::LayerClear) {
+            out.clear(out.names() ? "cubes layer clear" : "", TargetName::Work, d.clear, width, height);
+        } else if (d.rectangle) {
+            drawRect(out, *d.rectangle, width, height);
+        } else {
+            for (const RodFaceDraw& face : d.faces) {
+                out.state(cubeHeader(d.send, face.edgeSmoothing, width, height));
+                out.strip(face.strip);
+            }
+        }
+    }
+}
+
 struct CubePass {
     CubeState& c;
     const Mat4& view;
     const Mat4& screen;
     const RodMesh& mesh;
-    const RodsInput& input;
+    const CubeFrameInputs& input;
     RodEmitters emit;
     std::vector<CubeDraw>& out;
 
@@ -209,11 +264,7 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     const float scale = static_cast<float>(static_cast<double>(c.ramp.counter)) / static_cast<float>(static_cast<double>(in.body));
     if (c.ramp.state == 0) return out;
 
-    RodsInput input;
-    input.width = in.width;
-    input.height = in.height;
-    input.field = in.field;
-    CubePass pass{c, c.view, c.screen, m_mesh, input, RodEmitters{input}, out};
+    CubePass pass{c, c.view, c.screen, m_mesh, in, RodEmitters{in.width, in.height, in.field}, out};
     const int32_t w = in.width, h = in.height;
     const int32_t position = c.list.position;
     const int32_t whole = position / kStep, part = position % kStep;
@@ -267,5 +318,8 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     return out;
 }
 
+void Cubes::draw(DrawList& out, CubeState& cubes, HeadState& head, const ClockState& clock, const CubeFrameInputs& in) {
+    emitCubes(out, frame(cubes, head, clock, in), in.width, in.height);
+}
 
 }

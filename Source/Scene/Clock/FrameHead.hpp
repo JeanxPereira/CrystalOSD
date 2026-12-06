@@ -11,6 +11,9 @@
 
 namespace scene {
 
+struct ClockState;
+struct ClockConstants;
+
 struct Rect {
     std::array<int32_t, 4> colour{};
     int32_t x0 = 0, y0 = 0, u0 = 0, v0 = 0, x1 = 0, y1 = 0, u1 = 0, v1 = 0;
@@ -34,19 +37,6 @@ struct HeadState {
     Rect tint, blur, copy, fade, bars, column;
 };
 
-// Read-only inputs, owned by the state lane and the menus.
-struct HeadInputs {
-    int32_t width = 640, height = 224;
-    int32_t mode = 0;
-    int32_t overlayLevel = 0;
-    uint32_t level = 0;
-    int32_t counter = 0;
-    int32_t item0 = 0;
-    float proportionX = 1.0f, proportionY = 1.0f;
-    std::array<int32_t, 4> clearColour{};
-    TubeConstants tube;
-};
-
 struct RectDraw {
     Rect record;
     std::string name;
@@ -59,18 +49,18 @@ void drawRect(DrawList& out, const RectDraw& draw, int32_t width, int32_t height
 
 // Head (background, blur trips, copies, tint), overlay, trips after the rods,
 // bars, column. Call order of a frame: head, [rods], overlay, tripsAfter, [pages], bars, column.
-// The display is cleared with inputs.clearColour before the head's draws.
+// The display is cleared with the constants' clear colour before the head's draws.
 class FrameHead {
 public:
     explicit FrameHead(const HeadState& state) : m_state(state) {}
     HeadState& state() { return m_state; }
     const HeadState& state() const { return m_state; }
 
-    void head(DrawList& out, const HeadInputs& in, const Mat4& view, const Mat4& screen);
-    void overlay(DrawList& out, const HeadInputs& in);
-    void tripsAfter(DrawList& out, const HeadInputs& in);
-    void bars(DrawList& out, const HeadInputs& in);
-    void column(DrawList& out, const HeadInputs& in);
+    void head(DrawList& out, const ClockState& clock, const ClockConstants& k, const Mat4& view, const Mat4& screen);
+    void overlay(DrawList& out, const ClockState& clock, const ClockConstants& k);
+    void tripsAfter(DrawList& out, const ClockState& clock, const ClockConstants& k);
+    void bars(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t item0);
+    void column(DrawList& out, const ClockConstants& k);
 
 private:
     HeadState m_state;

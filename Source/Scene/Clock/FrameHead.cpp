@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+#include "Scene/Clock/ClockConstants.hpp"
+
 namespace scene {
 
 namespace {
@@ -18,7 +20,7 @@ struct Origin {
 };
 
 Origin originOf(int32_t width, int32_t height) { return {static_cast<float>(0x800 - (width >> 1)), static_cast<float>(0x800 - (height >> 1))}; }
-Origin originOf(const HeadInputs& in) { return originOf(in.width, in.height); }
+Origin originOf(const ClockConstants& k) { return originOf(k.width, k.height); }
 
 // The channels ORed unmasked, as the OSD writes them: a channel over 255 spills into the next one.
 uint32_t packedColour(int32_t r, int32_t g, int32_t b, int32_t a) {
@@ -48,35 +50,35 @@ Material sourced(TargetName source, bool colourOnly, BlendOp blend, int32_t widt
 
 Material flat(BlendOp blend) { return withState(Material{}, blend, DepthTest::Always); }
 
-void rectangle(DrawList& out, const Rect& r, const HeadInputs& in, const char* name, TargetName target, const Material& material) {
-    drawRect(out, {r, name, target, material}, in.width, in.height);
+void rectangle(DrawList& out, const Rect& r, const ClockConstants& k, const char* name, TargetName target, const Material& material) {
+    drawRect(out, {r, name, target, material}, k.width, k.height);
 }
 
 // Shrink into work buffer 1, stretch back.
-void blurTrips(DrawList& out, HeadState& s, const HeadInputs& in, int64_t trips, const char* name) {
+void blurTrips(DrawList& out, HeadState& s, const ClockConstants& screen, int64_t trips, const char* name) {
     for (int64_t k = 0; k < trips; ++k) {
         const int32_t x = kBlurX - 0x20 * static_cast<int32_t>(k);
         s.blur.x1 = x;
         s.blur.y1 = kBlurY - 0x10 * static_cast<int32_t>(k);
-        s.blur.u1 = (in.width << 4) + 8;
-        s.blur.v1 = ((in.height - 1) << 4) + 8;
-        rectangle(out, s.blur, in, name, TargetName::Work, sourced(TargetName::Display, true, BlendOp::AlphaOver, in.width, in.height));
-        s.blur.x1 = in.width << 4;
-        s.blur.y1 = (in.height - 1) << 4;
+        s.blur.u1 = (screen.width << 4) + 8;
+        s.blur.v1 = ((screen.height - 1) << 4) + 8;
+        rectangle(out, s.blur, screen, name, TargetName::Work, sourced(TargetName::Display, true, BlendOp::AlphaOver, screen.width, screen.height));
+        s.blur.x1 = screen.width << 4;
+        s.blur.y1 = (screen.height - 1) << 4;
         s.blur.u1 = x + 8;
         s.blur.v1 = kStretchY - 0x10 * static_cast<int32_t>(k);
-        rectangle(out, s.blur, in, name, TargetName::Display, sourced(TargetName::Work, false, BlendOp::AlphaOver, in.width, in.height));
+        rectangle(out, s.blur, screen, name, TargetName::Display, sourced(TargetName::Work, false, BlendOp::AlphaOver, screen.width, screen.height));
     }
 }
 
 // HDD func_00236230: what is bound, over the whole target.
-void copy(DrawList& out, HeadState& s, const HeadInputs& in, TargetName target) {
-    s.copy.x1 = in.width << 4;
-    s.copy.y1 = in.height << 4;
-    s.copy.u1 = (in.width << 4) + 8;
-    s.copy.v1 = (in.height << 4) + 8;
+void copy(DrawList& out, HeadState& s, const ClockConstants& k, TargetName target) {
+    s.copy.x1 = k.width << 4;
+    s.copy.y1 = k.height << 4;
+    s.copy.u1 = (k.width << 4) + 8;
+    s.copy.v1 = (k.height << 4) + 8;
     s.copy.blend = 0;
-    rectangle(out, s.copy, in, "copy", target, sourced(TargetName::Display, true, BlendOp::AlphaOver, in.width, in.height));
+    rectangle(out, s.copy, k, "copy", target, sourced(TargetName::Display, true, BlendOp::AlphaOver, k.width, k.height));
 }
 
 std::pair<Vec4, float> project(const Mat4& screen, const Vec4& v) {
@@ -137,8 +139,8 @@ void strip(DrawList& out, const Mat4& view, const Mat4& screen, int32_t angle0, 
 }
 
 // HDD func_00233D00: the vignette's sixteen sector draws (its PRIM packet draws nothing); the sectors continue one strip.
-void vignette(DrawList& out, const RingRecord& r, const HeadInputs& in) {
-    const int32_t left = (0x800 - (in.width >> 1)) << 4, top = (0x800 - (in.height >> 1)) << 4;
+void vignette(DrawList& out, const RingRecord& r, const ClockConstants& k) {
+    const int32_t left = (0x800 - (k.width >> 1)) << 4, top = (0x800 - (k.height >> 1)) << 4;
     auto X = [&](int32_t angle, float scale) {
         return toInt(static_cast<float>(r.cx) + sin16(angle) * static_cast<float>(r.rx) * scale + static_cast<float>(left));
     };
@@ -146,7 +148,7 @@ void vignette(DrawList& out, const RingRecord& r, const HeadInputs& in) {
         return toInt(static_cast<float>(r.cy) + cos16(angle) * static_cast<float>(r.ry) * scale + static_cast<float>(top));
     };
     auto clamp = [](int32_t value, int32_t low, int32_t high) { return value < low ? low : high < value ? high : value; };
-    const Origin origin = originOf(in);
+    const Origin origin = originOf(k);
     std::vector<Vertex>& sectors = out.scratch();
     sectors.reserve(96);
     auto put = [&](int32_t alpha, int32_t x, int32_t y) {
@@ -160,8 +162,8 @@ void vignette(DrawList& out, const RingRecord& r, const HeadInputs& in) {
         put(0, X(next, 1.0f), Y(next, 1.0f));
         put(r.alpha, X(angle, 1.5f), Y(angle, 1.5f));
         put(r.alpha, X(next, 1.5f), Y(next, 1.5f));
-        put(r.alpha, clamp(X(angle, 10.0f), left, left + (in.width << 4)), clamp(Y(angle, 10.0f), top, top + (in.height << 4)));
-        put(r.alpha, clamp(X(next, 10.0f), left, left + (in.width << 4)), clamp(Y(next, 10.0f), top, top + (in.height << 4)));
+        put(r.alpha, clamp(X(angle, 10.0f), left, left + (k.width << 4)), clamp(Y(angle, 10.0f), top, top + (k.height << 4)));
+        put(r.alpha, clamp(X(next, 10.0f), left, left + (k.width << 4)), clamp(Y(next, 10.0f), top, top + (k.height << 4)));
     }
     Material m = flat(BlendOp::AlphaOver);
     m.depthTest = DepthTest::GreaterEqual;
@@ -195,72 +197,74 @@ void drawRect(DrawList& out, const RectDraw& d, int32_t width, int32_t height) {
 }
 
 // HDD module_clock_226000 and module_clock_233338.
-void FrameHead::head(DrawList& out, const HeadInputs& in, const Mat4& view, const Mat4& screen) {
+void FrameHead::head(DrawList& out, const ClockState& clock, const ClockConstants& k, const Mat4& view, const Mat4& screen) {
     HeadState& s = m_state;
-    s.tint.x1 = in.width << 4;
-    s.tint.y1 = in.height << 4;
-    s.tint.u1 = (in.width << 4) + 8;
-    s.tint.v1 = (in.height << 4) + 8;
+    s.tint.x1 = k.width << 4;
+    s.tint.y1 = k.height << 4;
+    s.tint.u1 = (k.width << 4) + 8;
+    s.tint.v1 = (k.height << 4) + 8;
 
     tickRamp(s.greyRamp);
     if (s.greyRamp.state != 0) {
         const int32_t grey = s.greyRamp.counter * 0x28 / s.greyRamp.length;
         s.greys = {grey, grey, grey};
     }
-    if (in.mode == 0) {
-        const Origin origin = originOf(in);
-        for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) strip(out, view, screen, angle, angle + 0x1000, in.counter, s.greys, in.tube, origin);
+    if (clock.mode == 0) {
+        const Origin origin = originOf(k);
+        for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) strip(out, view, screen, angle, angle + 0x1000, clock.counter, s.greys, k.tube, origin);
     }
 
-    const int64_t trips = in.level < 6 ? static_cast<int64_t>(in.level) : 10 - static_cast<int64_t>(in.level);
-    blurTrips(out, s, in, trips, "blur");
-    copy(out, s, in, TargetName::RefractionSource);
-    copy(out, s, in, TargetName::Work);
-    rectangle(out, s.tint, in, "tint", TargetName::Display, sourced(TargetName::RefractionSource, false, BlendOp::Add, in.width, in.height));
+    const uint32_t level = static_cast<uint32_t>(clock.level);
+    const int64_t trips = level < 6 ? static_cast<int64_t>(level) : 10 - static_cast<int64_t>(level);
+    blurTrips(out, s, k, trips, "blur");
+    copy(out, s, k, TargetName::RefractionSource);
+    copy(out, s, k, TargetName::Work);
+    rectangle(out, s.tint, k, "tint", TargetName::Display, sourced(TargetName::RefractionSource, false, BlendOp::Add, k.width, k.height));
 }
 
 // HDD module_clock_234E70: the vignette ramp, the vignette in mode 0, then the fade.
-void FrameHead::overlay(DrawList& out, const HeadInputs& in) {
+void FrameHead::overlay(DrawList& out, const ClockState& clock, const ClockConstants& k) {
     HeadState& s = m_state;
     tickRamp(s.vignetteRamp);
-    if (in.mode == 0) {
+    if (clock.mode == 0) {
         s.ring.alpha = s.vignetteRamp.length != 0 ? s.vignetteRamp.counter * 0x80 / s.vignetteRamp.length : 0;
         s.ring.cx = 0x10a0;
-        s.ring.cy = (in.height / 2) << 4;
-        if (s.vignetteRamp.state != 0) vignette(out, s.ring, in);
+        s.ring.cy = (k.height / 2) << 4;
+        if (s.vignetteRamp.state != 0) vignette(out, s.ring, k);
     }
-    s.fade.colour[3] = 0x80 - in.overlayLevel;
-    rectangle(out, s.fade, in, "fade", TargetName::Display, flat(BlendOp::AlphaOver));
+    s.fade.colour[3] = 0x80 - clock.overlayLevel;
+    rectangle(out, s.fade, k, "fade", TargetName::Display, flat(BlendOp::AlphaOver));
 }
 
 // HDD module_clock_232438: level - 5 more trips from level 5 up.
-void FrameHead::tripsAfter(DrawList& out, const HeadInputs& in) {
-    if (in.level >= 5) blurTrips(out, m_state, in, static_cast<int64_t>(in.level) - 5, "blur after");
+void FrameHead::tripsAfter(DrawList& out, const ClockState& clock, const ClockConstants& k) {
+    const uint32_t level = static_cast<uint32_t>(clock.level);
+    if (level >= 5) blurTrips(out, m_state, k, static_cast<int64_t>(level) - 5, "blur after");
 }
 
 // HDD func_002262C8 / func_00226158: the two letterbox bars when item 0 is 0 or 2.
-void FrameHead::bars(DrawList& out, const HeadInputs& in) {
+void FrameHead::bars(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t item0) {
     HeadState& s = m_state;
-    if (in.item0 != 0 && in.item0 != 2) return;
-    s.bars.x1 = in.width << 4;
-    const float picture = static_cast<float>(in.width) / in.proportionX * 0.0625f * 9.0f * in.proportionY;
-    const float margin = (static_cast<float>(in.height) - picture) * 0.5f;
+    if (item0 != 0 && item0 != 2) return;
+    s.bars.x1 = k.width << 4;
+    const float picture = static_cast<float>(k.width) / clock.proportions.ax * 0.0625f * 9.0f * clock.proportions.ay;
+    const float margin = (static_cast<float>(k.height) - picture) * 0.5f;
     s.bars.y0 = 0;
     s.bars.y1 = toInt(margin * 16.0f);
-    rectangle(out, s.bars, in, "bars", TargetName::Display, flat(BlendOp::AlphaOver));
-    s.bars.y0 = toInt((static_cast<float>(in.height) - margin) * 16.0f);
-    s.bars.y1 = in.height << 4;
-    rectangle(out, s.bars, in, "bars", TargetName::Display, flat(BlendOp::AlphaOver));
+    rectangle(out, s.bars, k, "bars", TargetName::Display, flat(BlendOp::AlphaOver));
+    s.bars.y0 = toInt((static_cast<float>(k.height) - margin) * 16.0f);
+    s.bars.y1 = k.height << 4;
+    rectangle(out, s.bars, k, "bars", TargetName::Display, flat(BlendOp::AlphaOver));
 }
 
 // HDD func_00226A88: two pixels at the right edge.
-void FrameHead::column(DrawList& out, const HeadInputs& in) {
+void FrameHead::column(DrawList& out, const ClockConstants& k) {
     HeadState& s = m_state;
-    s.column.x0 = (in.width << 4) - 0x28;
+    s.column.x0 = (k.width << 4) - 0x28;
     s.column.y0 = 0;
-    s.column.x1 = (in.width << 4) - 8;
-    s.column.y1 = in.height << 4;
-    rectangle(out, s.column, in, "column", TargetName::Display, flat(BlendOp::AlphaOver));
+    s.column.x1 = (k.width << 4) - 8;
+    s.column.y1 = k.height << 4;
+    rectangle(out, s.column, k, "column", TargetName::Display, flat(BlendOp::AlphaOver));
 }
 
 }

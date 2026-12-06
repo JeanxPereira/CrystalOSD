@@ -12,13 +12,13 @@ struct RodEmitters {
     using M = Matrix;
     static constexpr float kTenth = 0.1f, kNineTenths = 0.9f, kAlmostOne = 0.99f, kInward = 0.95f;
     static bool truthy(float x) { return x == x && x != 0.0f; }
-    const RodsInput& input;
+    int32_t width, height, field;
 
     static uint32_t depthOfFixed(int32_t fixed) { return static_cast<uint32_t>(static_cast<int64_t>(static_cast<float>(fixed))) & 0xffffff; }
     Vertex position(const RodFaceVertex& v) const {
         Vertex out;
-        out.x = static_cast<float>(v.fixed[0] - ((0x800 - (input.width >> 1)) << 4)) / 16.0f;
-        out.y = static_cast<float>(v.fixed[1] - ((0x800 - (input.height >> 1)) << 4)) / 16.0f;
+        out.x = static_cast<float>(v.fixed[0] - ((0x800 - (width >> 1)) << 4)) / 16.0f;
+        out.y = static_cast<float>(v.fixed[1] - ((0x800 - (height >> 1)) << 4)) / 16.0f;
         out.z = depthOfFixed(v.fixed[2]);
         out.q = 0;
         return out;
@@ -41,16 +41,16 @@ struct RodEmitters {
         const auto channel = [&](int32_t base) { const int32_t value = bright + base + extra; return value < 0x100 ? value : 0xff; };
         const auto clampTo = [](int32_t value, int32_t top) { return value < 0 ? 0 : value > top ? top : value; };
         RodFaceDraw draw{!(kAlmostOne < edge), {}};
-        const float halfW = static_cast<float>(static_cast<double>(input.width / 2)), halfH = static_cast<float>(static_cast<double>(input.height / 2));
-        const float half = static_cast<float>(static_cast<double>(input.field)) * 0.5f;
+        const float halfW = static_cast<float>(static_cast<double>(width / 2)), halfH = static_cast<float>(static_cast<double>(height / 2));
+        const float half = static_cast<float>(static_cast<double>(field)) * 0.5f;
         for (size_t k = 0; k < 4; ++k) {
             const RodFaceVertex& vertex = face.vertices[k];
             const float push = face.normal[0] * 1000.0f * vertex.q * rod.refraction;
             const float u = (vertex.screen[0] - 2048.0f - cx) * kInward + cx - push;
             const float lift = face.normal[1] * 500.0f * vertex.q * rod.refraction;
             const float v = (vertex.screen[1] - 2048.0f - cy) * kInward + cy - lift;
-            const int32_t ui = clampTo(toInt((halfW + u) * 16.0f), input.width * 16);
-            const int32_t vi = clampTo(toInt((halfH + v - half) * 16.0f), input.height * 16);
+            const int32_t ui = clampTo(toInt((halfW + u) * 16.0f), width * 16);
+            const int32_t vi = clampTo(toInt((halfH + v - half) * 16.0f), height * 16);
             Vertex& out = draw.strip[k];
             out = position(vertex);
             out.u = static_cast<float>(ui) / 16.0f;

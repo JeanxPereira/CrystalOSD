@@ -32,6 +32,7 @@ public:
     explicit Cubes(RodMesh mesh);
 
     std::vector<CubeDraw> frame(CubeState& cubes, HeadState& head, const ClockState& clock, const CubeFrameInputs& in);
+    void draw(DrawList& out, CubeState& cubes, HeadState& head, const ClockState& clock, const CubeFrameInputs& in);
 
 private:
     RodMesh m_mesh;

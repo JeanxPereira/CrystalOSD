@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "Scene/Clock/ClockConstants.hpp"
 #include "Scene/Clock/ClockState.hpp"
 #include "Scene/Menus/Cubes.hpp"
 #include "Scene/Frame.hpp"
@@ -29,28 +30,14 @@ struct MenusInputs {
 };
 
 // The clock's state at a frame's entry: what the logic, the head, the rods and the orbs carry,
-// and what stays constant (clear colours, tube constants, orb constants and colour, screen size).
-// ClockState owns eased.fraction and vignetteRamp; the copies in OrbState and HeadState are not read.
-// The display clear: the clock writes `clearColour` into the clear of
-// display environment 1 only; a frame drawn to buffer 0 is cleared with environment 0's own colour, set when
-// the buffers were set up (`firstDisplayClear`).
+// and what stays constant. ClockState owns eased.fraction and vignetteRamp; the copy in HeadState is not read.
 struct ClockInputs {
     ClockState state;
     HeadState head;
     RodRecord rodTemplate;
     OrbState orbs;
     RodMesh mesh;
-    Colour clearColour{};
-    Colour firstDisplayClear{};
-    TubeConstants tube;
-    float minuteFactor = 0;
-    float fractionEasing = 0;
-    Colour orbColour{};
-    bool hasEntryData = false;
-    int32_t wide = 0;
-    std::array<int32_t, kOrbCount> orbRandom{};
-    std::array<Colour, kOrbCount> orbColours{};
-    int32_t width = 640, height = 224;
+    ClockConstants constants;
     // The text: the font file FNTOSD and the program's ELF, and the font state carried. Without the
     // two files the frame has no text.
     std::shared_ptr<const Font> font;
@@ -94,8 +81,8 @@ public:
     const MenusState* menus() const { return m_menus ? &m_menusState : nullptr; }
     const CubeState* cubes() const { return m_menus ? &m_cubeState : nullptr; }
     const ConfigItems& items() const { return m_items; }
-    int32_t width() const { return m_width; }
-    int32_t height() const { return m_height; }
+    int32_t width() const { return m_constants.width; }
+    int32_t height() const { return m_constants.height; }
     const MenuExternals& externals() const { return m_external; }
     // The model's notes of the last frame (what it does not cover).
     const std::vector<std::string>& notes() const { return m_notes; }
@@ -108,15 +95,7 @@ private:
     FrameHead m_head;
     Rods m_rods;
     OrbState m_orbs;
-    Colour m_clearColour, m_firstDisplayClear;
-    TubeConstants m_tube;
-    float m_minuteFactor, m_fractionEasing;
-    Colour m_orbColour;
-    bool m_hasEntryData;
-    int32_t m_wide;
-    std::array<int32_t, kOrbCount> m_orbRandom;
-    std::array<Colour, kOrbCount> m_orbColours;
-    int32_t m_width, m_height;
+    ClockConstants m_constants;
     std::optional<Text> m_text;
     std::vector<StringRun> m_strings;
     std::optional<Menus> m_menus;

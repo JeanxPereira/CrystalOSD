@@ -9,6 +9,9 @@
 
 namespace scene {
 
+struct ClockState;
+struct ClockConstants;
+
 // The rod's mesh: each face a triangle strip of four vertices.
 struct RodMesh {
     std::vector<Vec4> positions;
@@ -30,25 +33,6 @@ struct RodRecord {
     float refraction = 0;
     Colour reflection{};
     Colour extra{};
-};
-
-// What the rods read of the clock's state.
-struct RodLight {
-    float appearance = 0;
-    float progress = 0;
-    Colour base{};
-    Colour reflection{};
-};
-struct RodsInput {
-    int32_t currentRod = 0;
-    int32_t secondsAngle = 0;
-    int32_t rodAngle = 0;
-    std::array<RodLight, 12> rods{};
-    Colour accent{};
-    Colour fourth{};
-    int32_t width = 640;
-    int32_t height = 224;
-    int32_t field = 0;
 };
 
 // One face through the transform. `fixed` is the
@@ -99,9 +83,9 @@ class Rods {
 public:
     Rods(RodMesh mesh, const RodRecord& rodTemplate);
 
-    std::vector<DepthNode> place(const RodsInput& input, const Mat4& view);
-    void draw(DrawList& out, int32_t index, const Mat4& view, const Mat4& screen);
-    void drawExtra(DrawList& out, int32_t pass);
+    std::vector<DepthNode> place(const ClockState& clock, const Mat4& view);
+    void draw(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t index, const Mat4& view, const Mat4& screen);
+    void drawExtra(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t pass);
 
     const RodRecord& rodTemplate() const { return m_template; }
     RodRecord& rodTemplate() { return m_template; }
@@ -124,7 +108,6 @@ private:
 
     RodMesh m_mesh;
     RodRecord m_template;
-    RodsInput m_input;
     std::vector<DepthNode> m_list;
     std::array<Placed, 12> m_placed;
 };

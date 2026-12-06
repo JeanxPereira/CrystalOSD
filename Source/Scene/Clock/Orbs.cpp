@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+#include "Scene/Clock/ClockConstants.hpp"
+
 namespace scene {
 
 namespace {
@@ -31,23 +33,23 @@ Mat4 Orbs::orbitMatrix(int k, int32_t hourHand, int32_t secondHand, float minute
 }
 
 // The orb part of HDD module_clock_22FE98.
-std::array<OrbPlacement, kOrbCount> Orbs::step(OrbState& state, const OrbInputs& in, const Mat4& view, const Mat4& screen) {
+std::array<OrbPlacement, kOrbCount> Orbs::step(OrbState& state, ClockState& clock, const ClockConstants& constants, const Mat4& view, const Mat4& screen) {
     using M = Matrix;
     std::array<OrbPlacement, kOrbCount> out{};
     std::array<int, kOrbCount> order{};
 
-    const float seconds = static_cast<float>(in.seconds) + in.milliseconds / 1000.0f;
-    const float minutes = static_cast<float>(in.minutes) + seconds / 60.0f;
+    const float seconds = static_cast<float>(clock.time.seconds) + clock.time.milliseconds / 1000.0f;
+    const float minutes = static_cast<float>(clock.time.minutes) + seconds / 60.0f;
     const float secondsTurn = seconds * 65536.0f / 60.0f;
     const float minuteTurn = minutes * 65536.0f / 60.0f;
-    const float fraction = state.fraction;
-    const float radius = (fraction * 7.25f + 10.0f) * in.sceneScale;
-    state.fraction = (1.0f - in.progress - fraction) * in.fractionEasing + fraction;
+    const float fraction = clock.eased.fraction;
+    const float radius = (fraction * 7.25f + 10.0f) * clock.scene.scale;
+    clock.eased.fraction = (1.0f - clock.eased.progress - fraction) * constants.fractionEasing + fraction;
 
     int listed = 0;
     for (int k = 0; k < kOrbCount; ++k) {
         OrbPlacement& orb = out[k];
-        orb.local = orbitMatrix(k, in.hourHand, in.secondHand, minuteTurn, secondsTurn, in.minuteFactor, radius);
+        orb.local = orbitMatrix(k, clock.eased.hourHand, clock.eased.secondHand, minuteTurn, secondsTurn, constants.minuteFactor, radius);
         orb.depthKey = M::apply(view, orb.local[3])[2];
         int at = 0;
         while (at < listed && orb.depthKey < out[order[at]].depthKey) ++at;
@@ -73,17 +75,18 @@ std::array<OrbPlacement, kOrbCount> Orbs::step(OrbState& state, const OrbInputs&
 
         OrbRing& ring = state.rings[k];
         float px = cx, py = cy;
-        std::array<int32_t, 4> colour = in.colour;
-        if (in.hasEntryData && (in.mode == 2 || in.mode == 3)) {
-            const int32_t halfW = in.width / 2, halfH = in.height / 2;
-            const int32_t weight = in.overlayLevel;
-            if ((in.mode == 2 && (in.wide == 1 || k == 0)) || (in.mode == 3 && k == 0)) {
+        std::array<int32_t, 4> colour = constants.orbColour;
+        const int32_t mode = clock.mode;
+        if (constants.hasEntryData && (mode == 2 || mode == 3)) {
+            const int32_t halfW = constants.width / 2, halfH = constants.height / 2;
+            const int32_t weight = clock.overlayLevel;
+            if ((mode == 2 && (constants.wide == 1 || k == 0)) || (mode == 3 && k == 0)) {
                 const int32_t angle = s16(toInt(static_cast<float>(weight << 14) * 0.0078125f));
-                const int32_t turn = s16(in.random[static_cast<size_t>(k)]);
+                const int32_t turn = s16(constants.orbRandom[static_cast<size_t>(k)]);
                 const float rest = 1.0f - sin16(angle);
                 const float dx = static_cast<float>(halfW) * cos16(turn) * rest;
                 const float dy = static_cast<float>(halfH) * sin16(turn) * rest;
-                if (in.mode == 2) {
+                if (mode == 2) {
                     px = px + dx;
                     py = py + dy;
                 } else {
@@ -92,10 +95,10 @@ std::array<OrbPlacement, kOrbCount> Orbs::step(OrbState& state, const OrbInputs&
                     px = px * w + dx * 1.5f;
                 }
             }
-            const bool own = in.mode == 2 || k == 0;
+            const bool own = mode == 2 || k == 0;
             const int32_t mine = own ? 128 - weight : 0, other = own ? weight : 128;
-            const auto& base = in.colours[static_cast<size_t>(in.mode == 3 ? 0 : k)];
-            for (size_t i = 0; i < 4; ++i) colour[i] = (imul(base[i], mine) + imul(in.colour[i], other)) >> 7;
+            const auto& base = constants.orbColours[static_cast<size_t>(mode == 3 ? 0 : k)];
+            for (size_t i = 0; i < 4; ++i) colour[i] = (imul(base[i], mine) + imul(constants.orbColour[i], other)) >> 7;
         }
         const auto write = [&] { ring.entries[ring.head] = {px, py, cz, colour}; };
         write();
@@ -114,10 +117,10 @@ std::array<OrbPlacement, kOrbCount> Orbs::step(OrbState& state, const OrbInputs&
 }
 
 // The trail (an antialiased line strip) and the two sprites, to the frame and to the refraction buffer.
-void Orbs::draw(DrawList& out, const OrbState& state, const OrbInputs& in, int k, const OrbPlacement& placed) {
-    const int32_t halfW = in.width / 2, halfH = in.height / 2;
-    const float cornerX = static_cast<float>((0x800 - (in.width >> 1)) << 4);
-    const float cornerY = static_cast<float>((0x800 - (in.height >> 1)) << 4);
+void Orbs::draw(DrawList& out, const OrbState& state, const ClockConstants& constants, int k, const OrbPlacement& placed) {
+    const int32_t halfW = constants.width / 2, halfH = constants.height / 2;
+    const float cornerX = static_cast<float>((0x800 - (constants.width >> 1)) << 4);
+    const float cornerY = static_cast<float>((0x800 - (constants.height >> 1)) << 4);
     const auto pixelX = [&](int32_t gs) { return (static_cast<float>(gs) - cornerX) * 0.0625f; };
     const auto pixelY = [&](int32_t gs) { return (static_cast<float>(gs) - cornerY) * 0.0625f; };
 

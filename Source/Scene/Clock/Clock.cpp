@@ -16,60 +16,6 @@ namespace scene {
 
 namespace {
 
-// The state of each send. The far faces
-// sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
-// the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
-DrawState cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
-    const BlendOp bent = edge ? BlendOp::AlphaOver : BlendOp::Opaque;
-    const Material grain = fromTexture(2, CoordinateKind::Projective, Sampling::Repeat);
-    switch (send) {
-    case CubeSend::RefractedFar:
-        return {"cube refracted far", TargetName::Work, PassTopology::Triangles, withState(fromTarget(TargetName::Display, true, width, height), bent, DepthTest::Always), edge, true};
-    case CubeSend::GrainOffsetFar:
-        return {"cube grain offset far", TargetName::Work, PassTopology::Triangles, withState(grain, BlendOp::Add, DepthTest::GreaterEqual), false, true};
-    case CubeSend::GrainPlainFar:
-        return {"cube grain plain far", TargetName::Work, PassTopology::Triangles, withState(grain, BlendOp::Subtract, DepthTest::GreaterEqual), false, true};
-    case CubeSend::EdgeColour:
-        return {"cube edge colour", TargetName::RefractionSource, PassTopology::Triangles, withState(Material{}, BlendOp::AlphaOver, DepthTest::Always), true, true, true};
-    case CubeSend::Depth:
-        return {"cube depth", TargetName::RefractionSource, PassTopology::Triangles, withState(Material{}, BlendOp::Add, DepthTest::GreaterEqual), true, true, true};
-    case CubeSend::RefractedNear:
-        return {"cube refracted near", TargetName::RefractionSource, PassTopology::Triangles, withState(fromTarget(TargetName::Work, false, width, height), bent, DepthTest::Always), edge,
-                true};
-    case CubeSend::GrainOffsetNear:
-        return {"cube grain offset near", TargetName::RefractionSource, PassTopology::Triangles, withState(grain, BlendOp::Add, DepthTest::GreaterEqual), false, true};
-    case CubeSend::GrainPlainNear:
-        return {"cube grain plain near", TargetName::RefractionSource, PassTopology::Triangles, withState(grain, BlendOp::Subtract, DepthTest::GreaterEqual), false, true};
-    case CubeSend::LayerReflection:
-        return {"cube layer reflection", TargetName::Work, PassTopology::Triangles, withState(fromTexture(5, CoordinateKind::Texel, Sampling::Clamp), bent, DepthTest::Always), edge, true};
-    case CubeSend::LayerAlpha:
-        return {"cube layer alpha", TargetName::Work, PassTopology::Triangles, withState(Material{}, BlendOp::Add, DepthTest::GreaterEqual), edge, true, true};
-    case CubeSend::LayerClear:
-    case CubeSend::HalfBuffer:
-    case CubeSend::Added:
-    case CubeSend::ChainShrink:
-    case CubeSend::ChainStretch:
-    case CubeSend::ToDisplay:
-        break;
-    }
-    throw std::runtime_error("a cube send that is not a face send");
-}
-
-void emitCubes(DrawList& out, const std::vector<CubeDraw>& draws, int32_t width, int32_t height) {
-    for (const CubeDraw& d : draws) {
-        if (d.send == CubeSend::LayerClear) {
-            out.clear(out.names() ? "cubes layer clear" : "", TargetName::Work, d.clear, width, height);
-        } else if (d.rectangle) {
-            drawRect(out, *d.rectangle, width, height);
-        } else {
-            for (const RodFaceDraw& face : d.faces) {
-                out.state(cubeHeader(d.send, face.edgeSmoothing, width, height));
-                out.strip(face.strip);
-            }
-        }
-    }
-}
-
 // The text's draws, all to the display with its field half line. A glyph is a Gouraud, textured,
 // blended fan (PRIM 0x5D) of the glyph cache, ST, region clamp to its cell, bilinear (TEX1 0x60), blend 0x44, depth
 // test always (Font_PutsPackets' TEST 0x30000); the hint's picture is DrawIcon's rectangle (func_00233770) of a clock
@@ -102,8 +48,7 @@ void emitText(DrawList& out, const TextFrame& text) {
 }
 
 Clock::Clock(const ClockInputs& in)
-    : m_state(in.state), m_head(in.head), m_rods(in.mesh, in.rodTemplate), m_orbs(in.orbs), m_clearColour(in.clearColour), m_firstDisplayClear(in.firstDisplayClear), m_tube(in.tube),
-      m_minuteFactor(in.minuteFactor), m_fractionEasing(in.fractionEasing), m_orbColour(in.orbColour), m_hasEntryData(in.hasEntryData), m_wide(in.wide), m_orbRandom(in.orbRandom), m_orbColours(in.orbColours), m_width(in.width), m_height(in.height), m_textRamps(in.text.ramps), m_passNames(in.passNames) {
+    : m_state(in.state), m_head(in.head), m_rods(in.mesh, in.rodTemplate), m_orbs(in.orbs), m_constants(in.constants), m_textRamps(in.text.ramps), m_passNames(in.passNames) {
     if (in.font && in.program) m_text.emplace(in.font, in.program, in.text);
     if (in.menus) {
         m_menus.emplace(in.menus->options);
@@ -115,14 +60,14 @@ Clock::Clock(const ClockInputs& in)
 }
 
 MenuWorld Clock::menuWorld() {
-    return {m_state, m_head.state(), m_orbs.spriteFade, m_menusState, m_cubeState, m_items, m_width, m_height, &m_sounds, &m_rtcWrite};
+    return {m_state, m_head.state(), m_orbs.spriteFade, m_menusState, m_cubeState, m_items, m_constants.width, m_constants.height, &m_sounds, &m_rtcWrite};
 }
 
 // The clock screen's parts, in its order.
 Frame Clock::frame(const FrameInputs& in) {
     Frame frame;
-    frame.width = m_width;
-    frame.height = m_height;
+    frame.width = m_constants.width;
+    frame.height = m_constants.height;
     frame.field = in.field;
     frame.displayIndex = in.displayIndex;
     DrawList out(frame, m_passNames);
@@ -149,59 +94,13 @@ Frame Clock::frame(const FrameInputs& in) {
     }
     const CameraMatrices camera = Camera::matrices(m_state);
 
-    HeadInputs head;
-    head.width = m_width;
-    head.height = m_height;
-    head.mode = m_state.mode;
-    head.overlayLevel = m_state.overlayLevel;
-    head.level = static_cast<uint32_t>(m_state.level);
-    head.counter = m_state.counter;
-    head.item0 = m_menus ? m_items[0] : in.item0;
-    head.proportionX = m_state.proportions.ax;
-    head.proportionY = m_state.proportions.ay;
-    head.clearColour = m_clearColour;
-    head.tube = m_tube;
+    const int32_t item0 = m_menus ? m_items[0] : in.item0;
 
-    out.clear("clear", TargetName::Display, in.displayIndex == 0 ? m_firstDisplayClear : m_clearColour, m_width, m_height);
-    m_head.head(out, head, camera.view, camera.screen);
+    out.clear("clear", TargetName::Display, in.displayIndex == 0 ? m_constants.firstDisplayClear : m_constants.clearColour, m_constants.width, m_constants.height);
+    m_head.head(out, m_state, m_constants, camera.view, camera.screen);
 
-    RodsInput rods;
-    rods.currentRod = m_state.state.currentRod;
-    rods.secondsAngle = m_state.state.secondsAngle;
-    rods.rodAngle = m_state.state.rodAngle;
-    for (size_t i = 0; i < 12; ++i) {
-        const RodState& r = m_state.state.rods[i];
-        rods.rods[i] = {r.appearance, r.progress, r.base, r.reflection};
-    }
-    rods.accent = m_state.state.accent;
-    rods.fourth = m_state.state.fourth;
-    rods.width = m_width;
-    rods.height = m_height;
-    rods.field = in.field;
-    const std::vector<DepthNode> rodList = m_rods.place(rods, camera.view);
-
-    OrbInputs orbs;
-    orbs.milliseconds = m_state.time.milliseconds;
-    orbs.seconds = m_state.time.seconds;
-    orbs.minutes = m_state.time.minutes;
-    orbs.secondHand = m_state.eased.secondHand;
-    orbs.hourHand = m_state.eased.hourHand;
-    orbs.progress = m_state.eased.progress;
-    orbs.minuteFactor = m_minuteFactor;
-    orbs.fractionEasing = m_fractionEasing;
-    orbs.sceneScale = m_state.scene.scale;
-    orbs.colour = m_orbColour;
-    orbs.mode = m_state.mode;
-    orbs.overlayLevel = m_state.overlayLevel;
-    orbs.hasEntryData = m_hasEntryData;
-    orbs.wide = m_wide;
-    orbs.random = m_orbRandom;
-    for (size_t k = 0; k < kOrbCount; ++k) orbs.colours[k] = m_orbColours[k];
-    orbs.width = m_width;
-    orbs.height = m_height;
-    m_orbs.fraction = m_state.eased.fraction;
-    const std::array<OrbPlacement, kOrbCount> placed = Orbs::step(m_orbs, orbs, camera.view, camera.screen);
-    m_state.eased.fraction = m_orbs.fraction;
+    const std::vector<DepthNode> rodList = m_rods.place(m_state, camera.view);
+    const std::array<OrbPlacement, kOrbCount> placed = Orbs::step(m_orbs, m_state, m_constants, camera.view, camera.screen);
     m_rods.rodTemplate().local = placed[kOrbCount - 1].local;
 
     // The rods, then the orbs 0 to 6, by the depth of their origin.
@@ -209,24 +108,24 @@ Frame Clock::frame(const FrameInputs& in) {
     for (int k = 0; k < kOrbCount; ++k) insertByDepth(list, {true, k, placed[static_cast<size_t>(k)].depthKey});
     for (const DepthNode& node : list) {
         if (node.orb) {
-            Orbs::draw(out, m_orbs, orbs, node.index, placed[static_cast<size_t>(node.index)]);
+            Orbs::draw(out, m_orbs, m_constants, node.index, placed[static_cast<size_t>(node.index)]);
             continue;
         }
-        m_rods.draw(out, node.index, camera.view, camera.screen);
+        m_rods.draw(out, m_state, m_constants, node.index, camera.view, camera.screen);
     }
-    for (int32_t pass = 0; pass < 2; ++pass) m_rods.drawExtra(out, pass);
+    for (int32_t pass = 0; pass < 2; ++pass) m_rods.drawExtra(out, m_state, m_constants, pass);
 
     m_head.state().vignetteRamp = m_state.vignetteRamp;
-    m_head.overlay(out, head);
+    m_head.overlay(out, m_state, m_constants);
     m_state.vignetteRamp = m_head.state().vignetteRamp;
-    m_head.tripsAfter(out, head);
+    m_head.tripsAfter(out, m_state, m_constants);
 
     ClockState atMenus;
     ConfigItems atItems{};
     TextRamps pageRamps;
     std::optional<PagesInputs> pages;
     if (m_menus) {
-        emitCubes(out, m_cubes->frame(m_cubeState, m_head.state(), m_state, {m_width, m_height, in.field, m_menusState.body}), m_width, m_height);
+        m_cubes->draw(out, m_cubeState, m_head.state(), m_state, {m_constants.width, m_constants.height, in.field, m_menusState.body});
         MenuWorld world = menuWorld();
         Menus::menuStep(world, ext);
         atMenus = m_state;
@@ -240,7 +139,7 @@ Frame Clock::frame(const FrameInputs& in) {
             MenusState probeMenus = m_menusState;
             CubeState probeCubes = m_cubeState;
             ConfigItems probeItems = m_items;
-            MenuWorld probe{probeClock, probeHead, probeFade, probeMenus, probeCubes, probeItems, m_width, m_height};
+            MenuWorld probe{probeClock, probeHead, probeFade, probeMenus, probeCubes, probeItems, m_constants.width, m_constants.height};
             MenuExternals masked = ext;
             masked.pad.pressed &= ~(pad::Up | pad::Down);
             std::vector<std::string> sink;
@@ -258,7 +157,7 @@ Frame Clock::frame(const FrameInputs& in) {
             m_text->settingsSaved(ext.mechaconParam->at(0), ext.mechaconParam->at(1));
         const TextRamps& constants = in.textRamps ? *in.textRamps : m_textRamps;
         pageRamps = textRampsOf(menusAtPages(before, m_menusState), constants);
-        pages = pagesOf(menusAtPages(before, m_menusState), atMenus, atItems, pageRamps, m_width, m_height);
+        pages = pagesOf(menusAtPages(before, m_menusState), atMenus, atItems, pageRamps, m_constants.width, m_constants.height);
         out.cut();
         if (m_text) {
             PagesFrame drawn = m_text->pages(*pages);
@@ -269,7 +168,7 @@ Frame Clock::frame(const FrameInputs& in) {
             out.cut();
         }
     }
-    m_head.bars(out, head);
+    m_head.bars(out, m_state, m_constants, item0);
     frame.textAt = frame.passes.size();
     out.cut();
     if (m_text) {
@@ -279,8 +178,8 @@ Frame Clock::frame(const FrameInputs& in) {
         text.overlayLevel = m_state.overlayLevel;
         text.tail = m_state.tail;
         text.menu = m_state.menuRamp;
-        text.width = m_width;
-        text.height = m_height;
+        text.width = m_constants.width;
+        text.height = m_constants.height;
         if (m_menus) {
             text.items = {m_items[6], m_items[7], m_items[8], m_items[9], m_items[10], m_items[11]};
             text.item0 = m_items[0];
@@ -295,7 +194,7 @@ Frame Clock::frame(const FrameInputs& in) {
         m_strings.insert(m_strings.end(), std::make_move_iterator(drawn.strings.begin()), std::make_move_iterator(drawn.strings.end()));
         out.cut();
     }
-    m_head.column(out, head);
+    m_head.column(out, m_constants);
 
     ClockLogic::step(m_state);
     if (m_menus) {
