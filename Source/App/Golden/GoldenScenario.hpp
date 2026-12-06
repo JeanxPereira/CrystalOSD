@@ -11,7 +11,9 @@ struct ScenarioPress {
     PadButton button;
 };
 
-std::span<const ScenarioPress> goldenScenario();
-uint64_t goldenFrames();
+enum class GoldenRoute { Menus, Browser };
+
+std::span<const ScenarioPress> goldenScenario(GoldenRoute route);
+uint64_t goldenFrames(GoldenRoute route);
 
 }

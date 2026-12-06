@@ -105,6 +105,7 @@ struct Options {
     std::string golden;
     std::filesystem::path goldenFile;
     std::string goldenOutput = "native";
+    bool goldenBrowser = false;
 };
 
 // The folder of raw OSD resource files: --resources, else "resources" beside the executable (where --bios extracts to).
@@ -219,9 +220,10 @@ int main(int argc, char** argv) {
         else if (arg == "--profile") options.profile = true;
         else if (arg == "--trace" && more) options.traceFile = argv[++i];
         else if (arg == "--golden" && i + 2 < argc && (std::string(argv[i + 1]) == "record" || std::string(argv[i + 1]) == "check")) options.golden = argv[i + 1], options.goldenFile = argv[i + 2], i += 2;
+        else if (arg == "--golden-route" && more && (std::string(argv[i + 1]) == "menus" || std::string(argv[i + 1]) == "browser")) options.goldenBrowser = std::string(argv[++i]) == "browser";
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--no-validation] [--validate sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--no-validation] [--validate sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return 1;
         }
@@ -230,13 +232,12 @@ int main(int argc, char** argv) {
     const bool golden = !options.golden.empty();
     if (golden) {
         options.settings = std::filesystem::path("out") / "golden" / "no-settings.json";
-        options.pal = false;
         options.language.reset();
         options.aspect.reset();
         options.mute = true;
         options.boot = true;
         options.browser = false;
-        options.card1.reset();
+        if (!options.goldenBrowser) options.card1.reset();
         options.card2.reset();
     }
     if (options.settings.empty())
@@ -947,11 +948,13 @@ int main(int argc, char** argv) {
             std::optional<app::GoldenChecker> checker;
             if (options.golden == "record") writer.emplace(options.goldenFile);
             else checker.emplace(options.goldenFile);
-            const std::span<const app::ScenarioPress> presses = app::goldenScenario();
+            const app::GoldenRoute route = options.goldenBrowser ? app::GoldenRoute::Browser : app::GoldenRoute::Menus;
+            const std::span<const app::ScenarioPress> presses = app::goldenScenario(route);
+            bool reachedClock = false;
             uint64_t clockFrames = 0;
             constexpr uint64_t kGoldenCap = 4000;
             bool identical = true;
-            while (clockFrames < app::goldenFrames()) {
+            while (clockFrames < app::goldenFrames(route)) {
                 if (logicFrames >= kGoldenCap) {
                     identical = false;
                     std::printf("golden: DIFFERENT - the boot never reached the clock in %llu frames\n", static_cast<unsigned long long>(kGoldenCap));
@@ -981,7 +984,8 @@ int main(int argc, char** argv) {
                     identical = false;
                     break;
                 }
-                if (!chain || chain->phase() == app::BootPhase::Clock) ++clockFrames;
+                if (!chain || chain->phase() == app::BootPhase::Clock) reachedClock = true;
+                if (reachedClock) ++clockFrames;
             }
             if (checker && identical && checker->compared() != checker->size()) {
                 identical = false;

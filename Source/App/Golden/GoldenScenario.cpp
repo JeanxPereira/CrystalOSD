@@ -16,10 +16,21 @@ constexpr std::array kPresses{
     ScenarioPress{1320, PadButton::Circle},
 };
 
+constexpr std::array kBrowserPresses{
+    ScenarioPress{440, PadButton::Cross}, ScenarioPress{700, PadButton::Circle},
+    ScenarioPress{780, PadButton::Right}, ScenarioPress{840, PadButton::Cross},
+    ScenarioPress{960, PadButton::Right}, ScenarioPress{1020, PadButton::Triangle},
+    ScenarioPress{1160, PadButton::Down}, ScenarioPress{1240, PadButton::Circle},
+    ScenarioPress{1360, PadButton::Circle}, ScenarioPress{1480, PadButton::Circle},
+};
+
 }
 
-std::span<const ScenarioPress> goldenScenario() { return kPresses; }
+std::span<const ScenarioPress> goldenScenario(GoldenRoute route) {
+    if (route == GoldenRoute::Browser) return kBrowserPresses;
+    return kPresses;
+}
 
-uint64_t goldenFrames() { return 1440; }
+uint64_t goldenFrames(GoldenRoute route) { return route == GoldenRoute::Browser ? 1700 : 1440; }
 
 }
