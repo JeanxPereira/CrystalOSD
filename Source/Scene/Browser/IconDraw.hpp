@@ -18,8 +18,6 @@ constexpr int32_t kIconModeDropLarge = 12;
 constexpr uint32_t kIconFlagLight = 0x4000;
 constexpr int32_t kIconFlagUpdate = 0x4, kIconFlagFrozen = 0x8;
 constexpr int32_t kIconFlagsHeader = 0x6;
-constexpr int32_t kIconVuQuads = 28;
-constexpr int32_t kIconVuB = 0, kIconVuA = 4, kIconVuColours = 8, kIconVuDirections = 12, kIconVuP = 16, kIconVuWeights = 20;
 
 struct IconItem {
     std::array<float, 3> angles{};
@@ -88,12 +86,6 @@ struct IconHeaderGate {
     bool pal = false;
 };
 
-struct IconKick {
-    bool kicked = false;
-    bool culled = false;
-    std::array<Vec4, kIconVuQuads> vu{};
-};
-
 int32_t iconLightStep(int32_t n);
 int64_t iconNextFrameCounter(int64_t counter);
 bool iconHeaderSkipped(const IconHeaderGate& gate);
@@ -113,7 +105,7 @@ struct IconDraw {
     static bool culled(const IconBox& box, const Mat4& world, const Mat4& vp);
     static void weights(IconSlots::Slot& slot, int32_t counter, int32_t stamp);
     static IconWorld place(IconItem& item, const Mat4& page, float z, const IconGlobals& globals, const Mat4& base, bool spin);
-    static IconKick draw(IconSlots& slots, int32_t slot, const Mat4& world, const Mat4& vp, int32_t counter, int32_t stamp, const IconLights& lights);
+    static bool draw(IconSlots& slots, int32_t slot, const Mat4& world, const Mat4& vp, int32_t counter, int32_t stamp);
 };
 
 

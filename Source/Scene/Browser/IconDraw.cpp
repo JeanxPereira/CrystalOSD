@@ -269,27 +269,13 @@ void IconDraw::weights(IconSlots::Slot& slot, int32_t counter, int32_t stamp) {
         if (shape.shape < kIconWeightWords) slot.weights[shape.shape] = keyValue(shape, phase);
 }
 
-// HDD OSD 0x002567D0: nothing for a slot that is not loaded or a culled one; otherwise VU memory as the kicks leave it:
-// B = VP (0..3), A = W (4..7), the stored colour matrix (8..11) and normal matrix (12..15), the weights (20..27).
-IconKick IconDraw::draw(IconSlots& slots, int32_t slot, const Mat4& world, const Mat4& vp, int32_t counter, int32_t stamp, const IconLights& lights) {
-    IconKick out;
-    if (!slots.loaded(slot)) return out;
+// HDD OSD 0x002567D0: nothing for a slot that is not loaded or a culled one; otherwise the slot's weights are set and the draw is kicked.
+bool IconDraw::draw(IconSlots& slots, int32_t slot, const Mat4& world, const Mat4& vp, int32_t counter, int32_t stamp) {
+    if (!slots.loaded(slot)) return false;
     IconSlots::Slot& s = slots.slot(slot);
-    if (culled(s.data.box, world, vp)) {
-        out.culled = true;
-        return out;
-    }
+    if (culled(s.data.box, world, vp)) return false;
     weights(s, counter, stamp);
-    for (int i = 0; i < 4; ++i) {
-        out.vu[kIconVuB + i] = vp[i];
-        out.vu[kIconVuA + i] = world[i];
-        out.vu[kIconVuColours + i] = lights.colour[i];
-        out.vu[kIconVuDirections + i] = lights.normal[i];
-    }
-    for (int i = 0; i < 8; ++i)
-        for (int k = 0; k < 4; ++k) out.vu[kIconVuWeights + i][k] = s.weights[i * 4 + k];
-    out.kicked = true;
-    return out;
+    return true;
 }
 
 

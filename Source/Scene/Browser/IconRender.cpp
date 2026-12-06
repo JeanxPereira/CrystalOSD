@@ -14,8 +14,7 @@ constexpr float kGsOrigin = 2048.0f;
 // TEX0 128 x 128 PSMCT16 at 0x3A98, TCC 0, MODULATE; TEX1 linear; CLAMP 5; ALPHA (Cs - Cd) * As + Cd; TEST ZTE, ZGEQUAL;
 // the vertices as the packet's PRIM names them.
 bool IconRenderer::draw(Frame& frame, int32_t slot, const IconDrawCall& call) {
-    const IconKick kick = IconDraw::draw(m_slots, slot, call.world, call.vp, call.counter, call.stamp, call.lights);
-    if (!kick.kicked) return false;
+    if (!IconDraw::draw(m_slots, slot, call.world, call.vp, call.counter, call.stamp)) return false;
     const IconSlots::Slot& slotState = m_slots.slot(slot);
     const IconSlotData& data = slotState.data;
     IconShade shade;

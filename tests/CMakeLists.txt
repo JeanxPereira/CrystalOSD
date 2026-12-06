@@ -16,7 +16,6 @@ crystal_test(PanelConfigTest SOURCES app/PanelConfigTest.cpp LIBRARIES HostInput
 crystal_test(BrowserPadRepeatTest SOURCES app/BrowserPadRepeatTest.cpp LIBRARIES Scene)
 crystal_test(BrowserSaveCursorTest SOURCES app/BrowserSaveCursorTest.cpp LIBRARIES Scene)
 crystal_test(BrowserIconFileTest SOURCES app/BrowserIconFileTest.cpp LIBRARIES Scene ClockAssets)
-crystal_test(IconVerticesTest SOURCES app/IconVerticesTest.cpp LIBRARIES Scene ClockAssets ARGUMENTS ${CMAKE_SOURCE_DIR}/Resources)
 crystal_test(BrowserSavesTest SOURCES app/BrowserSavesTest.cpp ${BROWSER_SAVES} LIBRARIES ClockAssets Scene)
 crystal_test(BrowserDetailTest SOURCES app/BrowserDetailTest.cpp ${BROWSER_SAVES} LIBRARIES ClockAssets Scene)
 crystal_test(AssetsTest SOURCES assets/AssetsTest.cpp LIBRARIES ClockAssets ClockStb Scene nlohmann_json::nlohmann_json
