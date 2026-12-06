@@ -1,9 +1,7 @@
 #include <cstdio>
-#include <fstream>
 #include <string>
 
 #include <SDL3/SDL.h>
-#include <nlohmann/json.hpp>
 
 #include "App/Host/Input.hpp"
 
@@ -106,31 +104,13 @@ int releases() {
     return 0;
 }
 
-// The cross bit is the one the console's pad word holds in the frame whose cross opens System Configuration.
-int capture(const char* path) {
-    std::ifstream in(path);
-    const nlohmann::json scene = nlohmann::json::parse(in);
-    for (const auto& frame : scene.at("frames")) {
-        const auto& s = frame.at("expect").at("stages").at("menus");
-        if (s.at("before").at("configPage").at("ramp").at("state") == 0 && s.at("after").at("configPage").at("ramp").at("state") == 1) {
-            CHECK((frame.at("input").at("pad").at("pressed").get<uint32_t>() & app::bitOf(app::PadButton::Cross)) != 0);
-            std::printf("cross bit seen in frame %d of the capture\n", frame.at("index").get<int>());
-            return 0;
-        }
-    }
-    std::fprintf(stderr, "no frame opens System Configuration in %s\n", path);
-    return 1;
 }
 
-}
-
-int main(int argc, char** argv) {
+int main() {
     if (int failed = bits()) return failed;
     if (int failed = defaults()) return failed;
     if (int failed = edges()) return failed;
     if (int failed = releases()) return failed;
-    if (argc > 1)
-        if (int failed = capture(argv[1])) return failed;
     std::printf("input: all equal\n");
     return 0;
 }

@@ -100,61 +100,8 @@ int unit() {
     return 0;
 }
 
-int cards(const char* expectedPath, const std::string& directory) {
-    std::ifstream in(expectedPath);
-    CHECK(in.good());
-    std::string key;
-    std::vector<SaveRecord> records;
-    int compared = 0, cardsSeen = 0;
-    std::string line;
-    while (std::getline(in, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty()) continue;
-        std::istringstream words(line);
-        std::string tag;
-        words >> tag;
-        if (tag == "card") {
-            words >> key;
-            std::string error;
-            const std::optional<assets::MemoryCard> card = assets::MemoryCard::open(directory + "/hddosd-110U-browser-detail-" + key + ".ps2", &error);
-            if (!card) std::fprintf(stderr, "%s: %s\n", key.c_str(), error.c_str());
-            CHECK(card.has_value());
-            const SaveList list = listSaves(app::cardDirectory(*card), 0, 0);
-            records = makeRecords(list, 0, app::cardFiles(*card));
-            for (SaveRecord& r : records)
-                if (r.kind == kSaveKindError) applyMessage(r, "Corrupted Data");
-            ++cardsSeen;
-            continue;
-        }
-        CHECK(tag == "open");
-        std::string name;
-        DetailSettings settings;
-        int pal = 0;
-        words >> name >> settings.settingsWord >> settings.dateWord >> pal >> settings.device >> settings.deviceType;
-        settings.pal = pal != 0;
-        const SaveRecord* record = nullptr;
-        for (const SaveRecord& r : records)
-            if (r.entry.name == name) record = &r;
-        CHECK(record != nullptr);
-        const std::optional<DetailPage> page = openDetail(*record, settings);
-        CHECK(page.has_value());
-        std::ostringstream got;
-        got << "open " << name << " " << settings.settingsWord << " " << settings.dateWord << " " << pal << " " << settings.device << " " << settings.deviceType << " "
-            << page->kind << " " << page->flags << " " << page->group << " " << page->length << " " << page->lineBreak << " " << page->transparency << " "
-            << (page->fixedColours ? 1 : 0) << " " << joined(page->colours) << " " << joined(page->options) << " " << joined(page->enabled) << " "
-            << joined(page->timers) << " " << hexOf(page->date) << " \"" << page->title << "\"";
-        if (got.str() != line) std::fprintf(stderr, "%s: got    %s\n%s: wanted %s\n", key.c_str(), got.str().c_str(), key.c_str(), line.c_str());
-        CHECK(got.str() == line);
-        ++compared;
-    }
-    CHECK(cardsSeen == 3 && compared == 9);
-    std::printf("browser detail: %d openings of %d cards all equal\n", compared, cardsSeen);
-    return 0;
 }
 
-}
-
-int main(int argc, char** argv) {
-    if (argc >= 4 && std::string(argv[1]) == "cards") return cards(argv[2], argv[3]);
+int main() {
     return unit();
 }

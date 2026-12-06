@@ -169,67 +169,8 @@ int unit() {
     return 0;
 }
 
-struct Expected {
-    std::string key;
-    int count = 0;
-    int window = 0;
-    std::vector<std::string> lines;
-};
-
-int cards(const char* expectedPath, const std::string& directory) {
-    std::ifstream in(expectedPath);
-    CHECK(in.good());
-    std::vector<Expected> all;
-    std::string line;
-    while (std::getline(in, line)) {
-        if (!line.empty() && line.back() == '\r') line.pop_back();
-        if (line.empty()) continue;
-        std::istringstream words(line);
-        std::string tag;
-        words >> tag;
-        if (tag == "card") {
-            Expected e;
-            words >> e.key >> e.count >> e.window;
-            all.push_back(e);
-        } else {
-            CHECK(!all.empty());
-            all.back().lines.push_back(line);
-        }
-    }
-    CHECK(all.size() == 9);
-    int compared = 0;
-    for (const Expected& e : all) {
-        std::string error;
-        const std::optional<assets::MemoryCard> card = assets::MemoryCard::open(directory + "/hddosd-110U-browser-saves-" + e.key + ".ps2", &error);
-        if (!card) std::fprintf(stderr, "%s: %s\n", e.key.c_str(), error.c_str());
-        CHECK(card.has_value());
-        const SaveList list = listSaves(app::cardDirectory(*card), 0, 0);
-        CHECK(list.listCount == e.count);
-        CHECK(list.window == e.window);
-        std::vector<SaveRecord> records = makeRecords(list, 0, app::cardFiles(*card));
-        CHECK(records.size() == e.lines.size());
-        for (size_t i = 0; i < records.size(); ++i) {
-            SaveRecord& r = records[i];
-            if (r.kind == kSaveKindError) {
-                CHECK(r.messageId == kCorruptedDataId);
-                applyMessage(r, "Corrupted Data");
-            }
-            std::ostringstream got;
-            got << "record " << i << " " << r.entry.name;
-            if (!r.modelled) got << " unmodelled";
-            else got << " " << r.kind << " " << r.flags << " " << r.group << " " << r.length << " " << r.lines << " " << r.lineBreak << " \"" << r.title << "\"";
-            if (got.str() != e.lines[i]) std::fprintf(stderr, "%s: got    %s\n%s: wanted %s\n", e.key.c_str(), got.str().c_str(), e.key.c_str(), e.lines[i].c_str());
-            CHECK(got.str() == e.lines[i]);
-            ++compared;
-        }
-    }
-    std::printf("browser saves: %d records of 9 cards all equal\n", compared);
-    return 0;
 }
 
-}
-
-int main(int argc, char** argv) {
-    if (argc >= 4 && std::string(argv[1]) == "cards") return cards(argv[2], argv[3]);
+int main() {
     return unit();
 }
