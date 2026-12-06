@@ -108,6 +108,7 @@ struct Options {
     std::string goldenOutput = "native";
     bool goldenBrowser = false;
     std::filesystem::path goldenPictures;
+    app::GoldenCompare goldenCompare = app::GoldenCompare::All;
     app::PictureTolerance goldenTolerance;
 };
 
@@ -225,10 +226,11 @@ int main(int argc, char** argv) {
         else if (arg == "--golden" && i + 2 < argc && (std::string(argv[i + 1]) == "record" || std::string(argv[i + 1]) == "check")) options.golden = argv[i + 1], options.goldenFile = argv[i + 2], i += 2;
         else if (arg == "--golden-route" && more && (std::string(argv[i + 1]) == "menus" || std::string(argv[i + 1]) == "browser")) options.goldenBrowser = std::string(argv[++i]) == "browser";
         else if (arg == "--golden-pictures" && more) options.goldenPictures = argv[++i];
+        else if (arg == "--golden-compare" && more && (std::string(argv[i + 1]) == "all" || std::string(argv[i + 1]) == "pixels")) options.goldenCompare = std::string(argv[++i]) == "pixels" ? app::GoldenCompare::Pixels : app::GoldenCompare::All;
         else if (arg == "--golden-tolerance" && more && app::parseTolerance(argv[i + 1])) options.goldenTolerance = *app::parseTolerance(argv[++i]);
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-pictures file] [--golden-tolerance channel,pixels] [--no-validation] [--validate sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--no-validation] [--validate sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return 1;
         }
@@ -953,7 +955,7 @@ int main(int argc, char** argv) {
             std::optional<app::GoldenChecker> checker;
             const bool pictures = !options.goldenPictures.empty();
             if (options.golden == "record") writer.emplace(options.goldenFile);
-            else checker.emplace(options.goldenFile, !pictures);
+            else checker.emplace(options.goldenFile, pictures ? app::GoldenCompare::Sound : options.goldenCompare);
             std::optional<app::PictureWriter> pictureWriter;
             std::optional<app::PictureReader> pictureReader;
             if (pictures && writer) pictureWriter.emplace(options.goldenPictures, renderer.output().width, renderer.output().height);
