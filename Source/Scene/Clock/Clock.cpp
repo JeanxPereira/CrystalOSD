@@ -16,9 +16,6 @@ namespace scene {
 
 namespace {
 
-uint8_t byteOf(float value, float scale) { return static_cast<uint8_t>(std::lround(value * scale)); }
-uint32_t depthOf(float z) { return static_cast<uint32_t>(static_cast<int64_t>(z * 16.0f)) & 0xffffff; }
-
 const char* partName(Part part) {
     switch (part) {
     case Part::Background: return "background";
@@ -105,51 +102,6 @@ void emitHead(DrawList& out, const std::vector<HeadDraw>& draws, int32_t width, 
     endVignette();
 }
 
-// The state of each send. The refracted
-// faces have no blending; AA1 blends their edges with the ALPHA register as it stands.
-std::string label(bool names, const std::string& name, const char* suffix) { return names ? name + suffix : std::string(); }
-
-DrawState rodHeader(const std::string& name, bool names, RodSendKind kind, bool edge, bool split, int32_t grainTexture, int32_t width, int32_t height) {
-    const BlendOp bent = edge ? BlendOp::AlphaOver : BlendOp::Opaque;
-    switch (kind) {
-    case RodSendKind::RefractedFar:
-        return {label(names, name, " refracted far"), TargetName::Work, PassTopology::Triangles, withState(fromTarget(TargetName::RefractionSource, false, width, height), bent, DepthTest::Always), edge,
-                true};
-    case RodSendKind::GrainSubtracted:
-        return {label(names, name, " grain subtracted"), TargetName::Work, PassTopology::Triangles,
-                withState(fromTexture(2, CoordinateKind::Projective, Sampling::Repeat), BlendOp::Subtract, DepthTest::GreaterEqual), false, true};
-    case RodSendKind::GrainAdded:
-        return {label(names, name, " grain added"), TargetName::Work, PassTopology::Triangles,
-                withState(fromTexture(2, CoordinateKind::Projective, Sampling::Repeat), BlendOp::Add, DepthTest::GreaterEqual), false, true};
-    case RodSendKind::RefractedNearToFrame:
-        return {label(names, name, " refracted near to the frame"), TargetName::Display, PassTopology::Triangles,
-                withState(fromTarget(TargetName::Work, false, width, height), bent, DepthTest::GreaterEqual), edge, true};
-    case RodSendKind::RefractedNearToRefraction:
-        return {label(names, name, " refracted near to the refraction buffer"), TargetName::RefractionSource, PassTopology::Triangles,
-                withState(fromTarget(TargetName::Work, false, width, height), bent, DepthTest::GreaterEqual), edge, true};
-    case RodSendKind::Reflection:
-        return {label(names, name, " reflection"), TargetName::Work, PassTopology::Triangles,
-                withState(fromTexture(0, CoordinateKind::Texel, Sampling::Clamp), BlendOp::Opaque, split ? DepthTest::GreaterEqual : DepthTest::Always), false, true};
-    case RodSendKind::Grain:
-        return {label(names, name, " grain"), TargetName::Work, PassTopology::Triangles,
-                withState(fromTexture(grainTexture, CoordinateKind::Projective, Sampling::Repeat), BlendOp::Subtract, DepthTest::Always), false, true};
-    }
-    throw std::runtime_error("unknown rod send");
-}
-
-Vertex rodVertex(const RodVertex& r) {
-    return {r.x, r.y, depthOf(r.z), r.u, r.v, r.q, byteOf(r.r, 128), byteOf(r.g, 128), byteOf(r.b, 128), byteOf(r.a, 128)};
-}
-
-void emitRodSend(DrawList& out, const std::string& name, const RodSend& send, bool split, int32_t grainTexture, int32_t width, int32_t height) {
-    for (const RodFaceDraw& face : send.faces) {
-        out.state(rodHeader(name, out.names(), send.kind, face.edgeSmoothing, split, grainTexture, width, height));
-        std::vector<Vertex>& strip = out.scratch();
-        for (const RodVertex& r : face.strip) strip.push_back(rodVertex(r));
-        out.strip(strip);
-    }
-}
-
 // The state of each send. The far faces
 // sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
 // the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
@@ -198,9 +150,7 @@ void emitCubes(DrawList& out, const std::vector<CubeDraw>& draws, int32_t width,
         } else {
             for (const RodFaceDraw& face : d.faces) {
                 out.state(cubeHeader(d.send, face.edgeSmoothing, width, height));
-                std::vector<Vertex>& strip = out.scratch();
-                for (const RodVertex& r : face.strip) strip.push_back(rodVertex(r));
-                out.strip(strip);
+                out.strip(face.strip);
             }
         }
     }
@@ -314,7 +264,7 @@ Frame Clock::frame(const FrameInputs& in) {
     rods.width = m_width;
     rods.height = m_height;
     rods.field = in.field;
-    const RodsFrame rodFrame = m_rods.frame(rods, camera.view, camera.screen);
+    const std::vector<DepthNode> rodList = m_rods.place(rods, camera.view);
 
     OrbInputs orbs;
     orbs.milliseconds = m_state.time.milliseconds;
@@ -341,30 +291,16 @@ Frame Clock::frame(const FrameInputs& in) {
     m_rods.rodTemplate().local = placed[kOrbCount - 1].local;
 
     // The rods, then the orbs 0 to 6, by the depth of their origin.
-    std::vector<DepthNode> list = rodFrame.list;
+    std::vector<DepthNode> list = rodList;
     for (int k = 0; k < kOrbCount; ++k) insertByDepth(list, {true, k, placed[static_cast<size_t>(k)].depthKey});
     for (const DepthNode& node : list) {
         if (node.orb) {
             Orbs::draw(out, m_orbs, orbs, node.index, placed[static_cast<size_t>(node.index)]);
             continue;
         }
-        const Rod& rod = rodFrame.rods[static_cast<size_t>(node.index)];
-        if (!rod.drawn) continue;
-        for (const RodSend& send : rod.sends) emitRodSend(out, out.names() ? "rod " + std::to_string(rod.record.number) : std::string(), send, !rod.pieces.empty(), 2, m_width, m_height);
+        m_rods.draw(out, node.index, camera.view, camera.screen);
     }
-    for (size_t pass = 0; pass < rodFrame.extraPasses.size(); ++pass) {
-        const std::string name = out.names() ? "extra pass " + std::to_string(pass) : std::string();
-        out.clear(label(out.names(), name, " clear"), TargetName::Work, {0, 0, 0, 0x80}, m_width, m_height);
-        for (const RodExtraDraw& draw : rodFrame.extraPasses[pass]) {
-            const std::string rod = out.names() ? name + " rod " + std::to_string(rodFrame.rods[draw.rod].record.number) : std::string();
-            emitRodSend(out, rod, draw.reflection, draw.split, draw.grainTexture, m_width, m_height);
-            emitRodSend(out, rod, draw.grain, draw.split, draw.grainTexture, m_width, m_height);
-        }
-        out.state({label(out.names(), name, " added to the frame"), TargetName::Display, PassTopology::Sprites,
-                 withState(fromTarget(TargetName::Work, false, m_width, m_height), BlendOp::Add, DepthTest::Always), false, false});
-        const float w = static_cast<float>(m_width), h = static_cast<float>(m_height);
-        out.sprite({0, 0, 0, 0.5f, 0.5f, 1, 0x80, 0x80, 0x80, 30}, {w, h, 0, w + 0.5f, h + 0.5f, 1, 0x80, 0x80, 0x80, 30});
-    }
+    for (int32_t pass = 0; pass < 2; ++pass) m_rods.drawExtra(out, pass);
 
     m_head.state().vignetteRamp = m_state.vignetteRamp;
     emitHead(out, m_head.overlay(head), m_width, m_height);

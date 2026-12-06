@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -11,6 +12,9 @@
 namespace scene {
 
 using Colour = std::array<int32_t, 4>;
+
+inline uint8_t byteOf(float value, float scale) { return static_cast<uint8_t>(std::lround(value * scale)); }
+inline uint32_t depthOf(float z) { return static_cast<uint32_t>(static_cast<int64_t>(z * 16.0f)) & 0xffffff; }
 
 struct DrawState {
     std::string name;

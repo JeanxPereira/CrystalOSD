@@ -4,11 +4,10 @@
 #include <filesystem>
 #include <vector>
 
+#include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
 
 namespace scene {
-
-using Colour = std::array<int32_t, 4>;
 
 // The rod's mesh: each face a triangle strip of four vertices.
 struct RodMesh {
@@ -71,59 +70,15 @@ struct RodTransform {
     std::vector<RodFace> faces;
 };
 
-enum class RodPiece { Whole, A, B };
-
-// Native units: x, y in pixels from the screen's top-left, z the depth (screen matrix units),
-// colour with 1.0 = the OSD's 0x80. Texel sends: u, v in texels of the source, q = 1.
-// Perspective sends: u, v, q are the S, T, Q the OSD computes (divide by q to sample).
-struct RodVertex {
-    float x = 0, y = 0, z = 0, u = 0, v = 0, q = 0;
-    float r = 0, g = 0, b = 0, a = 0;
-};
 struct RodFaceDraw {
-    int32_t face = 0;
-    RodPiece piece = RodPiece::Whole;
     bool edgeSmoothing = false;
-    std::array<RodVertex, 4> strip{};
+    std::array<Vertex, 4> strip{};
 };
 
 // The five sends of a rod and the two of an extra pass.
 enum class RodSendKind { RefractedFar, GrainSubtracted, GrainAdded, RefractedNearToFrame, RefractedNearToRefraction, Reflection, Grain };
-inline bool perspective(RodSendKind kind) {
-    return kind == RodSendKind::GrainSubtracted || kind == RodSendKind::GrainAdded || kind == RodSendKind::Grain;
-}
-struct RodSend {
-    RodSendKind kind = RodSendKind::RefractedFar;
-    std::vector<RodFaceDraw> faces;
-};
 
-struct RodPieceRecord {
-    RodPiece piece = RodPiece::A;
-    RodRecord record;
-    RodTransform transform;
-};
-
-struct Rod {
-    int32_t placement = 0;
-    RodRecord record;
-    float t = -1;
-    float key = 0;
-    Mat4 matrix{};
-    bool drawn = false;
-    RodTransform whole;
-    float cx = 0, cy = 0;
-    std::vector<RodPieceRecord> pieces;
-    std::vector<RodSend> sends;
-};
-
-// One rod in an extra pass; `grainTexture` is the clock texture the grain samples (2 or 3).
-struct RodExtraDraw {
-    size_t rod = 0;
-    bool split = false;
-    int32_t grainTexture = 2;
-    RodSend reflection;
-    RodSend grain;
-};
+Material rodMaterial(RodSendKind kind, bool edge, bool split, int32_t grainTexture, int32_t width, int32_t height);
 
 // The draw list: deepest first; a new node goes in
 // front of the first one that is not deeper than it.
@@ -138,19 +93,15 @@ inline void insertByDepth(std::vector<DepthNode>& list, const DepthNode& node) {
     list.insert(list.begin() + static_cast<std::ptrdiff_t>(at), node);
 }
 
-struct RodsFrame {
-    std::vector<DepthNode> list;
-    std::vector<Rod> rods;
-    std::array<std::vector<RodExtraDraw>, 2> extraPasses;
-};
-
 // The rods of a frame. The rod
 // template is state: it is written in place each frame and carried to the next.
 class Rods {
 public:
     Rods(RodMesh mesh, const RodRecord& rodTemplate);
 
-    RodsFrame frame(const RodsInput& input, const Mat4& view, const Mat4& screen);
+    std::vector<DepthNode> place(const RodsInput& input, const Mat4& view);
+    void draw(DrawList& out, int32_t index, const Mat4& view, const Mat4& screen);
+    void drawExtra(DrawList& out, int32_t pass);
 
     const RodRecord& rodTemplate() const { return m_template; }
     RodRecord& rodTemplate() { return m_template; }
@@ -161,8 +112,21 @@ public:
     static float depthKey(const Mat4& view, const Mat4& local) { return Matrix::apply(view, local[3])[2]; }
 
 private:
+    struct Placed {
+        RodRecord record;
+        float t = -1;
+        bool split = false;
+        RodTransform whole;
+        float cx = 0, cy = 0;
+        RodRecord a, b;
+        RodTransform pieceA, pieceB;
+    };
+
     RodMesh m_mesh;
     RodRecord m_template;
+    RodsInput m_input;
+    std::vector<DepthNode> m_list;
+    std::array<Placed, 12> m_placed;
 };
 
 }

@@ -67,7 +67,7 @@ void place(CubeState& c, int32_t index, int32_t position, float scale, int32_t s
 
 constexpr size_t kExpectedDraws = 96;
 
-struct Pass {
+struct CubePass {
     CubeState& c;
     const Mat4& view;
     const Mat4& screen;
@@ -94,7 +94,7 @@ struct Pass {
             const int32_t value = toInt(square * static_cast<float>(static_cast<double>(base)));
             return value < 0x100 ? value : 0xff;
         };
-        RodFaceDraw draw{face.index, RodPiece::Whole, true, {}};
+        RodFaceDraw draw{true, {}};
         for (size_t k = 0; k < 4; ++k) {
             draw.strip[k] = emit.position(face.vertices[k]);
             RodEmitters::paint(draw.strip[k], channel(rod.base[0]), channel(rod.base[1]), channel(rod.base[2]), 0x80);
@@ -104,10 +104,10 @@ struct Pass {
 
     // Black, one depth step nearer, alpha 0x20.
     RodFaceDraw depth(const RodFace& face) const {
-        RodFaceDraw draw{face.index, RodPiece::Whole, true, {}};
+        RodFaceDraw draw{true, {}};
         for (size_t k = 0; k < 4; ++k) {
             draw.strip[k] = emit.position(face.vertices[k]);
-            draw.strip[k].z = static_cast<float>(face.vertices[k].fixed[2] + 1) / 16.0f;
+            draw.strip[k].z = RodEmitters::depthOfFixed(face.vertices[k].fixed[2] + 1);
             RodEmitters::paint(draw.strip[k], 0, 0, 0, 0x20);
         }
         return draw;
@@ -115,7 +115,7 @@ struct Pass {
 
     // Black with the reflection's alpha; no edge smoothing above 0x40.
     RodFaceDraw alpha(const RodFace& face, int32_t value) const {
-        RodFaceDraw draw{face.index, RodPiece::Whole, !(value > 0x40), {}};
+        RodFaceDraw draw{!(value > 0x40), {}};
         for (size_t k = 0; k < 4; ++k) {
             draw.strip[k] = emit.position(face.vertices[k]);
             RodEmitters::paint(draw.strip[k], 0, 0, 0, value);
@@ -148,13 +148,13 @@ struct Pass {
         const auto bent = [&](CubeSend send, const std::vector<const RodFace*>& faces) {
             CubeDraw d = strips(send, "cube: refracted");
             d.faces.reserve(faces.size());
-            for (const RodFace* face : faces) d.faces.push_back(emit.refracted(*face, rod, cx, cy, 0, RodPiece::Whole));
+            for (const RodFace* face : faces) d.faces.push_back(emit.refracted(*face, rod, cx, cy, 0));
             push(std::move(d));
         };
         const auto grain = [&](CubeSend send, const std::vector<const RodFace*>& faces, float ds, float dt) {
             CubeDraw d = strips(send, "cube: grain");
             d.faces.reserve(faces.size());
-            for (const RodFace* face : faces) d.faces.push_back(emit.textured(*face, rod.textured, ds, dt, RodPiece::Whole));
+            for (const RodFace* face : faces) d.faces.push_back(emit.textured(*face, rod.textured, ds, dt));
             push(std::move(d));
         };
         bent(CubeSend::RefractedFar, far);
@@ -191,7 +191,7 @@ struct Pass {
         shade.faces.reserve(whole.faces.size());
         for (const RodFace& face : whole.faces) {
             if (face.flag == 0) continue;
-            reflection.faces.push_back(emit.reflected(face, rod.reflection, RodPiece::Whole, true));
+            reflection.faces.push_back(emit.reflected(face, rod.reflection, true));
             shade.faces.push_back(alpha(face, rod.reflection[3]));
         }
         push(std::move(reflection));
@@ -217,7 +217,7 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     input.width = in.width;
     input.height = in.height;
     input.field = in.field;
-    Pass pass{c, c.view, c.screen, m_mesh, input, RodEmitters{input}, out};
+    CubePass pass{c, c.view, c.screen, m_mesh, input, RodEmitters{input}, out};
     const int32_t w = in.width, h = in.height;
     const int32_t position = c.list.position;
     const int32_t whole = position / kStep, part = position % kStep;

@@ -18,9 +18,6 @@ int32_t imul(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uin
 
 int32_t faded(const Ramp& ramp, int32_t alpha) { return ramp.length == 0 ? 0 : (ramp.counter * alpha) / ramp.length; }
 
-uint8_t byteOf(float value, float scale) { return static_cast<uint8_t>(std::lround(value * scale)); }
-uint32_t depthOf(float z) { return static_cast<uint32_t>(static_cast<int64_t>(z * 16.0f)) & 0xffffff; }
-
 }
 
 // The orbit of orb k.
