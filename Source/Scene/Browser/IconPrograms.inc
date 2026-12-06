@@ -1,6 +1,5 @@
 // HDD OSD 0x002A6B10: the S=1 microprogram of the Browser's icon, 119 instructions, its upper and lower halves in order.
-template <class A>
-void IconVu<A>::program1(int32_t pc) {
+void IconVu::program1(int32_t pc) {
     bool taken = false;
     int32_t target = 0;
     switch (pc) {
@@ -153,8 +152,7 @@ L91:
 }
 
 // HDD OSD 0x002A6ED0: the S=2 microprogram of the Browser's icon, 135 instructions, its upper and lower halves in order.
-template <class A>
-void IconVu<A>::program2(int32_t pc) {
+void IconVu::program2(int32_t pc) {
     bool taken = false;
     int32_t target = 0;
     switch (pc) {
@@ -323,8 +321,7 @@ L107:
 }
 
 // HDD OSD 0x002A7310: the S=4 microprogram of the Browser's icon, 136 instructions, its upper and lower halves in order.
-template <class A>
-void IconVu<A>::program4(int32_t pc) {
+void IconVu::program4(int32_t pc) {
     bool taken = false;
     int32_t target = 0;
     switch (pc) {
@@ -494,8 +491,7 @@ L108:
 }
 
 // HDD OSD 0x002A7760: the S=6 microprogram of the Browser's icon, 123 instructions, its upper and lower halves in order.
-template <class A>
-void IconVu<A>::program6(int32_t pc) {
+void IconVu::program6(int32_t pc) {
     bool taken = false;
     int32_t target = 0;
     switch (pc) {
@@ -652,8 +648,7 @@ L95:
 }
 
 // HDD OSD 0x002A7B40: the S=8 microprogram of the Browser's icon, 123 instructions, its upper and lower halves in order.
-template <class A>
-void IconVu<A>::program8(int32_t pc) {
+void IconVu::program8(int32_t pc) {
     bool taken = false;
     int32_t target = 0;
     switch (pc) {

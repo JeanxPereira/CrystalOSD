@@ -24,7 +24,7 @@ struct CubeFace {
     std::array<float, 4> edge{};
 };
 
-// facts/opening.md 4.1: the work record func_00224EB8 and func_00224BC0 leave for a cube that is drawn (verify_opening_cubes_v2.mjs transform).
+// The work record func_00224EB8 and func_00224BC0 leave for a cube that is drawn.
 struct CubeWork {
     int32_t index = 0;
     Vec4 angles{};
@@ -34,7 +34,7 @@ struct CubeWork {
     std::array<CubeFace, 6> faces{};
 };
 
-// One row of the table of ten passes (facts/opening.md 4.1): `mode` is the row of the OSD's ALPHA table (4: (Cs - Cd) x As + Cd,
+// One row of the table of ten passes: `mode` is the row of the OSD's ALPHA table (4: (Cs - Cd) x As + Cd,
 // 5: Cs x As + Cd, 8: Cs x Ad + Cd), `fix` its fixed alpha; texture 0 stands for the frame buffer (pass 0) or the extra buffer (pass 5).
 struct CubePassSetup {
     bool away;
@@ -43,8 +43,7 @@ struct CubePassSetup {
 };
 const std::array<CubePassSetup, 10>& cubePassSetups();
 
-// facts/opening.md 4.1, InitLightsCubes 0x002209E0: five cubes, the same every run.
-template <class A>
+// Five cubes, the same every run.
 class Cubes {
 public:
     explicit Cubes(const ProgramImage& program);

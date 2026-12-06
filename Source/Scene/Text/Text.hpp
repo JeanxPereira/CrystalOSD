@@ -16,7 +16,7 @@
 
 namespace scene {
 
-// facts/text.md section 2: one entry of the glyph cache's list (most recently used first). `block` is the
+// One entry of the glyph cache's list (most recently used first). `block` is the
 // offset in the font file of the block the code's glyph is in, 0 for none.
 struct FontCacheEntry {
     int32_t code = 0, loaded = 0, cell = -1;
@@ -32,7 +32,7 @@ struct FontCache {
     uint32_t block = 0, memory = 0, texture = 0, table = 0;
 };
 
-// facts/text.md section 4: the program's font state at 0x003979B0 (Font_Set*, the escapes, updateTransMatrix).
+// The program's font state at 0x003979B0 (Font_Set*, the escapes, updateTransMatrix).
 struct FontState {
     int32_t lineHeight = 0, fixed = 0, percent = 0, pitch = 0, decoration = 0, clip = 0, blank = 0, ascent = 0, dirty = 0;
     float tv = 0, ratio = 0;
@@ -41,8 +41,7 @@ struct FontState {
     Mat4 matrix{};
 };
 
-// What the alpha rules of the date, time and button hint read (References/scripts/verify_text2.mjs dateAlpha and
-// panelsOf; HDD OSD 1.10U addresses). The menus' code writes them; on the clock screen they stand still.
+// What the alpha rules of the date, time and button hint read. The menus' code writes them; on the clock screen they stand still.
 struct TextRamps {
     Ramp config;          // D_002B2E04
     Ramp mainMenu;        // D_002B2E78
@@ -91,7 +90,7 @@ struct TextFrameInputs {
     std::optional<TextRamps> ramps;
 };
 
-// A glyph: the twelve-vertex fan (facts/text.md section 3) in native units (pixels without the field's half line,
+// A glyph: the twelve-vertex fan in native units (pixels without the field's half line,
 // S T Q, the RGBAQ bytes) and the region clamp of its cell.
 struct GlyphVertex {
     float x = 0, y = 0;
@@ -125,7 +124,7 @@ struct TextFrame {
     GlyphCache glyphs;
 };
 
-// facts/text.md section 5: what the pages' strings read: the main menu, System Configuration's list and entries, the
+// What the pages' strings read: the main menu, System Configuration's list and entries, the
 // crossfade (R4), the configuration items (the clock's value) and the ramps of the alpha rules.
 struct PagesInputs {
     MainMenu mainMenu;
@@ -156,10 +155,9 @@ TextRamps textRampsOf(const MenusState& menus, const TextRamps& constants);
 MenusState menusAtPages(const MenusState& before, const MenusState& after);
 PagesInputs pagesOf(const MenusState& menus, const ClockState& clock, const ConfigItems& items, const TextRamps& ramps, int32_t width, int32_t height);
 
-// facts/text.md: the date and time (func_00226300) and the button hint (func_002269E0) of the clock screen, through
+// The date and time (func_00226300) and the button hint (func_002269E0) of the clock screen, through
 // the program's font code (Font_PutsPackets 0x00213BA8, fontFilter 0x00212D78) and the library's
 // (_scePFont_Putc 0x00291858), the cache carried from string to string and frame to frame.
-template <class A>
 class Text {
 public:
     Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, const TextInputs& inputs);
@@ -234,10 +232,8 @@ private:
     std::array<int32_t, 4> m_panel8{1, 1, 1, 1};
 };
 
-extern template class Text<EeArithmetic>;
-extern template class Text<NativeArithmetic>;
 
-// The cache's texture as the GS samples it (facts/text.md sections 1 and 2): each cell's picture one texel in from its
+// The cache's texture as the GS samples it: each cell's picture one texel in from its
 // corner, through its block's colour table (the GS looks the colour up before it filters); the rest clear.
 // 2^logWidth x 2^logHeight texels, R G B A.
 std::vector<uint8_t> glyphCacheImage(const Font& font, const GlyphCache& cache);

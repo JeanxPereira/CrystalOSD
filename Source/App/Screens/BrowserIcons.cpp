@@ -9,7 +9,7 @@ namespace {
 
 using namespace scene;
 using namespace scene::browser;
-using V = opening::Vu0<NativeArithmetic>;
+using V = opening::Vu0;
 
 constexpr uint32_t kDirections = 0x002BD7B0, kColours = 0x002BD810, kAmbient = 0x002BD870;
 constexpr uint32_t kItemAngle = 0x0036FEA4;
@@ -35,7 +35,7 @@ BrowserIcons::BrowserIcons(std::shared_ptr<const ProgramImage> program, std::sha
     : m_program(std::move(program)), m_image(std::move(image)), m_pal(pal), m_tables(loadTables(*m_program)) {
     IconCamera camera;
     camera.pal = pal;
-    m_vp = IconDraw<NativeArithmetic>::viewProjection(camera);
+    m_vp = IconDraw::viewProjection(camera);
     m_saveAngles = {m_program->single(kItemAngle), 0.0f, 0.0f};
     for (int32_t slot = 0; slot < kDeviceSlots; ++slot) {
         const assets::Ico& ico = m_image->icons[static_cast<size_t>(slot)];
@@ -54,7 +54,7 @@ IconSlotData BrowserIcons::slotData(const assets::Ico& ico) const {
     IconSlotData out;
     out.shapes = ico.shapes;
     out.headerFloat = asFloat(ico.headerFloatBits);
-    out.box = IconDraw<NativeArithmetic>::box(ico.positions);
+    out.box = IconDraw::box(ico.positions);
     out.textured = ico.hasTexture();
     if (!ico.tracks.empty()) {
         const assets::IcoTrack& track = ico.tracks.front();
@@ -103,14 +103,14 @@ BrowserIcons::Pose BrowserIcons::pose(float x, float y, const std::array<float, 
 void BrowserIcons::drawSlot(Frame& frame, int32_t slot, float x, float y, const std::array<float, 3>& angles, const PageLayout& layout, int32_t mode, int32_t device, int32_t stamp, float scale) {
     Pose p = pose(x, y, angles, layout, mode, stamp, scale);
     const IconGlobals globals;
-    const IconWorld world = IconDraw<NativeArithmetic>::itemWorld(p.item, p.root, globals);
+    const IconWorld world = IconDraw::itemWorld(p.item, p.root, globals);
     if (!world.near) return;
     IconDrawCall call;
     call.world = world.world;
     call.vp = m_vp;
     call.counter = static_cast<int32_t>(m_counter);
     call.stamp = p.item.stamp;
-    call.lights = world.lightArgument ? IconDraw<NativeArithmetic>::itemLights(*world.lightArgument, m_tables) : IconDraw<NativeArithmetic>::rowLights(device, m_tables);
+    call.lights = world.lightArgument ? IconDraw::itemLights(*world.lightArgument, m_tables) : IconDraw::rowLights(device, m_tables);
     m_renderer.draw(frame, slot, call);
 }
 
@@ -118,14 +118,14 @@ void BrowserIcons::drawSlot(Frame& frame, int32_t slot, float x, float y, const 
 // stamp when 40.0 < root.z; root.z is the page's depth, the layout's d8.
 void BrowserIcons::drawHeader(Frame& frame, const DeviceIcon& icon, const PageLayout& layout, int32_t device) {
     IconItem item = icon.item;
-    const IconWorld world = IconDraw<NativeArithmetic>::headerWorld(item, layout.d8, IconGlobals{});
+    const IconWorld world = IconDraw::headerWorld(item, layout.d8, IconGlobals{});
     if (!world.near) return;
     IconDrawCall call;
     call.world = world.world;
-    call.vp = IconDraw<NativeArithmetic>::headerView(item.mode, false, m_pal, m_vp);
+    call.vp = IconDraw::headerView(item.mode, false, m_pal, m_vp);
     call.counter = static_cast<int32_t>(m_counter);
     call.stamp = item.stamp;
-    call.lights = world.lightArgument ? IconDraw<NativeArithmetic>::itemLights(*world.lightArgument, m_tables) : IconDraw<NativeArithmetic>::rowLights(device, m_tables);
+    call.lights = world.lightArgument ? IconDraw::itemLights(*world.lightArgument, m_tables) : IconDraw::rowLights(device, m_tables);
     m_renderer.draw(frame, icon.ico, call);
 }
 
@@ -138,7 +138,7 @@ void BrowserIcons::drawDevice(Frame& frame, const DeviceIcon& icon, const PageLa
 // HDD OSD 0x00257860: the item's scale is the transition's, then, until its appear counter (record +0xAC) reaches its cap, the
 // counter times 0.0625 (NTSC) or over 14 (PAL).
 static float appearScale(const SaveItem& item) {
-    return Transition<NativeArithmetic>::appear(item.transition, item.appear, item.appearFull == 14);
+    return Transition::appear(item.transition, item.appear, item.appearFull == 14);
 }
 
 // HDD OSD 0x0023E368 and 0x0023F970: the card file "mc%d:<save>/<icon file>" through the 44-slot table, a hit starting no

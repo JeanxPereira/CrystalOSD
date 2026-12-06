@@ -3,7 +3,7 @@
 
 namespace scene {
 
-// The clock's ramp record (References/model/clock_math.mjs tickRamp; facts/clock-state.md).
+// The clock's ramp record.
 struct Ramp {
     int32_t length = 0;
     int32_t counter = 0;

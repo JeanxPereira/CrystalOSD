@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Sound.hpp"
 #include "Scene/Browser/Dialog.hpp"
 
@@ -51,7 +51,6 @@ struct ErrorStatus {
     int32_t dvd = 0, hdd = 0;
 };
 
-template <class A>
 class Shell {
 public:
     Shell(const Slots& slots, bool pal);

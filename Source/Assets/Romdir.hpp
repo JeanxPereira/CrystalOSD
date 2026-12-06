@@ -8,7 +8,6 @@
 namespace assets {
 
 // romdir_get_offset and romdir_search_entry (HDD OSD 1.10U 0x0020E418 / 0x0020E4B0), ported from
-// References/model/sound_data.mjs romdirStart and romdirEntries.
 struct RomdirEntry {
     std::string name;
     uint32_t size = 0;

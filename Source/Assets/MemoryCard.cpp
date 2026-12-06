@@ -61,7 +61,7 @@ uint8_t columnMask(uint8_t b) {
     return uint8_t(c1 | (c3 << 1) | (c5 << 2) | (c0 << 4) | (c2 << 5) | (c4 << 6));
 }
 
-// tools/mc/ecc.mjs: per 128-byte chunk a column parity and two line parities, started at 0x77, 0x7F, 0x7F.
+// Per 128-byte chunk a column parity and two line parities, started at 0x77, 0x7F, 0x7F.
 std::array<uint8_t, 12> eccOf(const uint8_t* page) {
     std::array<uint8_t, 12> out{};
     for (size_t chunk = 0; chunk < 4; ++chunk) {

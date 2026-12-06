@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "Scene/Browser/DetailDraw.hpp"
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Program/ProgramImage.hpp"
 #include "Scene/Text/Text.hpp"
@@ -44,10 +44,9 @@ struct ChromeState {
     bool videoSwap = true;
 };
 
-template <class A>
 class Chrome {
 public:
-    Chrome(std::shared_ptr<const ProgramImage> program, Text<A>& text);
+    Chrome(std::shared_ptr<const ProgramImage> program, Text& text);
     void background(Frame& frame, const ChromeState& state);
     void overlay(Frame& frame, const ChromeState& state);
     DetailText detail(Frame& frame, const ChromeState& state, const DetailPage& page, const DetailView& view, const DetailConstants& constants);
@@ -59,10 +58,8 @@ private:
     void saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text);
 
     std::shared_ptr<const ProgramImage> m_program;
-    Text<A>& m_text;
+    Text& m_text;
 };
 
-extern template class Chrome<EeArithmetic>;
-extern template class Chrome<NativeArithmetic>;
 
 }

@@ -29,10 +29,9 @@ TowerMatrices towerMatrices(const Matrices& m) {
 
 }
 
-template <class A>
-Opening<A>::Opening(const BootOptions& options, std::shared_ptr<const ProgramImage> program)
+Opening::Opening(const BootOptions& options, std::shared_ptr<const ProgramImage> program)
     : m_options(options),
-      m_timeline(options, Timeline<A>::initialState(1)),
+      m_timeline(options, Timeline::initialState(1)),
       m_towers(options.history.value_or(History{}), *program),
       m_lights(options.lightsPhase.value_or(drawnPhase())),
       m_cubes(*program) {
@@ -43,13 +42,11 @@ Opening<A>::Opening(const BootOptions& options, std::shared_ptr<const ProgramIma
     if (!options.coldStart) m_step.matrices = Matrices{};
 }
 
-template <class A>
-uint32_t Opening<A>::randState() const {
+uint32_t Opening::randState() const {
     return advanceRand(kElfRandSeed, m_randCalls);
 }
 
-template <class A>
-void Opening<A>::advance() {
+void Opening::advance() {
     m_counter = m_timeline.state().counter;
     m_step = m_timeline.step(m_options.disc.later);
     m_camera = m_timeline.state().camera;
@@ -65,15 +62,13 @@ void Opening<A>::advance() {
 
 // opening_thread_set_vars_2 0x0021AE78 (jal 0x0021ABF0, before OpeningInit): module 4 queues 0x6150 then 0x6140 on the ring temporaries;
 // module 1 queues 0x6140, 0 with the registers it was entered with (measured 0 and 0).
-template <class A>
-std::vector<SoundCommand> Opening<A>::startCommands() const {
+std::vector<SoundCommand> Opening::startCommands() const {
     if (m_options.module == 4) return {{0x6150, 2, 0, 0}, {0x6140, 6, 0, 0, true, true}};
     if (m_options.module == 1) return {{0x6140, 0, 0, 0}};
     return {};
 }
 
-template <class A>
-Frame Opening<A>::frame(int32_t displayIndex, int32_t field) {
+Frame Opening::frame(int32_t displayIndex, int32_t field) {
     if (m_ended) throw std::logic_error("the opening has ended");
     Frame out;
     out.field = field;
@@ -93,12 +88,12 @@ Frame Opening<A>::frame(int32_t displayIndex, int32_t field) {
     flat.fillSprites = counter < 2 && m_options.coldStart ? 1 : 2;
 
     std::vector<Pass>& passes = out.passes;
-    Flat<A>::scissor(flat, passes);
+    Flat::scissor(flat, passes);
     const size_t towers = passes.size();
     m_towers.draw(counter, towerMatrices(m), m_camera, passes);
     for (size_t i = towers; i < passes.size(); ++i) passes[i].scissor = kProcessScissor;
-    Flat<A>::ghost(flat, passes);
-    Flat<A>::copyToStore(flat, passes);
+    Flat::ghost(flat, passes);
+    Flat::copyToStore(flat, passes);
     m_fog.draw(m.worldToScreen, passes);
     m_work.clear();
     if (m_camera[2] < kNearEnough) {
@@ -106,10 +101,10 @@ Frame Opening<A>::frame(int32_t displayIndex, int32_t field) {
         m_randCalls += kRandCallsPerQuad * static_cast<uint32_t>(m_lights.stats().quadsDrawn);
         m_cubes.draw(m, m_camera, passes, &m_work, counter & 1);
     }
-    if (m_step.blurLevel > 0) Flat<A>::blur(flat, passes);
-    if (m_step.fadeAlpha >= 0) Flat<A>::fade(flat, passes);
-    if (m_step.logoAlpha >= 0) Flat<A>::logo(flat, passes);
-    Flat<A>::bars(flat, passes);
+    if (m_step.blurLevel > 0) Flat::blur(flat, passes);
+    if (m_step.fadeAlpha >= 0) Flat::fade(flat, passes);
+    if (m_step.logoAlpha >= 0) Flat::logo(flat, passes);
+    Flat::bars(flat, passes);
 
     m_sounds = m_step.sounds;
     m_commands.clear();
@@ -122,9 +117,5 @@ Frame Opening<A>::frame(int32_t displayIndex, int32_t field) {
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Opening<EeArithmetic>;
-#endif
-template class Opening<NativeArithmetic>;
 
 }

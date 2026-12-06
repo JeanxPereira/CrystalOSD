@@ -22,7 +22,7 @@ struct TubeConstants {
     float near = 0, turn = 0, scroll = 0, ripple = 0, scrollEnd = 0, turnEnd = 0, far = 0, radius = 0;
 };
 
-// The head's own state: what facts/clock-frame-rest.md says the head, overlay, bars and column keep between frames.
+// The head's own state: what the head, overlay, bars and column keep between frames.
 struct HeadState {
     Ramp greyRamp;
     std::array<int32_t, 3> greys{};
@@ -77,10 +77,9 @@ struct HeadDraw {
 // The two packets of a rectangle record (HDD func_00233770), as FrameHead draws them.
 HeadDraw headRectangle(const Rect& record, int32_t width, int32_t height, Part part);
 
-// facts/clock-frame-rest.md: head (background, blur trips, copies, tint), overlay, trips after the rods,
+// Head (background, blur trips, copies, tint), overlay, trips after the rods,
 // bars, column. Call order of a frame: head, [rods], overlay, tripsAfter, [pages], bars, column.
 // The display is cleared with inputs.clearColour before the head's draws.
-template <class A>
 class FrameHead {
 public:
     explicit FrameHead(const HeadState& state) : m_state(state) {}

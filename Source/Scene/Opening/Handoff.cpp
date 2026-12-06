@@ -8,7 +8,6 @@ constexpr int32_t kOpeningModule = 1;
 
 }
 
-// facts/opening.md section 8, verify_opening3_handoff.mjs verify() and byDisc()
 HandOff decide(const HandOffInputs& in) {
     if (in.clockForced && !in.hddReady && in.hddExec != 1) return {2, -1, true};
 

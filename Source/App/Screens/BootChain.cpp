@@ -36,7 +36,7 @@ void BootChain::blank() {
     m_frame.displayIndex = m_display;
     m_frame.textureSet = scene::TextureSet::Opening;
     m_frame.depthBits = 24;
-    scene::opening::Flat<scene::NativeArithmetic>::scissor(m_frame.passes);
+    scene::opening::Flat::scissor(m_frame.passes);
     m_display ^= 1;
 }
 

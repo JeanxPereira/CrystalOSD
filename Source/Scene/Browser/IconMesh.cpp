@@ -1,6 +1,6 @@
 #include "Scene/Browser/IconMesh.hpp"
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 
 namespace scene::browser {
 

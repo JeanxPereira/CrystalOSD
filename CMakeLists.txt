@@ -120,45 +120,64 @@ target_link_libraries(ClockVma PUBLIC VulkanMemoryAllocator Vulkan::Vulkan)
 add_library(ClockStb STATIC Source/Core/StbImage.cpp)
 target_include_directories(ClockStb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty)
 
-add_library(ClockScene STATIC Source/Scene/Math/Arithmetic.cpp Source/Scene/Clock/ClockState.cpp Source/Scene/Clock/Camera.cpp
-    Source/Scene/Clock/FrameHead.cpp Source/Scene/Clock/Orbs.cpp Source/Scene/Clock/Rods.cpp Source/Scene/Clock/Clock.cpp Source/Scene/Text/Font.cpp Source/Scene/Program/ProgramImage.cpp Source/Scene/Text/Text.cpp
-    Source/Scene/Clock/ClockDate.cpp Source/Scene/Clock/ConsoleClock.cpp Source/Scene/Menus/Menus.cpp Source/Scene/Menus/Cubes.cpp)
-target_include_directories(ClockScene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_link_libraries(ClockScene PRIVATE nlohmann_json::nlohmann_json)
-target_compile_options(ClockScene PRIVATE -ffp-model=strict -ffp-contract=off)
-
-add_library(SceneInputs STATIC Source/Scene/SceneInputs.cpp)
-target_include_directories(SceneInputs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_link_libraries(SceneInputs PUBLIC nlohmann_json::nlohmann_json)
-
-# The app's scene: the same sources with NativeArithmetic only. EeArithmetic's functions are defined in
-# Arithmetic.cpp alone, which this library leaves out, so any use of them in the app fails to link.
-add_library(ClockSceneNative STATIC Source/Scene/Clock/ClockState.cpp Source/Scene/Clock/Camera.cpp Source/Scene/Clock/FrameHead.cpp Source/Scene/Clock/Orbs.cpp Source/Scene/Clock/Rods.cpp Source/Scene/Clock/Clock.cpp
-    Source/Scene/Text/Font.cpp Source/Scene/Program/ProgramImage.cpp Source/Scene/Text/Text.cpp Source/Scene/Clock/ClockDate.cpp Source/Scene/Clock/ConsoleClock.cpp Source/Scene/Menus/Menus.cpp Source/Scene/Menus/Cubes.cpp)
-target_include_directories(ClockSceneNative PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_compile_definitions(ClockSceneNative PRIVATE SCENE_NATIVE_ONLY)
-target_link_libraries(ClockSceneNative PRIVATE nlohmann_json::nlohmann_json)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdRamps.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdTime.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdCamera.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdFont.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdState.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdConfig.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Cold/ColdStart.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdRamps.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdTime.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdCamera.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdFont.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdState.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdConfig.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Cold/ColdStart.cpp)
-target_sources(ClockScene PRIVATE Source/Scene/Browser/Shell.cpp Source/Scene/Browser/Dialog.cpp Source/Scene/Browser/Chrome.cpp Source/Scene/Browser/Devices.cpp Source/Scene/Browser/Flare.cpp Source/Scene/Browser/Transition.cpp Source/Scene/Browser/Saves.cpp Source/Scene/Browser/Detail.cpp Source/Scene/Browser/DetailDraw.cpp Source/Scene/Browser/DetailInput.cpp Source/Scene/Browser/DetailOptions.cpp Source/Scene/Browser/IconSlots.cpp Source/Scene/Browser/IconDraw.cpp Source/Scene/Browser/IconVu.cpp Source/Scene/Browser/IconMesh.cpp Source/Scene/Browser/IconRender.cpp)
-target_sources(ClockSceneNative PRIVATE Source/Scene/Browser/Shell.cpp Source/Scene/Browser/Dialog.cpp Source/Scene/Browser/Chrome.cpp Source/Scene/Browser/Devices.cpp Source/Scene/Browser/Flare.cpp Source/Scene/Browser/Transition.cpp Source/Scene/Browser/Saves.cpp Source/Scene/Browser/Detail.cpp Source/Scene/Browser/DetailDraw.cpp Source/Scene/Browser/DetailInput.cpp Source/Scene/Browser/DetailOptions.cpp Source/Scene/Browser/IconSlots.cpp Source/Scene/Browser/IconDraw.cpp Source/Scene/Browser/IconVu.cpp Source/Scene/Browser/IconMesh.cpp Source/Scene/Browser/IconRender.cpp)
+set(SCENE_STRICT_SOURCES
+    Source/Scene/Opening/Cubes.cpp
+    Source/Scene/Opening/Flat.cpp
+    Source/Scene/Opening/Fog.cpp
+    Source/Scene/Opening/Handoff.cpp
+    Source/Scene/Opening/Lights.cpp
+    Source/Scene/Opening/Opening.cpp
+    Source/Scene/Opening/Timeline.cpp
+    Source/Scene/Opening/TowerVu1.cpp
+    Source/Scene/Opening/Towers.cpp
+)
+add_library(Scene STATIC
+    Source/Scene/Browser/Chrome.cpp
+    Source/Scene/Browser/Detail.cpp
+    Source/Scene/Browser/DetailDraw.cpp
+    Source/Scene/Browser/DetailInput.cpp
+    Source/Scene/Browser/DetailOptions.cpp
+    Source/Scene/Browser/Devices.cpp
+    Source/Scene/Browser/Dialog.cpp
+    Source/Scene/Browser/Flare.cpp
+    Source/Scene/Browser/IconDraw.cpp
+    Source/Scene/Browser/IconMesh.cpp
+    Source/Scene/Browser/IconRender.cpp
+    Source/Scene/Browser/IconSlots.cpp
+    Source/Scene/Browser/IconVu.cpp
+    Source/Scene/Browser/Saves.cpp
+    Source/Scene/Browser/Shell.cpp
+    Source/Scene/Browser/Transition.cpp
+    Source/Scene/Clock/Camera.cpp
+    Source/Scene/Clock/Clock.cpp
+    Source/Scene/Clock/ClockDate.cpp
+    Source/Scene/Clock/ClockState.cpp
+    Source/Scene/Clock/ConsoleClock.cpp
+    Source/Scene/Clock/FrameHead.cpp
+    Source/Scene/Clock/Orbs.cpp
+    Source/Scene/Clock/Rods.cpp
+    Source/Scene/Cold/ColdCamera.cpp
+    Source/Scene/Cold/ColdConfig.cpp
+    Source/Scene/Cold/ColdFont.cpp
+    Source/Scene/Cold/ColdRamps.cpp
+    Source/Scene/Cold/ColdStart.cpp
+    Source/Scene/Cold/ColdState.cpp
+    Source/Scene/Cold/ColdTime.cpp
+    Source/Scene/Menus/Cubes.cpp
+    Source/Scene/Menus/Menus.cpp
+    Source/Scene/Program/ProgramImage.cpp
+    Source/Scene/Text/Font.cpp
+    Source/Scene/Text/Text.cpp
+    ${SCENE_STRICT_SOURCES}
+)
+target_include_directories(Scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+target_link_libraries(Scene PRIVATE nlohmann_json::nlohmann_json)
+set_source_files_properties(${SCENE_STRICT_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-model=strict;-ffp-contract=off")
 
 add_library(ClockRender STATIC Source/Render/Device.cpp Source/Render/NativeRenderer.cpp)
 add_dependencies(ClockRender Shaders)
 target_include_directories(ClockRender PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_link_libraries(ClockRender PUBLIC ClockVma ClockStb vk-bootstrap VulkanMemoryAllocator Vulkan::Vulkan SDL3::SDL3 ClockSceneNative)
+target_link_libraries(ClockRender PUBLIC ClockVma ClockStb vk-bootstrap VulkanMemoryAllocator Vulkan::Vulkan SDL3::SDL3 Scene)
 
 # The clock's assets from the console's own resource files (Source/Assets: no Vulkan), and their decoded cache.
 add_library(ClockAssets STATIC Source/Assets/Bytes.cpp Source/Assets/Expand.cpp Source/Assets/Romdir.cpp Source/Assets/ElfImage.cpp Source/Assets/ImageCipher.cpp
@@ -172,26 +191,18 @@ add_library(HostInputs STATIC Source/App/Host/HostInputs.cpp Source/App/Host/Set
 target_include_directories(HostInputs PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 target_link_libraries(HostInputs PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(ClockInput PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_link_libraries(ClockInput PUBLIC SDL3::SDL3 ClockScene)
+target_link_libraries(ClockInput PUBLIC SDL3::SDL3 Scene)
 
 add_library(ClockScreen STATIC Source/App/Screens/ClockScreen.cpp)
 target_include_directories(ClockScreen PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_link_libraries(ClockScreen PUBLIC ClockSceneNative)
-
-# The app's opening: the same sources with NativeArithmetic only, linked into CrystalOSD.
-add_library(OpeningSceneNative STATIC Source/Scene/Opening/Timeline.cpp Source/Scene/Opening/Cubes.cpp Source/Scene/Opening/Fog.cpp Source/Scene/Opening/Lights.cpp Source/Scene/Opening/Flat.cpp
-    Source/Scene/Opening/Handoff.cpp Source/Scene/Opening/Opening.cpp Source/Scene/Opening/Towers.cpp Source/Scene/Opening/TowerVu1.cpp)
-target_include_directories(OpeningSceneNative PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_compile_definitions(OpeningSceneNative PRIVATE SCENE_NATIVE_ONLY)
-target_link_libraries(OpeningSceneNative PUBLIC ClockSceneNative)
-target_compile_options(OpeningSceneNative PRIVATE -ffp-model=strict -ffp-contract=off)
+target_link_libraries(ClockScreen PUBLIC Scene)
 
 add_library(BootScreens STATIC Source/App/Screens/OpeningScreen.cpp Source/App/Screens/BootChain.cpp Source/App/Screens/BrowserScreen.cpp Source/App/Screens/BrowserSaves.cpp Source/App/Screens/BrowserIcons.cpp)
-target_link_libraries(BootScreens PUBLIC OpeningSceneNative ClockScreen HostInputs ClockAssets)
+target_link_libraries(BootScreens PUBLIC Scene ClockScreen HostInputs ClockAssets)
 
 if(NOT CLOCK_BUILD_TESTS)
 add_executable(CrystalOSD Source/App/Main.cpp Source/App/Golden/Golden.cpp Source/App/Golden/GoldenScenario.cpp Source/App/Debug/DebugPanel.cpp Source/App/Debug/Png.cpp Source/App/Debug/Profile.cpp Source/App/ClockAssets.cpp)
-target_link_libraries(CrystalOSD PRIVATE ClockRender ClockSceneNative ImGui ClockAssets ClockInput BootScreens HostInputs ClockAudioLive)
+target_link_libraries(CrystalOSD PRIVATE ClockRender Scene ImGui ClockAssets ClockInput BootScreens HostInputs ClockAudioLive)
 target_compile_definitions(CrystalOSD PRIVATE
     CLOCK_SHADERS="${CLOCK_BIN_DIR}/shaders" CLOCK_SCREENSHOTS="${CMAKE_SOURCE_DIR}/out/screenshots")
 add_custom_command(TARGET CrystalOSD POST_BUILD

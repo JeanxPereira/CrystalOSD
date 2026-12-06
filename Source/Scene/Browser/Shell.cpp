@@ -35,20 +35,17 @@ int fadeStep(FadeWords& fade) {
 
 }
 
-template <class A>
-Shell<A>::Shell(const Slots& slots, bool pal) : m_slots(slots), m_pal(pal) {
+Shell::Shell(const Slots& slots, bool pal) : m_slots(slots), m_pal(pal) {
     fadeStart(m_fade, 2, kFadeLength(pal));
     m_status = {1, 0};
     m_dialog.open(0);
 }
 
-template <class A>
-bool Shell<A>::inputOpen(const ShellInput& in) const {
+bool Shell::inputOpen(const ShellInput& in) const {
     return m_leave == 0 && in.discState == 0 && !m_dialog.active();
 }
 
-template <class A>
-ShellOutput Shell<A>::step(const ShellInput& in) {
+ShellOutput Shell::step(const ShellInput& in) {
     ShellOutput out;
     if (m_spdifPending) {
         m_spdifPending = false;
@@ -125,9 +122,5 @@ void rootSounds(const RootSoundInput& s, std::vector<SoundCommand>& out) {
     }
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Shell<EeArithmetic>;
-#endif
-template class Shell<NativeArithmetic>;
 
 }

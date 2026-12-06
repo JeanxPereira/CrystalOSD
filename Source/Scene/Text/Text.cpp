@@ -12,8 +12,7 @@ namespace scene {
 
 namespace {
 
-// HDD OSD 1.10U data the text reads, by EE address (facts/text.md sections 4 and 5; disassembly in
-// HDD OSD 1.10U disassembly: func_00226300, do_format_date, do_format_time, draw_button_panel_hkdosd_p4_tgt, DrawIcon).
+// The program data the text reads, by its address in hddosd.elf.
 constexpr uint32_t kLanguageTables = 0x002ad200;                 // langtblptrs: one string table per language
 constexpr uint32_t kEscapeColours = 0x00348b20;                  // the escape c's colours, three words each
 constexpr uint32_t kDateNone[3] = {0x00360d00, 0x00360d38, 0x00360d38};  // aP0P00P0P00P0P0, _0: a negative year
@@ -114,8 +113,7 @@ std::string format(const std::string& pattern, const std::vector<std::string>& t
 }
 
 // What the program's filter hands the library for one character (fontFilterPutc 0x00212A20).
-template <class A>
-struct Text<A>::Character {
+struct Text::Character {
     int32_t code = 0;
     Vec4 locate{};
     std::array<float, 4> colour{};
@@ -123,8 +121,7 @@ struct Text<A>::Character {
     bool fresh = false;
 };
 
-template <class A>
-Text<A>::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, const TextInputs& inputs)
+Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, const TextInputs& inputs)
     : m_fontFile(std::move(font)), m_program(std::move(program)), m_cache(inputs.cache), m_font(inputs.font), m_ramps(inputs.ramps), m_settings(inputs.settings) {
     if (!m_fontFile || !m_program) throw std::runtime_error("text: no font or program");
     // The library's context is read from the capture (scene.json's input.font); without it there is no cache to draw from.
@@ -151,54 +148,47 @@ Text<A>::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramIma
 }
 
 // func_002132B8: the size, times the width in percent when one is set.
-template <class A>
-float Text<A>::scaleX(const FontState& s) const {
-    return s.percent ? A::div(A::mul(s.ratio, static_cast<float>(s.percent)), 100.0f) : s.ratio;
+float Text::scaleX(const FontState& s) const {
+    return s.percent ? s.ratio * static_cast<float>(s.percent) / 100.0f : s.ratio;
 }
 
 // updateTransMatrix (0x00213380): diag(x, x tv, 1, 1) moved by (pitch x, ascent 0.7 tv size), when the size changed.
-template <class A>
-void Text<A>::updateMatrix(FontState& s) const {
+void Text::updateMatrix(FontState& s) const {
     if (!s.dirty) return;
     s.dirty = 0;
     const float x = scaleX(s);
-    s.matrix = {{{x, 0, 0, 0}, {0, A::mul(x, s.tv), 0, 0}, {0, 0, 1, 0},
-                 {A::mul(static_cast<float>(s.pitch), x), A::mul(A::mul(A::mul(static_cast<float>(s.ascent), asFloat(0x3f333333)), s.tv), s.ratio), 0, 1}}};
+    s.matrix = {{{x, 0, 0, 0}, {0, x * s.tv, 0, 0}, {0, 0, 1, 0},
+                 {static_cast<float>(s.pitch) * x, static_cast<float>(s.ascent) * asFloat(0x3f333333) * s.tv * s.ratio, 0, 1}}};
 }
 
 // Font_SetRatio (0x002127B8): the size, and the matrix marked to be made again.
-template <class A>
-void Text<A>::setRatio(float ratio) {
+void Text::setRatio(float ratio) {
     m_font.ratio = ratio;
     m_font.dirty = 1;
 }
 
 // Font_SetColor: each int times 1/128.
-template <class A>
-void Text<A>::setColour(int32_t r, int32_t g, int32_t b, int32_t a) {
+void Text::setColour(int32_t r, int32_t g, int32_t b, int32_t a) {
     const float step = asFloat(0x3c000000);
-    m_font.colour = {A::mul(static_cast<float>(r), step), A::mul(static_cast<float>(g), step), A::mul(static_cast<float>(b), step), A::mul(static_cast<float>(a), step)};
+    m_font.colour = {static_cast<float>(r) * step, static_cast<float>(g) * step, static_cast<float>(b) * step, static_cast<float>(a) * step};
 }
 
-template <class A>
-void Text<A>::setLocate(int32_t x, int32_t y) {
+void Text::setLocate(int32_t x, int32_t y) {
     m_font.locate = {static_cast<float>(x), static_cast<float>(y)};
 }
 
 // config_get_osd_language (0x00203DD8) with get_vidmode_with_fallback: the layout row of the hints.
-template <class A>
-int32_t Text<A>::language() const {
+int32_t Text::language() const {
     const int32_t field = static_cast<int32_t>((m_settings.settingsWord >> 4) & 0x1f);
     if (m_settings.videoMode <= 0) return field == 1 ? 1 : 0;
     if (field == 0 || field >= 8) return 1;
     return field;
 }
 
-// References/model/clock_text.mjs putString with verify_text2.mjs stringOf: one string through Font_PutsPackets
+// One string through Font_PutsPackets
 // (0x00213BA8) or calcDrawArea (0x00213D38), the library asked for each character in turn. Returns the farthest the pen
 // went (x), which is what a measurement gives.
-template <class A>
-float Text<A>::putString(const std::string& text, bool measuring, TextFrame& out) {
+float Text::putString(const std::string& text, bool measuring, TextFrame& out) {
     out.strings.push_back({text, measuring, m_font});
     FontState& s = m_font;
     if (!measuring) m_cache.setUp = 1;
@@ -247,11 +237,11 @@ float Text<A>::putString(const std::string& text, bool measuring, TextFrame& out
             if (!glyph) return;
             const float before = pen[0], x = s.matrix[0][0], pitch = s.matrix[3][0];
             if (s.fixed != 0) {
-                pen[0] = A::add(before, A::mul(static_cast<float>((s.fixed - glyph->metrics[6]) / 2), x));
-                after = A::add(A::add(before, pitch), A::mul(static_cast<float>(s.fixed), x));
+                pen[0] = before + static_cast<float>((s.fixed - glyph->metrics[6]) / 2) * x;
+                after = before + pitch + static_cast<float>(s.fixed) * x;
                 fixedAfter = true;
             } else {
-                after = A::add(A::add(before, pitch), A::mul(static_cast<float>(glyph->metrics[6]), x));
+                after = before + pitch + static_cast<float>(glyph->metrics[6]) * x;
             }
             if (s.clip && (640.0f < before || after < 0.0f)) {
                 pen[0] = after;
@@ -277,12 +267,12 @@ float Text<A>::putString(const std::string& text, bool measuring, TextFrame& out
             if (c == 0xfeff || c == 0xfffe || c == 0xffff) continue;
             character(c);
         } else if (c == 9) {
-            const float along = A::sub(A::add(pen[0], 63.0f), 1.0f);
-            pen[0] = A::sub(along, A::cut(std::fmod(double(along), 63.0)));
+            const float along = pen[0] + 63.0f - 1.0f;
+            pen[0] = along - static_cast<float>(std::fmod(double(along), 63.0));
         } else if (c == 10) {
             fresh = true;
             pen[0] = startX;
-            pen[1] = A::add(pen[1], static_cast<float>(s.lineHeight));
+            pen[1] = pen[1] + static_cast<float>(s.lineHeight);
         } else if (c == 7) {
             const int32_t letter = take();
             const auto digit = [&] { return take() - 0x30; };
@@ -290,11 +280,11 @@ float Text<A>::putString(const std::string& text, bool measuring, TextFrame& out
                 const int32_t n = digit();
                 const uint32_t at = kEscapeColours + 12u * static_cast<uint32_t>(n);
                 const float step = asFloat(0x3c000000);
-                colour = {A::mul(static_cast<float>(m_program->integer(at)), step), A::mul(static_cast<float>(m_program->integer(at + 4)), step),
-                          A::mul(static_cast<float>(m_program->integer(at + 8)), step), colour[3]};
+                colour = {static_cast<float>(m_program->integer(at)) * step, static_cast<float>(m_program->integer(at + 4)) * step,
+                          static_cast<float>(m_program->integer(at + 8)) * step, colour[3]};
             } else if (letter == 'a') {
                 const int32_t n = digit() * 100 + digit() * 10 + digit();
-                colour[3] = A::div(static_cast<float>(n), 255.0f);
+                colour[3] = static_cast<float>(n) / 255.0f;
             } else if (letter == 'p') {
                 const int32_t first = take();
                 if (first == 0x40) {
@@ -311,14 +301,14 @@ float Text<A>::putString(const std::string& text, bool measuring, TextFrame& out
                 s.dirty = 1;
                 updateMatrix(s);
             } else if (letter == 's') {
-                pen[0] = A::add(pen[0], static_cast<float>(s.blank));
+                pen[0] = pen[0] + static_cast<float>(s.blank);
             } else if (letter == 'y') {
                 const int32_t sign = take();
                 const auto hex = [](int32_t v) { return v >= 0x30 && v <= 0x39 ? v - 0x30 : ((v | 0x20) >= 0x61 && (v | 0x20) <= 0x66) ? (v | 0x20) - 0x57 : 0; };
                 int32_t n = hex(take()) * 16;
                 n += hex(take());
                 if (n != 0 && sign == 0x2d) n = -n;
-                pen[1] = A::add(startY, A::mul(static_cast<float>(n), 0.0625f));
+                pen[1] = startY + static_cast<float>(n) * 0.0625f;
             } else if (letter == 'o') {
                 character(0xd800 + digit() * 100 + digit() * 10 + digit());
             }
@@ -333,11 +323,10 @@ float Text<A>::putString(const std::string& text, bool measuring, TextFrame& out
     return reach[0];
 }
 
-// References/model/clock_text.mjs carryList with verify_text2.mjs putCharacter: the cache entry for the code moves to
+// The cache entry for the code moves to
 // the head of the list (taking the cell of the least recently used entry passed when it has none), its picture is
-// uploaded when it is not loaded, and the twelve-vertex fan is placed (facts/text.md sections 2 and 3).
-template <class A>
-std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, TextFrame& out) {
+// uploaded when it is not loaded, and the twelve-vertex fan is placed.
+std::optional<float> Text::putCharacter(const Character& c, bool measuring, TextFrame& out) {
     const Font& font = *m_fontFile;
     std::vector<FontCacheEntry>& list = m_cache.list;
     size_t at = 0;
@@ -380,7 +369,7 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
                 if (!(m_cache.format == 0x14 && m_cache.cellW == cellW && m_cache.cellH == cellH)) {
                     if (std::ranges::any_of(m_drawn, [](bool drawn) { return drawn; })) m_layouts.push_back(glyphs());
                     const int32_t pages = static_cast<int32_t>((m_cache.memory + 0x7ff) >> 11);
-                    int32_t across = A::toInt(A::sqrt(static_cast<float>(pages)));
+                    int32_t across = toInt(std::sqrt(static_cast<float>(pages)));
                     while (pages % across != 0) across -= 1;
                     m_cache.format = 0x14;
                     m_cache.cellW = cellW;
@@ -417,20 +406,20 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
     const Vec4 scale{block.scaleX, block.scaleY, 1, 1};
     Mat4 m{};
     for (int r = 0; r < 4; ++r)
-        for (int i = 0; i < 4; ++i) m[r][i] = A::mul(c.matrix[r][i], scale[i]);
-    for (int i = 0; i < 4; ++i) m[3][i] = A::add(m[3][i], c.locate[i]);
+        for (int i = 0; i < 4; ++i) m[r][i] = c.matrix[r][i] * scale[i];
+    for (int i = 0; i < 4; ++i) m[3][i] = m[3][i] + c.locate[i];
     std::array<Vec4, 11> placed{};
-    for (size_t k = 0; k < shape.size(); ++k) placed[k] = Matrix<A>::apply(m, {shape[k][0], shape[k][1], 0, 1});
+    for (size_t k = 0; k < shape.size(); ++k) placed[k] = Matrix::apply(m, {shape[k][0], shape[k][1], 0, 1});
     // The first character after the pen was set starts at the pen: the column through the pen is brought back to it.
     if (c.fresh) {
-        const float rise = A::sub(placed[5][1], placed[1][1]);
-        const float shift = rise == 0.0f ? A::sub(placed[1][0], c.locate[0])
-                                         : A::sub(A::add(A::div(A::mul(A::sub(c.locate[1], placed[1][1]), A::sub(placed[5][0], placed[1][0])), rise), placed[1][0]), c.locate[0]);
-        for (Vec4& v : placed) v[0] = A::sub(v[0], shift);
+        const float rise = placed[5][1] - placed[1][1];
+        const float shift = rise == 0.0f ? placed[1][0] - c.locate[0]
+                                         : (c.locate[1] - placed[1][1]) * (placed[5][0] - placed[1][0]) / rise + placed[1][0] - c.locate[0];
+        for (Vec4& v : placed) v[0] = v[0] - shift;
     }
     // The pen moves to where the advance's column crosses the pen's height.
-    const float rise = A::sub(placed[10][1], placed[6][1]);
-    const float penX = rise == 0.0f ? placed[6][0] : A::add(A::div(A::mul(A::sub(c.locate[1], placed[6][1]), A::sub(placed[10][0], placed[6][0])), rise), placed[6][0]);
+    const float rise = placed[10][1] - placed[6][1];
+    const float penX = rise == 0.0f ? placed[6][0] : (c.locate[1] - placed[6][1]) * (placed[10][0] - placed[6][0]) / rise + placed[6][0];
     if (measuring) return penX;
 
     const int32_t columns = m_cache.width / m_cache.cellW;
@@ -442,9 +431,9 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
     const int32_t sLeft = left - 1 + sPen, sRight = right + 1 + sPen, sAdvance = advance + sPen, tTop = -(top + 1) + tBase, tBottom = -(bottom - 1) + tBase;
     const std::array<std::array<int32_t, 2>, 11> texel{{{sPen, tBase}, {sPen, tTop}, {sLeft, tTop}, {sLeft, tBase}, {sLeft, tBottom}, {sPen, tBottom}, {sAdvance, tBottom},
                                                        {sRight, tBottom}, {sRight, tBase}, {sRight, tTop}, {sAdvance, tTop}}};
-    const float perS = A::div(1.0f, static_cast<float>(1 << m_cache.logW)), perT = A::div(1.0f, static_cast<float>(1 << m_cache.logH));
+    const float perS = 1.0f / static_cast<float>(1 << m_cache.logW), perT = 1.0f / static_cast<float>(1 << m_cache.logH);
     std::array<uint8_t, 4> colour{};
-    for (int i = 0; i < 4; ++i) colour[i] = static_cast<uint8_t>(A::toInt(A::mul(c.colour[i], 128.0f)));
+    for (int i = 0; i < 4; ++i) colour[i] = static_cast<uint8_t>(toInt(c.colour[i] * 128.0f));
     // The screen matrix: the unit matrix moved to the GS's centre (2048 - W/2, 2048 - H/2).
     const float originXs = static_cast<float>(0x800 - (m_width >> 1)), originYs = static_cast<float>(0x800 - (m_height >> 1));
     const Mat4 screen{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {originXs, originYs, 0, 1}}};
@@ -453,15 +442,15 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
     draw.layout = static_cast<int32_t>(m_layouts.size());
     draw.glyph.region = {s0 - 1, s0 + block.width, t0 - 1, t0 + block.height};
     for (size_t k = 0; k < placed.size(); ++k) {
-        const Vec4 on = Matrix<A>::apply(screen, placed[k]);
-        const float q = A::div(1.0f, on[3]);
+        const Vec4 on = Matrix::apply(screen, placed[k]);
+        const float q = 1.0f / on[3];
         GlyphVertex& v = draw.glyph.fan[k];
-        v.s = A::mul(A::mul(static_cast<float>(texel[k][0]), perS), q);
-        v.t = A::mul(A::mul(static_cast<float>(texel[k][1]), perT), q);
-        v.q = A::mul(A::mul(1.0f, 1.0f), q);
+        v.s = static_cast<float>(texel[k][0]) * perS * q;
+        v.t = static_cast<float>(texel[k][1]) * perT * q;
+        v.q = 1.0f * 1.0f * q;
         v.colour = colour;
-        v.x = static_cast<float>(A::toInt(A::mul(A::mul(on[0], q), 16.0f))) / 16.0f - originXs;
-        v.y = static_cast<float>(A::toInt(A::mul(A::mul(on[1], q), 16.0f))) / 16.0f - originYs;
+        v.x = static_cast<float>(toInt(on[0] * q * 16.0f)) / 16.0f - originXs;
+        v.y = static_cast<float>(toInt(on[1] * q * 16.0f)) / 16.0f - originYs;
     }
     draw.glyph.fan[11] = draw.glyph.fan[1];
     out.draws.push_back(draw);
@@ -469,23 +458,20 @@ std::optional<float> Text<A>::putCharacter(const Character& c, bool measuring, T
 }
 
 // func_00213EE8: the measured width, (int)((int)reach + pitch x scale).
-template <class A>
-int32_t Text<A>::widthOf(const std::string& text, TextFrame& out) {
+int32_t Text::widthOf(const std::string& text, TextFrame& out) {
     const float x = scaleX(m_font);
     const float reach = putString(text, true, out);
-    return A::toInt(A::add(static_cast<float>(A::toInt(reach)), A::mul(static_cast<float>(m_font.pitch), x)));
+    return toInt(static_cast<float>(toInt(reach)) + static_cast<float>(m_font.pitch) * x);
 }
 
-template <class A>
-int32_t Text<A>::stringWidth(const std::string& text) {
+int32_t Text::stringWidth(const std::string& text) {
     TextFrame scratch;
     return widthOf(text, scratch);
 }
 
 // DrawIcon (0x00226508): a button's picture, 28 wide from texture 8 (pictures 0 and 1) or 25 wide from texture 9, half
-// as high, its corners from D_002B22A0; in PAL its bottom is scaled by 0.5405 / 0.47 (facts/text.md section 5).
-template <class A>
-void Text<A>::icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const TextFrameInputs&, TextFrame& out) {
+// as high, its corners from D_002B22A0; in PAL its bottom is scaled by 0.5405 / 0.47.
+void Text::icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const TextFrameInputs&, TextFrame& out) {
     const bool wide = picture >= 0 && picture < 2;
     const int32_t size = wide ? 0x1c : 0x19;
     const ProgramImage& p = *m_program;
@@ -515,8 +501,7 @@ void Text<A>::icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const T
 
 // draw_button_panel (0x00226770): the panel's four slots, each a string id (1 for none); a slot's picture at the
 // slot's x for the language and its text 28 to the right, one line lower; the fourth slot ends 24 from the right.
-template <class A>
-void Text<A>::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFrameInputs& in, TextFrame& out) {
+void Text::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFrameInputs& in, TextFrame& out) {
     const ProgramImage& p = *m_program;
     const int32_t row = language();
     setRatio(p.single(kHintRatio));
@@ -544,8 +529,7 @@ void Text<A>::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFra
     setRatio(1.0f);
 }
 
-template <class A>
-TextFrame Text<A>::frame(const TextFrameInputs& in) {
+TextFrame Text::frame(const TextFrameInputs& in) {
     const ProgramImage& p = *m_program;
     m_width = in.width;
     m_height = in.height;
@@ -604,7 +588,7 @@ TextFrame Text<A>::frame(const TextFrameInputs& in) {
     } else {
         if (ramps.panel8On != 0) buttonPanel(8, ramps.panel8, hintY, in, out);
         // func_002326F0: the first of panels 1 to 6 whose alpha is above 0 (0x00226A6C returns after it), by func_00231E78, func_00230E10, func_0022A238 (1 and 0), func_00228F40,
-        // func_00230C28, capped at 128 (verify_text2.mjs panelsOf).
+        // func_00230C28, capped at 128.
         const Ramp& menu = in.menu;
         const int32_t tail = in.tail;
         const auto mainMenu = [&] {
@@ -641,9 +625,8 @@ TextFrame Text<A>::frame(const TextFrameInputs& in) {
     return out;
 }
 
-// get_lang_string (0x002081B8): the language's table, as config_set_langtbl chose it (clock_text.mjs languageOf).
-template <class A>
-std::string Text<A>::languageString(int32_t id) const {
+// get_lang_string (0x002081B8): the language's table, as config_set_langtbl chose it.
+std::string Text::languageString(int32_t id) const {
     const ProgramImage& p = *m_program;
     if (m_settings.videoMode > 0 && (id == 0x55 || id == 0x56)) id = 0x55 + 0x56 - id;
     const uint32_t language = ((m_settings.settingsWord >> 4) & 0x1f) ? ((m_settings.settingsWord >> 4) & 0x1f) : 1;
@@ -651,34 +634,30 @@ std::string Text<A>::languageString(int32_t id) const {
     return p.string(p.word(strings + 4 * static_cast<uint32_t>(id)));
 }
 
-template <class A>
-void Text<A>::colourFrom(uint32_t at, int32_t alpha) {
+void Text::colourFrom(uint32_t at, int32_t alpha) {
     const ProgramImage& p = *m_program;
     setColour(p.integer(at), p.integer(at + 4), p.integer(at + 8), alpha);
 }
 
 // DrawNonSelectableItem (0x002269E6..): the colour at `colour` with the alpha, the pen, the string; returns what
 // func_00213E90 gives the caller after it: (int)((int)(reach - start) + pitch x scale).
-template <class A>
-int32_t Text<A>::drawItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out) {
+int32_t Text::drawItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out) {
     colourFrom(colour, alpha);
     setLocate(x, y);
     const float start = m_font.locate[0];
     const float reach = putString(text, false, out);
-    return A::toInt(A::add(static_cast<float>(A::toInt(A::sub(reach, start))), A::mul(static_cast<float>(m_font.pitch), scaleX(m_font))));
+    return toInt(static_cast<float>(toInt(reach - start)) + static_cast<float>(m_font.pitch) * scaleX(m_font));
 }
 
 // draw_menu_item (0x00226C00): nothing under alpha 16; otherwise the string centred on x by its measured width.
-template <class A>
-void Text<A>::menuItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out) {
+void Text::menuItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out) {
     if (alpha < 16) return;
     const int32_t width = widthOf(text, out);
     drawItem(x - half(width), y, colour, alpha, text, out);
 }
 
 // clock_str_related (0x002270A8): the width of the value's template, measured when the time format changes.
-template <class A>
-int32_t Text<A>::templateWidth(int32_t timeFormat, TextFrame& out) {
+int32_t Text::templateWidth(int32_t timeFormat, TextFrame& out) {
     const ProgramImage& p = *m_program;
     if (m_templateWidth == 0 || m_templateFormat != timeFormat) {
         m_templateFormat = timeFormat;
@@ -689,8 +668,7 @@ int32_t Text<A>::templateWidth(int32_t timeFormat, TextFrame& out) {
 
 // draw_clock_menu_items (0x00232170): item n centred on 430, 16 apart from 14 above the middle; the chosen one in
 // D_002B2540, the others in D_002B2550. func_00232020 and the main menu's ramp decide whether it draws at all.
-template <class A>
-void Text<A>::mainMenuItems(const PagesInputs& in, TextFrame& out) {
+void Text::mainMenuItems(const PagesInputs& in, TextFrame& out) {
     const TextRamps& r = in.ramps;
     if (r.mainMenu.state != 2) return;
     if (r.config.state != 0 || r.version.state != 0 || r.dialogClosing.state != 0 || r.firstRun.state != 0 || in.pending != 0) return;
@@ -706,8 +684,7 @@ void Text<A>::mainMenuItems(const PagesInputs& in, TextFrame& out) {
 // func_0022A410: the Version page. The title centred on 404 (27 above the table's top, 31.05 on PAL), the rows from two above the
 // first shown one, a line (11, 13 on PAL) a row whether it shows or not; the label right-aligned on 391, the value at 417; the
 // chosen row's label in the chosen colour when its module has sub-rows. The page's alpha is func_0022A1D8's.
-template <class A>
-void Text<A>::versionPage(const PagesInputs& in, TextFrame& out) {
+void Text::versionPage(const PagesInputs& in, TextFrame& out) {
     const TextRamps& r = in.ramps;
     if (r.version.state == 0 || r.dialog.state == 2) return;
     const VersionPage& v = in.version;
@@ -737,9 +714,8 @@ void Text<A>::versionPage(const PagesInputs& in, TextFrame& out) {
 }
 
 // browser_str_related (0x00231388): the title, the widest entry's width (browser_str_related2), the arrow and the one or two
-// entries of the crossfade (R4); the places and colours are verify_text2.mjs LIST_Y and PLACES.
-template <class A>
-std::optional<int32_t> Text<A>::list(const PagesInputs& in, TextFrame& out, std::vector<uint32_t>& unmodelled) {
+// entries of the crossfade (R4).
+std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::vector<uint32_t>& unmodelled) {
     const TextRamps& r = in.ramps;
     const ProgramImage& p = *m_program;
     const int32_t top = pal() ? 0x65 : 0x58;
@@ -761,7 +737,7 @@ std::optional<int32_t> Text<A>::list(const PagesInputs& in, TextFrame& out, std:
         // The pulse after the chosen entry: |(int)(sinf(counter x 0x7AA8 / (fps x 0x7AA8 / 60) / divisor) x 128)|.
         const int32_t period = (pal() ? 50 : 60) * 0x7aa8 / 60;
         const int32_t counter = static_cast<int32_t>(static_cast<uint32_t>(in.page.glow) * 0x7aa8u) / period;
-        const int32_t pulse = A::toInt(A::mul(A::sinf(A::div(static_cast<float>(counter), in.listConstants.divisor)), 128.0f));
+        const int32_t pulse = toInt(std::sin(static_cast<float>(counter) / in.listConstants.divisor) * 128.0f);
         drawItem(centre + half(widest) + 0x10, chosenY, kValueColour, pulse < 0 ? -pulse : pulse, arrow, out);
     }
     listEntry(in, in.page.selected, by128(int64_t(in.listFade.first) * alpha), out, unmodelled);
@@ -770,8 +746,7 @@ std::optional<int32_t> Text<A>::list(const PagesInputs& in, TextFrame& out, std:
 }
 
 // func_002311E8: one entry of the list, its name under the title and its value under that.
-template <class A>
-void Text<A>::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFrame& out, std::vector<uint32_t>& unmodelled) {
+void Text::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFrame& out, std::vector<uint32_t>& unmodelled) {
     const ProgramImage& p = *m_program;
     const int32_t top = pal() ? 0x65 : 0x58;
     const int32_t chosenY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalChosen) : 24.0)));
@@ -789,8 +764,7 @@ void Text<A>::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, Tex
 }
 
 // The entry's callback at +0x18 (its value), or at +0x1C while it is being changed.
-template <class A>
-bool Text<A>::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
+bool Text::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
     const ProgramImage& p = *m_program;
     const uint32_t callback = editing ? entry.frameCallback : entry.stringCallback;
     if (callback == kClockString) {
@@ -829,8 +803,7 @@ bool Text<A>::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_
 }
 
 // func_002284F8: every value of the entry side by side, 16 apart, centred on x; the chosen one in D_002B2540.
-template <class A>
-void Text<A>::valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, TextFrame& out) {
+void Text::valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, TextFrame& out) {
     const ProgramImage& p = *m_program;
     const auto name = [&](int32_t row) { return languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(row) + 4)); };
     int32_t total = 0;
@@ -845,8 +818,7 @@ void Text<A>::valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t a
 
 // clock_str_related (0x002270A8): the date and time field by field (the program draws each as \ap@0, the digits, \ap00,
 // then the separator), the pen carried by func_00213E90; `editing` draws the chosen field in D_002B2540, the others in D_002B2550.
-template <class A>
-bool Text<A>::clockValue(const PagesInputs& in, const ConfigEntry& entry, const std::array<AdjustField, 6>& fields, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
+bool Text::clockValue(const PagesInputs& in, const ConfigEntry& entry, const std::array<AdjustField, 6>& fields, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
     const ProgramImage& p = *m_program;
     const uint32_t chosen = editing ? kChosenColour : kValueColour, plain = editing ? kPlainColour : kValueColour;
     const int32_t timeFormat = in.items[0xd];
@@ -880,8 +852,7 @@ bool Text<A>::clockValue(const PagesInputs& in, const ConfigEntry& entry, const 
 }
 
 // HDD OSD 0x22BE28, 0x22CE38: the string of the row's chosen value; a Time Zone row's is the city's name.
-template <class A>
-std::string Text<A>::optionsValueName(const OptionsPage& page, size_t row) {
+std::string Text::optionsValueName(const OptionsPage& page, size_t row) {
     const ProgramImage& p = *m_program;
     const ConfigEntry& entry = page.rows.at(row);
     if (entry.rest[1] == kZoneChange) return languageString(p.integer(kZoneTable + kZoneEntry * static_cast<uint32_t>(page.words.at(row).at(static_cast<size_t>(entry.valueIndex))) + kZoneName));
@@ -891,8 +862,7 @@ std::string Text<A>::optionsValueName(const OptionsPage& page, size_t row) {
 // HDD OSD 0x22BED0, 0x22BE28, 0x22C450: the row's value line. Inside the row (`editing`) every value side by side when they fit
 // between 24 and the width less 24, the chosen one in D_002B2540, the others in D_002B2550; otherwise the chosen one between the
 // arrows. Outside it the chosen value in D_002B2560.
-template <class A>
-void Text<A>::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
+void Text::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
     const ProgramImage& p = *m_program;
     const ConfigEntry& entry = page.rows.at(row);
     if (!editing) {
@@ -931,8 +901,7 @@ void Text<A>::optionsValues(const OptionsPage& page, size_t row, int32_t x, int3
 }
 
 // HDD OSD 0x22AF60: the Options dialog's page.
-template <class A>
-void Text<A>::optionsPage(const PagesInputs& in, TextFrame& out) {
+void Text::optionsPage(const PagesInputs& in, TextFrame& out) {
     const OptionsDialog& o = in.options;
     if (o.current < 0) return;
     const OptionsPage& page = o.pages.at(static_cast<size_t>(o.current));
@@ -954,7 +923,7 @@ void Text<A>::optionsPage(const PagesInputs& in, TextFrame& out) {
     if (state.count >= 2 && state.level != 1 && state.ramp.state == 2) {
         const int32_t period = (pal() ? 50 : 60) * 0x7aa8 / 60;
         const int32_t counter = static_cast<int32_t>(static_cast<uint32_t>(state.glow) * 0x7aa8u) / period;
-        const int32_t pulse = A::toInt(A::mul(A::sinf(A::div(static_cast<float>(counter), p.single(kOptionsDivisor))), 128.0f));
+        const int32_t pulse = toInt(std::sin(static_cast<float>(counter) / p.single(kOptionsDivisor)) * 128.0f);
         drawItem(pulseAt + half(widest) + 0x10, nameY, kValueColour, pulse < 0 ? -pulse : pulse, arrow, out);
     }
     const auto centre = [&](const std::string& name) {
@@ -981,12 +950,10 @@ static void settingsOf(TextSettings& settings, uint32_t word, uint32_t date) {
     settings.settingsWord = word;
 }
 
-template <class A>
-void Text<A>::settingsSaved(uint32_t word, uint32_t date) { settingsOf(m_settings, word, date); }
+void Text::settingsSaved(uint32_t word, uint32_t date) { settingsOf(m_settings, word, date); }
 
 // The pages function: the main menu's items, then System Configuration's list.
-template <class A>
-PagesFrame Text<A>::pages(const PagesInputs& in) {
+PagesFrame Text::pages(const PagesInputs& in) {
     m_width = in.width;
     m_height = in.height;
     startFrame();
@@ -1067,8 +1034,7 @@ PagesInputs pagesOf(const MenusState& menus, const ClockState& clock, const Conf
     return in;
 }
 
-template <class A>
-TextFrame Text<A>::drawString(const std::string& text, int32_t width, int32_t height) {
+TextFrame Text::drawString(const std::string& text, int32_t width, int32_t height) {
     m_width = width;
     m_height = height;
     startFrame();
@@ -1078,43 +1044,37 @@ TextFrame Text<A>::drawString(const std::string& text, int32_t width, int32_t he
     return out;
 }
 
-template <class A>
-void Text<A>::beginFrame(int32_t width, int32_t height) {
+void Text::beginFrame(int32_t width, int32_t height) {
     m_width = width;
     m_height = height;
     startFrame();
     m_afterPages = false;
 }
 
-template <class A>
-void Text<A>::putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out) {
+void Text::putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out) {
     setRatio(ratio);
     setColour(r, g, b, a);
     setLocate(x, y);
     putString(text, false, out);
 }
 
-template <class A>
-int32_t Text<A>::widthAt(const std::string& text, float ratio) {
+int32_t Text::widthAt(const std::string& text, float ratio) {
     setRatio(ratio);
     return stringWidth(text);
 }
 
-template <class A>
-GlyphCache Text<A>::glyphs() const {
+GlyphCache Text::glyphs() const {
     TextFrame frame;
     finish(frame);
     return frame.glyphs;
 }
 
-template <class A>
-void Text<A>::startFrame() {
+void Text::startFrame() {
     m_drawn.assign(m_cells.size(), false);
     m_layouts.clear();
 }
 
-template <class A>
-void Text<A>::assignGlyphs(Frame& frame) const {
+void Text::assignGlyphs(Frame& frame) const {
     std::vector<GlyphCache> all = m_layouts;
     all.push_back(glyphs());
     frame.glyphs = all.front();
@@ -1122,8 +1082,7 @@ void Text<A>::assignGlyphs(Frame& frame) const {
 }
 
 // The cache as GS memory holds it once the frame's text is drawn.
-template <class A>
-void Text<A>::finish(TextFrame& out) const {
+void Text::finish(TextFrame& out) const {
     out.glyphs.address = m_cache.texture;
     out.glyphs.cellWidth = m_cache.cellW;
     out.glyphs.cellHeight = m_cache.cellH;
@@ -1154,9 +1113,5 @@ std::vector<uint8_t> glyphCacheImage(const Font& font, const GlyphCache& cache) 
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Text<EeArithmetic>;
-#endif
-template class Text<NativeArithmetic>;
 
 }

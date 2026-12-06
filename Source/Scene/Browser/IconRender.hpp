@@ -10,14 +10,13 @@
 namespace scene::browser {
 
 struct IconDrawCall {
-    Mat4 world = Matrix<EeArithmetic>::identity();
-    Mat4 vp = Matrix<EeArithmetic>::identity();
+    Mat4 world = Matrix::identity();
+    Mat4 vp = Matrix::identity();
     int32_t counter = 0;
     int32_t stamp = 0;
     IconLights lights;
 };
 
-template <class A>
 class IconRenderer {
 public:
     IconSlots& slots() { return m_slots; }
@@ -26,11 +25,9 @@ public:
 
 private:
     IconSlots m_slots;
-    IconVu<A> m_vu;
+    IconVu m_vu;
     IconGsState m_gs;
 };
 
-extern template class IconRenderer<EeArithmetic>;
-extern template class IconRenderer<NativeArithmetic>;
 
 }

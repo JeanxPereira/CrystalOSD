@@ -87,28 +87,25 @@ RodMesh loadRodMesh(const std::filesystem::path& file) {
     return mesh;
 }
 
-template <class A>
-Rods<A>::Rods(RodMesh mesh, const RodRecord& rodTemplate) : m_mesh(std::move(mesh)), m_template(rodTemplate) {}
+Rods::Rods(RodMesh mesh, const RodRecord& rodTemplate) : m_mesh(std::move(mesh)), m_template(rodTemplate) {}
 
-// facts/clock-scene.md, "Submitting the rods": the rod's matrix chain.
-template <class A>
-Mat4 Rods<A>::rodMatrix(int32_t i, int32_t ring, int32_t spin) {
-    using M = Matrix<A>;
+// The rod's matrix chain.
+Mat4 Rods::rodMatrix(int32_t i, int32_t ring, int32_t spin) {
+    using M = Matrix;
     Mat4 m = M::rotateY(M::rotateZ(M::identity(), ring), spin);
     m = M::rotateZ(m, s16(((i << 16) / 12) - 0x8000));
     m = M::move(m, 0.0f, 20.0f, 0.0f);
     return M::rotateY(m, s16(s16(spin) << 2));
 }
 
-// facts/clock-rod-draw.md, "Transform".
-template <class A>
-RodTransform Rods<A>::transform(const RodRecord& rod, const Mat4& view, const Mat4& screen, const RodMesh& mesh) {
-    using M = Matrix<A>;
+// "Transform".
+RodTransform Rods::transform(const RodRecord& rod, const Mat4& view, const Mat4& screen, const RodMesh& mesh) {
+    using M = Matrix;
     const Mat4 m = M::multiply(view, rod.local);
     Vec4 centre = M::apply(screen, M::apply(m, {0, 0, 0, 1}));
-    const float inverse = A::div(1.0f, centre[3]);
-    for (float& x : centre) x = A::mul(x, inverse);
-    RodTransform out{A::sub(centre[0], 2048.0f), A::sub(centre[1], 2048.0f), centre[2], {}};
+    const float inverse = 1.0f / centre[3];
+    for (float& x : centre) x = x * inverse;
+    RodTransform out{centre[0] - 2048.0f, centre[1] - 2048.0f, centre[2], {}};
     out.faces.reserve(static_cast<size_t>(rod.faces));
     for (int32_t i = 0; i < rod.faces; ++i) {
         RodFace face;
@@ -118,37 +115,35 @@ RodTransform Rods<A>::transform(const RodRecord& rod, const Mat4& view, const Ma
             const size_t at = static_cast<size_t>(i) * 4 + k;
             const Vec4& p = mesh.positions.at(at);
             RodFaceVertex& v = face.vertices[k];
-            v.eye = M::apply(m, {A::mul(p[0], rod.sx), A::mul(p[1], rod.sy), A::mul(p[2], rod.sz), 1.0f});
+            v.eye = M::apply(m, {p[0] * rod.sx, p[1] * rod.sy, p[2] * rod.sz, 1.0f});
             Vec4 on = M::apply(screen, v.eye);
-            v.q = A::div(1.0f, on[3]);
-            for (float& x : on) x = A::mul(x, v.q);
+            v.q = 1.0f / on[3];
+            for (float& x : on) x = x * v.q;
             v.screen = on;
             const Vec4& st = mesh.coordinates.at(at);
             v.s = st[0];
-            v.t = A::mul(st[1], rod.sy);
-            for (size_t n = 0; n < 3; ++n) v.fixed[n] = A::toInt(A::mul(on[n], 16.0f));
+            v.t = st[1] * rod.sy;
+            for (size_t n = 0; n < 3; ++n) v.fixed[n] = toInt(on[n] * 16.0f);
         }
         const Vec4& v0 = face.vertices[0].screen;
-        const float e2x = A::sub(face.vertices[2].screen[0], v0[0]), e2y = A::sub(face.vertices[2].screen[1], v0[1]);
-        const float e1x = A::sub(face.vertices[1].screen[0], v0[0]), e1y = A::sub(face.vertices[1].screen[1], v0[1]);
-        face.flag = A::sub(A::mul(e2x, e1y), A::mul(e2y, e1x)) > 0 ? 0 : 1;
+        const float e2x = face.vertices[2].screen[0] - v0[0], e2y = face.vertices[2].screen[1] - v0[1];
+        const float e1x = face.vertices[1].screen[0] - v0[0], e1y = face.vertices[1].screen[1] - v0[1];
+        face.flag = e2x * e1y - e2y * e1x > 0 ? 0 : 1;
         out.faces.push_back(face);
     }
     return out;
 }
 
-// facts/clock-rod-draw.md: 1 - |eye direction . normal| at the face's first vertex.
-template <class A>
-float Rods<A>::edgeTerm(const RodFace& face) {
-    using M = Matrix<A>;
+// 1 - |eye direction. normal| at the face's first vertex.
+float Rods::edgeTerm(const RodFace& face) {
+    using M = Matrix;
     const Vec4& eye = face.vertices[0].eye;
     const float d = M::dot(M::normalize({eye[0], eye[1], eye[2]}), {face.normal[0], face.normal[1], face.normal[2]});
-    return A::sub(1.0f, d < 0 ? -d : d);
+    return 1.0f - (d < 0 ? -d : d);
 }
 
-// References/model/clock_frame.mjs scene(): the rods' part, in its order (facts/clock-scene.md).
-template <class A>
-RodsFrame Rods<A>::frame(const RodsInput& input, const Mat4& view, const Mat4& screen) {
+// The rods' part, in its order.
+RodsFrame Rods::frame(const RodsInput& input, const Mat4& view, const Mat4& screen) {
     RodsFrame out;
     if (!(kRodsShownAbove < input.rods[0].appearance)) return out;
     out.rods.reserve(12);
@@ -170,31 +165,31 @@ RodsFrame Rods<A>::frame(const RodsInput& input, const Mat4& view, const Mat4& s
         rod.record = m_template;
         rod.t = i == 0 ? light.progress : -1.0f;
         rod.key = depthKey(view, rod.record.local);
-        rod.matrix = Matrix<A>::multiply(view, rod.record.local);
+        rod.matrix = Matrix::multiply(view, rod.record.local);
         out.rods.push_back(rod);
         insertByDepth(out.list, {false, i, rod.key});
     }
 
-    using E = RodEmitters<A>;
+    using E = RodEmitters;
     const E emit{input};
-    // Piece B's texture offsets move by 2 t s (facts/clock-rod-draw.md).
-    const auto liftOf = [](const Rod& rod) { return A::add(A::mul(rod.t, rod.record.sy), A::mul(rod.t, rod.record.sy)); };
+    // Piece B's texture offsets move by 2 t s.
+    const auto liftOf = [](const Rod& rod) { return rod.t * rod.record.sy + rod.t * rod.record.sy; };
 
     for (const DepthNode& node : out.list) {
         Rod& rod = out.rods[static_cast<size_t>(node.index)];
         if (rod.record.sy < 0) continue;
         rod.drawn = true;
         rod.whole = transform(rod.record, view, screen, m_mesh);
-        rod.cx = A::mul(rod.whole.cx, E::kNineTenths);
-        rod.cy = A::mul(rod.whole.cy, E::kNineTenths);
+        rod.cx = rod.whole.cx * E::kNineTenths;
+        rod.cy = rod.whole.cy * E::kNineTenths;
         if (rod.t > 0) {
             const float s = rod.record.sy;
             RodRecord a = rod.record, b = rod.record;
-            a.sy = A::mul(rod.t, s);
+            a.sy = rod.t * s;
             a.strength = rod.placement == 0 ? 100.0f : 0.0f;
             a.base = input.accent;
-            b.sy = A::mul(A::sub(1.0f, rod.t), s);
-            b.local[3] = Matrix<A>::apply(rod.record.local, {0.0f, A::mul(A::mul(s, 26.0f), rod.t), 0.0f, 1.0f});
+            b.sy = (1.0f - rod.t) * s;
+            b.local[3] = Matrix::apply(rod.record.local, {0.0f, s * 26.0f * rod.t, 0.0f, 1.0f});
             rod.pieces.reserve(2);
             rod.pieces.push_back({RodPiece::A, a, transform(a, view, screen, m_mesh)});
             rod.pieces.push_back({RodPiece::B, b, transform(b, view, screen, m_mesh)});
@@ -226,7 +221,7 @@ RodsFrame Rods<A>::frame(const RodsInput& input, const Mat4& view, const Mat4& s
         rod.sends.push_back(bent(RodSendKind::RefractedNearToRefraction, true, 0xff));
     }
 
-    // facts/clock-extra-passes.md: two passes over the list. A split rod's pieces take the
+    // Two passes over the list. A split rod's pieces take the
     // fourth colour as their reflection; a whole rod keeps its own.
     for (int32_t pass = 0; pass < 2; ++pass)
         for (const DepthNode& node : out.list) {
@@ -257,9 +252,5 @@ RodsFrame Rods<A>::frame(const RodsInput& input, const Mat4& view, const Mat4& s
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Rods<EeArithmetic>;
-#endif
-template class Rods<NativeArithmetic>;
 
 }

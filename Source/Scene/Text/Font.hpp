@@ -7,8 +7,8 @@
 
 namespace scene {
 
-// facts/text.md section 1: HDD OSD 1.10U's font file FNTOSD, expanded with the OSDSYS scheme and walked as
-// scePFontGetGlyph (0x002905A0) walks it (References/scripts/extract_font.mjs readFont, glyphOf, pixel).
+// HDD OSD 1.10U's font file FNTOSD, expanded with the OSDSYS scheme and walked as
+// scePFontGetGlyph (0x002905A0) walks it.
 struct FontRange {
     int32_t start = 0, end = 0, first = 0, add = 0;
 };
@@ -53,7 +53,7 @@ private:
     std::vector<FontBlock> m_blocks;
 };
 
-// extract_font.mjs expand: the OSDSYS scheme (a length, then runs of 30 literal or back-reference items).
+// The OSDSYS scheme (a length, then runs of 30 literal or back-reference items).
 std::vector<uint8_t> expandOsd(const std::vector<uint8_t>& source);
 
 }

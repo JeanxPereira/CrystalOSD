@@ -1,6 +1,6 @@
 #include "Scene/Cold/ColdState.hpp"
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 
 namespace scene {
 
@@ -30,21 +30,19 @@ Colour colourAt(const ProgramImage& program, uint32_t address) {
 }
 
 uint32_t advanceRand(uint32_t state, uint32_t calls) {
-    for (uint32_t i = 0; i < calls; ++i) state = state * 0x41C64E6Du + 12345u;  // HDD OSD 1.10U rand 0x29C6E8 facts/clock-rand-chain.md
+    for (uint32_t i = 0; i < calls; ++i) state = state * 0x41C64E6Du + 12345u;
     return state;
 }
 
 std::array<int32_t, kOrbCount> randAngles(uint32_t& state) {
     std::array<int32_t, kOrbCount> out{};
     for (int32_t& angle : out) {
-        state = state * 0x41C64E6Du + 12345u;  // HDD OSD 1.10U rand 0x29C6E8 verify_cold_state.mjs
+        state = state * 0x41C64E6Du + 12345u;
         angle = static_cast<int32_t>((state & 0x7FFFFFFFu) % 65536u);
     }
     return out;
 }
 
-// HDD OSD 1.10U 0x22EF40, 0x22E9C8, 0x22EF20 verify_cold_state.mjs
-template <class A>
 ColdStateOut coldState(const ProgramImage& program, const ColdLengths& lengths, const ClockTime& time, uint32_t randState) {
     ClockState clock;
     clock.time = time;
@@ -68,18 +66,18 @@ ColdStateOut coldState(const ProgramImage& program, const ColdLengths& lengths, 
 
     clock.state.accent = colourAt(program, kColourCurrent);
     clock.state.fourth = colourAt(program, kColourCurrent);
-    const float hours = ClockLogic<A>::hours(time), seconds = ClockLogic<A>::seconds(time);
-    const int32_t current = A::toInt(hours) % kRods;
+    const float hours = ClockLogic::hours(time), seconds = ClockLogic::seconds(time);
+    const int32_t current = toInt(hours) % kRods;
     const uint32_t turn = (static_cast<uint32_t>(current) << 16) / kRods;
-    const int32_t secondsTurn = A::toInt(A::div(A::mul(seconds, 65536.0f), 60.0f));
+    const int32_t secondsTurn = toInt(seconds * 65536.0f / 60.0f);
     clock.state.currentRod = current;
     clock.state.rodAngle = static_cast<int16_t>(turn);
     clock.state.secondsAngle = static_cast<int16_t>(secondsTurn);
     clock.eased.secondHand = static_cast<int16_t>(secondsTurn);
-    clock.eased.hourHand = static_cast<int16_t>(A::toInt(A::div(A::mul(hours, 65536.0f), 12.0f)));
+    clock.eased.hourHand = static_cast<int16_t>(toInt(hours * 65536.0f / 12.0f));
 
-    ClockLogic<A>::angles(clock);
-    ClockLogic<A>::colours(clock);
+    ClockLogic::angles(clock);
+    ClockLogic::colours(clock);
     for (int32_t i = 0; i < kRods; ++i) {
         clock.state.rods[i].appearance = 0;
         clock.state.rods[i].progress = 0;
@@ -100,9 +98,5 @@ ColdStateOut coldState(const ProgramImage& program, const ColdLengths& lengths, 
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template ColdStateOut coldState<EeArithmetic>(const ProgramImage&, const ColdLengths&, const ClockTime&, uint32_t);
-#endif
-template ColdStateOut coldState<NativeArithmetic>(const ProgramImage&, const ColdLengths&, const ClockTime&, uint32_t);
 
 }

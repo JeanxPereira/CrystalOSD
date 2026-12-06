@@ -141,8 +141,7 @@ TargetName targetOf(Target target) {
     return target == Target::Display ? TargetName::Display : target == Target::Work0 ? TargetName::RefractionSource : TargetName::Work;
 }
 
-// facts/clock-frame-rest.md: a head draw's state. Only the background is drawn with the field's half line
-// (clock_rest.mjs head: the display environment with the clear); the others use offset 0.
+// A head draw's state. Only the background is drawn with the field's half line; the others use offset 0.
 Header headHeader(const HeadDraw& d, int32_t width, int32_t height) {
     Material m;
     if (d.textured) {
@@ -177,7 +176,7 @@ Vertex headVertex(const HeadVertex& h, Coordinates coordinates) {
     return v;
 }
 
-// The vignette's sectors continue one strip: its PRIM is sent once (clock_rest.mjs vignette).
+// The vignette's sectors continue one strip: its PRIM is sent once.
 void emitHead(Builder& out, const std::vector<HeadDraw>& draws, int32_t width, int32_t height) {
     std::vector<Vertex>& vignette = out.held();
     vignette.clear();
@@ -204,7 +203,7 @@ void emitHead(Builder& out, const std::vector<HeadDraw>& draws, int32_t width, i
     endVignette();
 }
 
-// facts/clock-rod-draw.md "Per send" and facts/clock-extra-passes.md: the state of each send. The refracted
+// The state of each send. The refracted
 // faces have no blending; AA1 blends their edges with the ALPHA register as it stands.
 std::string label(bool names, const std::string& name, const char* suffix) { return names ? name + suffix : std::string(); }
 
@@ -249,7 +248,7 @@ void emitRodSend(Builder& out, const std::string& name, const RodSend& send, boo
     }
 }
 
-// facts/clock-orbs.md: the trail (an antialiased line strip) and the two sprites, to the frame and to the refraction buffer.
+// The trail (an antialiased line strip) and the two sprites, to the frame and to the refraction buffer.
 void emitOrb(Builder& out, const OrbDraw& orb) {
     const std::string name = out.names() ? "orb " + std::to_string(orb.k) : std::string();
     for (size_t s = 0; s < orb.sends.size(); ++s) {
@@ -273,7 +272,7 @@ void emitOrb(Builder& out, const OrbDraw& orb) {
     }
 }
 
-// facts/config-cubes.md "Drawing one cube" and "The pass", clock_cubes.mjs drawing(): the state of each send. The far faces
+// The state of each send. The far faces
 // sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
 // the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
 Header cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
@@ -331,7 +330,7 @@ void emitCubes(Builder& out, const std::vector<CubeDraw>& draws, int32_t width, 
     }
 }
 
-// facts/text.md: the text's draws, all to the display with its field half line. A glyph is a Gouraud, textured,
+// The text's draws, all to the display with its field half line. A glyph is a Gouraud, textured,
 // blended fan (PRIM 0x5D) of the glyph cache, ST, region clamp to its cell, bilinear (TEX1 0x60), blend 0x44, depth
 // test always (Font_PutsPackets' TEST 0x30000); the hint's picture is DrawIcon's rectangle (func_00233770) of a clock
 // texture bound with blend 0x44 and depth test always (func_002349E0).
@@ -360,7 +359,7 @@ void emitText(Builder& out, const TextFrame& text) {
     }
 }
 
-// clock_frame.mjs stateWriters work/display with a clear: a sprite over the whole target at depth 0.
+// A sprite over the whole target at depth 0.
 void clearTarget(Builder& out, const std::string& name, TargetName target, const Colour& colour, int32_t width, int32_t height) {
     out.use({name, target, PassTopology::Sprites, Material{}, false, true});
     const auto byte = [](int32_t c) { return static_cast<uint8_t>(c); };
@@ -373,8 +372,7 @@ void clearTarget(Builder& out, const std::string& name, TargetName target, const
 
 }
 
-template <class A>
-Clock<A>::Clock(const ClockInputs& in)
+Clock::Clock(const ClockInputs& in)
     : m_state(in.state), m_head(in.head), m_rods(in.mesh, in.rodTemplate), m_orbs(in.orbs), m_clearColour(in.clearColour), m_firstDisplayClear(in.firstDisplayClear), m_tube(in.tube),
       m_minuteFactor(in.minuteFactor), m_fractionEasing(in.fractionEasing), m_orbColour(in.orbColour), m_hasEntryData(in.hasEntryData), m_wide(in.wide), m_orbRandom(in.orbRandom), m_orbColours(in.orbColours), m_width(in.width), m_height(in.height), m_textRamps(in.text.ramps), m_passNames(in.passNames) {
     if (in.font && in.program) m_text.emplace(in.font, in.program, in.text);
@@ -387,14 +385,12 @@ Clock<A>::Clock(const ClockInputs& in)
     }
 }
 
-template <class A>
-MenuWorld Clock<A>::menuWorld() {
+MenuWorld Clock::menuWorld() {
     return {m_state, m_head.state(), m_orbs.spriteFade, m_menusState, m_cubeState, m_items, m_width, m_height, &m_sounds, &m_rtcWrite};
 }
 
-// References/model/clock_frame.mjs frame(), the clock screen's parts, in its order.
-template <class A>
-Frame Clock<A>::frame(const FrameInputs& in) {
+// The clock screen's parts, in its order.
+Frame Clock::frame(const FrameInputs& in) {
     Frame frame;
     frame.width = m_width;
     frame.height = m_height;
@@ -422,7 +418,7 @@ Frame Clock<A>::frame(const FrameInputs& in) {
             Menus::between(world, ext, m_notes);
         }
     }
-    const CameraMatrices camera = Camera<A>::matrices(m_state);
+    const CameraMatrices camera = Camera::matrices(m_state);
 
     HeadInputs head;
     head.width = m_width;
@@ -475,11 +471,11 @@ Frame Clock<A>::frame(const FrameInputs& in) {
     orbs.width = m_width;
     orbs.height = m_height;
     m_orbs.fraction = m_state.eased.fraction;
-    const OrbFrame orbFrame = Orbs<A>::frame(m_orbs, orbs, camera.view, camera.screen);
+    const OrbFrame orbFrame = Orbs::frame(m_orbs, orbs, camera.view, camera.screen);
     m_state.eased.fraction = m_orbs.fraction;
     m_rods.rodTemplate().local = orbFrame.orbs[kOrbCount - 1].local;
 
-    // facts/clock-scene.md "The draw list": the rods, then the orbs 0 to 6, by the depth of their origin.
+    // The rods, then the orbs 0 to 6, by the depth of their origin.
     std::vector<DepthNode> list = rodFrame.list;
     for (int k = 0; k < kOrbCount; ++k) insertByDepth(list, {true, k, orbFrame.orbs[static_cast<size_t>(k)].depthKey});
     for (const DepthNode& node : list) {
@@ -522,7 +518,7 @@ Frame Clock<A>::frame(const FrameInputs& in) {
         atItems = m_items;
         MenusState before = m_menusState;
         {
-            // The pages' function runs before the page's input: its list crossfade is the step's without a move (clock_menus.mjs).
+            // The pages' function runs before the page's input: its list crossfade is the step's without a move.
             ClockState probeClock = m_state;
             HeadState probeHead = m_head.state();
             Ramp probeFade = m_orbs.spriteFade;
@@ -586,7 +582,7 @@ Frame Clock<A>::frame(const FrameInputs& in) {
     }
     emitHead(out, m_head.column(head), m_width, m_height);
 
-    ClockLogic<A>::step(m_state);
+    ClockLogic::step(m_state);
     if (m_menus) {
         MenuWorld world = menuWorld();
         Menus::endOfFrame(world, ext);
@@ -595,9 +591,5 @@ Frame Clock<A>::frame(const FrameInputs& in) {
     return frame;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Clock<EeArithmetic>;
-#endif
-template class Clock<NativeArithmetic>;
 
 }

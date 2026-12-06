@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Opening/Vu0.hpp"
 
@@ -18,7 +18,7 @@ uint32_t read32(const uint8_t* bytes, size_t at) {
     return v;
 }
 
-// facts/opening.md 5.1 verify_opening_vu1_v2.mjs vifWords: the words VIF1 receives, the tags' upper halves included.
+// The words VIF1 receives, the tags' upper halves included.
 std::vector<uint32_t> vifWords(const TowerChain& chain) {
     std::vector<uint32_t> words;
     size_t at = 0;
@@ -38,7 +38,6 @@ std::vector<uint32_t> vifWords(const TowerChain& chain) {
     throw std::runtime_error("tower chain: no end");
 }
 
-template <class A>
 class Vu1 {
 public:
     Vu1() : m_memory(0x4000, 0) {}
@@ -51,7 +50,7 @@ public:
     void setup() {
         Mat4 a;
         for (int r = 0; r < 4; ++r) a[r] = vector(r);
-        for (int i = 0; i < 4; ++i) store(22 + i, Vu0<A>::apply(a, vector(4 + i)));
+        for (int i = 0; i < 4; ++i) store(22 + i, Vu0::apply(a, vector(4 + i)));
         for (int i = 0; i < 4; ++i) m_light[i] = vector(8 + i);
         for (int i = 0; i < 4; ++i) m_normal[i] = vector(12 + i);
         m_low = vector(16);
@@ -67,16 +66,16 @@ public:
         if (count != 4) throw std::runtime_error("tower chain: a face without four vertices");
         int wait = 0;
         for (uint32_t i = 0; i < count; ++i) {
-            const Vec4 p = Vu0<A>::apply(m_matrix, vector(top + 1 + i));
-            Vec4 n = Vu0<A>::apply(m_normal, vector(top + 1 + count + i));
+            const Vec4 p = Vu0::apply(m_matrix, vector(top + 1 + i));
+            Vec4 n = Vu0::apply(m_normal, vector(top + 1 + count + i));
             const Vec4 tint = vector(top + 1 + 2 * count + i);
-            const float q = A::quotientExact(1.0f, p[3]);
-            const Vec4 place{A::mul(p[0], q), A::mul(p[1], q), A::mul(p[2], q), p[3]};
+            const float q = quotientOrMax(1.0f, p[3]);
+            const Vec4 place{p[0] * q, p[1] * q, p[2] * q, p[3]};
             Vec4 st = vector(top + 1 + 3 * count + i);
-            for (float& x : st) x = A::mul(x, q);
+            for (float& x : st) x = x * q;
             for (float& x : n) x = x > 0 ? x : 0;
             bool inside = true;
-            for (int k : {0, 1, 3}) inside = inside && A::subExact(m_low[k], place[k]) < 0 && A::subExact(place[k], m_high[k]) < 0;
+            for (int k : {0, 1, 3}) inside = inside && m_low[k] - place[k] < 0 && place[k] - m_high[k] < 0;
             bool drawn = false;
             if (inside) {
                 drawn = wait <= 0;
@@ -85,8 +84,8 @@ public:
                 wait = 3;
             }
             if (inside) {
-                const Vec4 lit = Vu0<A>::apply(m_light, n);
-                for (int k = 0; k < 4; ++k) m_colour[k] = A::toInt(A::mul(tint[k], lit[k]));
+                const Vec4 lit = Vu0::apply(m_light, n);
+                for (int k = 0; k < 4; ++k) m_colour[k] = toInt(tint[k] * lit[k]);
             }
             Vertex& v = out.vertices[face * 4 + i];
             v.u = st[0];
@@ -96,9 +95,9 @@ public:
             v.g = static_cast<uint8_t>(m_colour[1]);
             v.b = static_cast<uint8_t>(m_colour[2]);
             v.a = static_cast<uint8_t>(m_colour[3]);
-            v.x = static_cast<float>(static_cast<uint32_t>(A::toInt(A::mul(place[0], 16.0f))) & 0xffff) / 16.0f - kTowerOffsetX;
-            v.y = static_cast<float>(static_cast<uint32_t>(A::toInt(A::mul(place[1], 16.0f))) & 0xffff) / 16.0f - kTowerOffsetY;
-            v.z = static_cast<uint32_t>(A::toInt(A::mul(place[2], 16.0f))) >> 4;
+            v.x = static_cast<float>(static_cast<uint32_t>(toInt(place[0] * 16.0f)) & 0xffff) / 16.0f - kTowerOffsetX;
+            v.y = static_cast<float>(static_cast<uint32_t>(toInt(place[1] * 16.0f)) & 0xffff) / 16.0f - kTowerOffsetY;
+            v.z = static_cast<uint32_t>(toInt(place[2] * 16.0f)) >> 4;
             out.kicked[face * 4 + i] = drawn;
         }
     }
@@ -137,11 +136,10 @@ private:
 
 }
 
-// facts/opening.md 5.1 verify_opening_vu1_v2.mjs run: what VIF1 does with each code, as far as the chain uses them.
-template <class A>
-TowerVertices TowerVu1<A>::run(const TowerChain& chain) {
+// What VIF1 does with each code, as far as the chain uses them.
+TowerVertices TowerVu1::run(const TowerChain& chain) {
     const std::vector<uint32_t> words = vifWords(chain);
-    Vu1<A> vu;
+    Vu1 vu;
     TowerVertices out;
     uint32_t base = 0, offset = 0, tops = 0, top = 0, flip = 0;
     int faces = 0;
@@ -182,9 +180,5 @@ TowerVertices TowerVu1<A>::run(const TowerChain& chain) {
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template struct TowerVu1<EeArithmetic>;
-#endif
-template struct TowerVu1<NativeArithmetic>;
 
 }

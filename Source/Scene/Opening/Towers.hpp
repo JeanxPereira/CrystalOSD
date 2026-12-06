@@ -18,16 +18,14 @@ struct TowerMatrices {
     Mat4 base{}, worldToScreen{}, light{};
 };
 
-// facts/opening.md 5.2: the tables OpeningInitTowersFog leaves, [column][row].
+// The tables OpeningInitTowersFog leaves, [column][row].
 struct TowerTables {
     std::array<std::array<int32_t, kTowerRows>, kTowerColumns> flag{}, fade{};
     std::array<std::array<float, kTowerRows>, kTowerColumns> sway{}, tall{}, height{};
     std::array<std::array<Vec4, kTowerRows>, kTowerColumns> place{};
 };
 
-// facts/opening.md 5.2 verify_opening_towers_ee.mjs setup, brightness and tower. The program supplies the static
 // tables and the chain's template (HDD OSD 1.10U).
-template <class A>
 class Towers {
 public:
     // OpeningInitTowersFog 0x00221D30: the cells from the play history, the heights and places, the fade counts;

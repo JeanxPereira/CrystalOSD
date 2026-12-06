@@ -5,7 +5,7 @@
 
 namespace scene::opening {
 
-// facts/opening.md section 5.2: the play history, 21 entries of 22 bytes (a name, a count, a mask of the entry's cells, the main cell).
+// The play history, 21 entries of 22 bytes (a name, a count, a mask of the entry's cells, the main cell).
 struct HistoryEntry {
     std::array<char, 16> name{};
     uint8_t count = 0, mask = 0, mainCell = 0;
@@ -34,14 +34,14 @@ struct BootOptions {
     bool coldStart = true;
 };
 
-// facts/opening.md section 3: the sound commands the scene reports; the app drops them.
+// The sound commands the scene reports; the app drops them.
 struct SoundEvent {
     uint32_t id = 0;
     int32_t argument = 0, counter = 0;
     bool operator==(const SoundEvent&) const = default;
 };
 
-// facts/opening.md section 8: the module the hand-off starts, the execute-app type, whether the previous module was the opening.
+// The module the hand-off starts, the execute-app type, whether the previous module was the opening.
 struct HandOff {
     int32_t module = 2, executeAppType = -1;
     bool previousWasOpening = true;

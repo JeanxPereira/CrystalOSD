@@ -6,7 +6,7 @@
 
 namespace assets {
 
-// facts/clock-textures.md: resources 0x2B..0x34, the TEXC* members of TEXIMAGE, and the form func_002344F8
+// Resources 0x2B..0x34, the TEXC* members of TEXIMAGE, and the form func_002344F8
 // (HDD OSD 1.10U) turns each into 32-bit pixels.
 enum class PixelForm { Grey, RgbQuarter, Alpha, GreyAlpha, Rgba, BlackAlpha, Rgb555 };
 
@@ -32,7 +32,7 @@ constexpr uint32_t clockTexturesEnd() {
     return (last.tbp + last.width * last.height * 4 / kBytesPerBlock) * kWordsPerBlock;
 }
 
-// The opening's textures (facts/opening.md section 2): the OSD's resources 35, 29, 34, 30, 26, 36, 31, 27, 32 are the
+// The opening's textures: the OSD's resources 35, 29, 34, 30, 26, 36, 31, 27, 32 are the
 // TEXO* members of TEXIMAGE; index is the opening's own texture index. BlackAlpha: (0, 0, 0, a). Rgb555: a 16-byte header,
 // then 16-bit texels expanded as the GS reads PSMCT16 with TEXA 127 / 129 and AEM (c << 3; alpha 129 when bit 15, else 127,
 // 0 for black), and 8 trailing bytes.

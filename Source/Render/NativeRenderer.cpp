@@ -155,7 +155,7 @@ void appendVertices(std::vector<GpuVertex>& out, const scene::Pass& pass, int32_
     }
 }
 
-// The clock's textures at their 640 x 224 addresses (clock_frame.mjs stateWriters; parity/FromScene clockLayout):
+// The clock's textures at their 640 x 224 addresses:
 // TEXCFLOW, TEXCKABE, TEXCBUMP, TEXCBINV, TEXCSMOK, TEXCREFA, TEXCNAVI, TEXCBLUR, TEXCSTSL, TEXCMARU.
 constexpr float kTargetTextureWidth = 1024.0f, kTargetTextureHeight = 256.0f;
 constexpr int32_t kClockSet = static_cast<int32_t>(scene::TextureSet::Clock);
@@ -361,7 +361,7 @@ void NativeRenderer::setTexture(scene::TextureSet set, int32_t number, uint32_t 
     m_textures.emplace(key, texture);
 }
 
-// facts/text.md sections 1 and 2: 4-bit pictures through the block's colour table. The GS looks a texel's colour up
+// 4-bit pictures through the block's colour table. The GS looks a texel's colour up
 // before it filters, so the table is applied here, once, and the pass samples the colours.
 void NativeRenderer::setGlyphCache(const scene::Font& font, const scene::Frame& frame) {
     std::vector<scene::GlyphCache> layouts{frame.glyphs};
@@ -480,7 +480,7 @@ void NativeRenderer::ensureTargets(VkCommandBuffer cmd, const scene::Frame& fram
 
 VkPipeline NativeRenderer::pipeline(const scene::Pass& pass, scene::BlendOp blendOp) {
     const scene::Material& m = pass.material;
-    // AA1 writes no depth on an edge pixel, and every pixel of an AA1 line is an edge pixel (shaders/GsParity.frag).
+    // AA1 writes no depth on an edge pixel, and every pixel of an AA1 line is an edge pixel.
     const bool depthWrite = m.depthWrite && !(pass.topology == scene::PassTopology::Lines && pass.edgeSmoothing);
     const PipelineKey key{static_cast<int>(blendOp), static_cast<int>(m.depthTest), depthWrite, m_output.samples};
     if (auto found = m_pipelines.find(key); found != m_pipelines.end()) return found->second;

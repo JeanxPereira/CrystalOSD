@@ -12,7 +12,7 @@ constexpr float kRadiusSquared = 5202.0f;
 constexpr double kHalfPi = 1.5707963267948966;
 constexpr std::array<int32_t, 6> kTextures = {5, 3, 2, 5, 3, 2};
 
-// verify_opening_fog_v2.mjs: the clip box at 0x002B0C20, the scroll step at 0x0036F990
+// The clip box at 0x002B0C20, the scroll step at 0x0036F990
 const Vec4 kClipMin = {1728.0f, 1936.0f, 0.0f, 5.0f};
 const Vec4 kClipMax = {2368.0f, 2160.0f, 0.0f, 16777215.0f};
 constexpr uint32_t kStepBits = 0x38d1b717;
@@ -20,17 +20,15 @@ constexpr int32_t kCornerX = 1728 * 16, kCornerY = 1936 * 16;
 
 }
 
-// verify_opening_inputs.mjs tableSine and fog; the counter is 0 at set-up
-template <class A>
-Fog<A>::Fog() {
+Fog::Fog() {
     const auto tableSine = [](int32_t angle) {
         int32_t a = angle < 0 ? -angle : angle;
         if (a >= 0x4000) a = 0x8000 - a;
-        const float s = A::sinf(static_cast<float>(static_cast<double>(a) * kHalfPi * (1.0 / 16384.0)));
+        const float s = std::sin(static_cast<float>(static_cast<double>(a) * kHalfPi * (1.0 / 16384.0)));
         return angle < 0 ? -s : s;
     };
-    const auto sum = [](float a, float b) { return A::cut(static_cast<double>(a) + static_cast<double>(b)); };
-    const float radius = A::rootExact(kRadiusSquared);
+    const auto sum = [](float a, float b) { return static_cast<float>(static_cast<double>(a) + static_cast<double>(b)); };
+    const float radius = std::sqrt(std::fabs(kRadiusSquared));
     const float centre = -5.1f;
     const int32_t angle = 0;
     const float cosine = tableSine(angle + 0x4000), sine = tableSine(angle);
@@ -38,30 +36,28 @@ Fog<A>::Fog() {
         for (int j = 0; j < kPoints; ++j) {
             const float x = sum(sum(static_cast<float>(j * 6), -48.0f), sum(cosine, cosine));
             const float y = sum(sum(static_cast<float>(i * 6), -48.0f), sum(sine, sine));
-            const float dx = A::cut(static_cast<double>(centre) - static_cast<double>(sum(A::mul(A::mul(static_cast<float>(2 * j - 16), 6.0f), 0.5f), 3.0f)));
-            const float dy = A::cut(0.0 - static_cast<double>(sum(A::mul(A::mul(static_cast<float>(2 * i - 16), 6.0f), 0.5f), 3.0f)));
-            const float d = A::rootExact(sum(A::mul(dx, dx), A::mul(dy, dy)));
-            const float over = A::cut(static_cast<double>(radius) - static_cast<double>(A::mul(d, 4.0f)));
-            float level = sum(A::quotientExact(A::mul(over, 96.0f), radius), 0.0f);
+            const float dx = static_cast<float>(static_cast<double>(centre) - static_cast<double>(sum(static_cast<float>(2 * j - 16) * 6.0f * 0.5f, 3.0f)));
+            const float dy = static_cast<float>(0.0 - static_cast<double>(sum(static_cast<float>(2 * i - 16) * 6.0f * 0.5f, 3.0f)));
+            const float d = std::sqrt(std::fabs(sum(dx * dx, dy * dy)));
+            const float over = static_cast<float>(static_cast<double>(radius) - static_cast<double>(d * 4.0f));
+            float level = sum(quotientOrMax(over * 96.0f, radius), 0.0f);
             level = level < 0 ? 0.0f : 127 < level ? 127.0f : level;
-            const int32_t dark = A::toInt(A::mul(A::mul(level, 0.0f), 0.0078125f));
+            const int32_t dark = toInt(level * 0.0f * 0.0078125f);
             const size_t at = static_cast<size_t>(j * kPoints + i);
             m_mesh[at] = {x, y, 134.0f, 1.0f};
-            m_brightness[at] = {dark, dark, A::toInt(A::mul(A::mul(level, 128.0f), 0.0078125f)), 0x80};
+            m_brightness[at] = {dark, dark, toInt(level * 128.0f * 0.0078125f), 0x80};
         }
 }
 
-// verify_opening_fog_v2.mjs expected
-template <class A>
-void Fog<A>::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
+void Fog::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
     m_stats = {};
-    using V = Vu0<A>;
+    using V = Vu0;
     const float step = asFloat(kStepBits);
     for (int layer = 0; layer < 6; ++layer) {
-        float scroll = A::addExact(m_offsets[layer], A::mul(A::mul(A::mul(A::subExact(14.0f, static_cast<float>(layer)), step), A::addExact(static_cast<float>(layer), 1.0f)), 0.5f));
-        if (1 < scroll) scroll = A::subExact(scroll, 1.0f);
+        float scroll = m_offsets[layer] + (14.0f - static_cast<float>(layer)) * step * (static_cast<float>(layer) + 1.0f) * 0.5f;
+        if (1 < scroll) scroll = scroll - 1.0f;
         m_offsets[layer] = scroll;
-        const float drop = A::mul(static_cast<float>(layer), 5.0f);
+        const float drop = static_cast<float>(layer) * 5.0f;
 
         Pass pass;
         pass.name = "fog " + std::to_string(layer);
@@ -85,7 +81,7 @@ void Fog<A>::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
                 std::array<Vec4, 4> corners;
                 for (int k = 0; k < 4; ++k) {
                     const Vec4& v = m_mesh[index(k)];
-                    corners[k] = {v[0], v[1], A::subExact(v[2], drop), v[3]};
+                    corners[k] = {v[0], v[1], v[2] - drop, v[3]};
                 }
                 if (V::clipAll(kClipMin, kClipMax, worldToScreen, corners)) {
                     ++m_stats.leftOut;
@@ -95,12 +91,12 @@ void Fog<A>::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
                 std::array<Vertex, 4> quad;
                 for (int k = 0; k < 4; ++k) {
                     const Vec4 p = V::apply(worldToScreen, corners[k]);
-                    const float q = A::quotientExact(1.0f, p[3]);
-                    const int32_t sx = A::toInt(A::mul(A::mul(p[0], q), 16.0f));
-                    const int32_t sy = A::toInt(A::mul(A::mul(p[1], q), 16.0f));
-                    const int32_t sz = A::toInt(A::mul(A::mul(p[2], q), 16.0f)) >> 4;
-                    const float across = A::mul(A::addExact(A::mul(static_cast<float>(k >> 1), 0.5f), A::mul(static_cast<float>(row & 1), 0.5f)), q);
-                    const float along = A::mul(A::subExact(A::addExact(A::mul(static_cast<float>(k & 1), 0.5f), A::mul(static_cast<float>(column & 1), 0.5f)), scroll), q);
+                    const float q = quotientOrMax(1.0f, p[3]);
+                    const int32_t sx = toInt(p[0] * q * 16.0f);
+                    const int32_t sy = toInt(p[1] * q * 16.0f);
+                    const int32_t sz = toInt(p[2] * q * 16.0f) >> 4;
+                    const float across = (static_cast<float>(k >> 1) * 0.5f + static_cast<float>(row & 1) * 0.5f) * q;
+                    const float along = (static_cast<float>(k & 1) * 0.5f + static_cast<float>(column & 1) * 0.5f - scroll) * q;
                     const int32_t level = m_brightness[index(k)][2];
                     Vertex& v = quad[k];
                     v.x = static_cast<float>(sx - kCornerX) * 0.0625f;
@@ -120,9 +116,5 @@ void Fog<A>::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
     }
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Fog<EeArithmetic>;
-#endif
-template class Fog<NativeArithmetic>;
 
 }

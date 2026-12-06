@@ -94,14 +94,11 @@ struct OrbFrame {
     std::array<int, kOrbCount> order{};
 };
 
-// facts/clock-orbs.md, facts/clock-camera.md: the orbits, the rings, the trails and the sprites.
-template <class A>
+// The orbits, the rings, the trails and the sprites.
 struct Orbs {
     static Mat4 orbitMatrix(int k, int32_t hourHand, int32_t secondHand, float minuteTurn, float secondsTurn, float factor, float radius);
     static OrbFrame frame(OrbState& state, const OrbInputs& in, const Mat4& view, const Mat4& screen);
 };
 
-extern template struct Orbs<EeArithmetic>;
-extern template struct Orbs<NativeArithmetic>;
 
 }

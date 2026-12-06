@@ -16,7 +16,7 @@ public:
     const scene::ClockState& state() const { return m_clock.state(); }
 
 private:
-    scene::Clock<scene::NativeArithmetic> m_clock;
+    scene::Clock m_clock;
     scene::FrameInputs m_inputs;
     scene::Frame m_frame;
 };

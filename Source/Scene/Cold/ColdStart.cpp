@@ -3,7 +3,7 @@
 #include <optional>
 #include <type_traits>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Cold/ColdCamera.hpp"
 #include "Scene/Cold/ColdConfig.hpp"
 #include "Scene/Cold/ColdFont.hpp"
@@ -72,18 +72,16 @@ TubeConstants tubeAt(const ProgramImage& p, uint32_t a) {
 }
 
 // HDD OSD 1.10U 0x225DB0 module_clock_init_resources and the thread set-up, in the order of its calls
-template <class A>
 ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
-    std::optional<EeRounding> truncating;
-    if constexpr (std::is_same_v<A, NativeArithmetic>) truncating.emplace();
+    const RoundTowardZero truncating;
     const ProgramImage& p = *assets.program;
     const ColdCameraOut camera = coldCamera(p, in.pal, in.screenWidth, in.screenHeight, in.field);
-    const ColdTimeOut time = coldTime<A>(p, in.rtc, in.timeZone, in.summerTime, in.pal);
+    const ColdTimeOut time = coldTime(p, in.rtc, in.timeZone, in.summerTime, in.pal);
     const ColdLengths lengths = coldLengths(in.pal);
     const ColdSettingsWords words = coldSettingsWords(p, in);
     const int32_t videoMode = in.pal ? 2 : 1;
-    const ColdConfigOut config = coldConfig<A>(p, words, videoMode, lengths, time);
-    const ColdStateOut state = coldState<A>(p, lengths, time.time, in.randState);
+    const ColdConfigOut config = coldConfig(p, words, videoMode, lengths, time);
+    const ColdStateOut state = coldState(p, lengths, time.time, in.randState);
 
     ColdStartOut out;
     ClockInputs& c = out.clock;
@@ -165,7 +163,7 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     c.text.settings = {config.items[13], config.items[14], config.param, videoMode};
 
     if (assets.font) {
-        const ColdFontOut font = coldFont<A>(assets.program, assets.font, in.pal, in.gsAllocator);
+        const ColdFontOut font = coldFont(assets.program, assets.font, in.pal, in.gsAllocator);
         c.text.cache = font.cache;
         c.text.font = font.state;
         c.font = assets.font;
@@ -203,8 +201,8 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     cube.record = rodRecordAt(p, kCubeRecord);
     for (uint32_t i = 0; i < 6; ++i) cube.constants[i] = p.single(kCubeConstants + 4 * i);
     cube.centreFactors = {p.single(kCentreFactors), p.single(kCentreFactors + 4)};
-    cube.view = Matrix<A>::identity();
-    cube.screen = Matrix<A>::viewScreen(kScreenDistance, camera.proportions.ax, camera.proportions.ay, kScreenCentre, kScreenCentre, kScreenMinZ, p.single(kZmaxScreen), kScreenNear, kScreenFar);
+    cube.view = Matrix::identity();
+    cube.screen = Matrix::viewScreen(kScreenDistance, camera.proportions.ax, camera.proportions.ay, kScreenCentre, kScreenCentre, kScreenMinZ, p.single(kZmaxScreen), kScreenNear, kScreenFar);
     cube.layerClear = colourAt(p, kLayerClear);
     cube.added = rectAt(p, kAddRecord);
     cube.half = rectAt(p, kHalfRecord);
@@ -227,9 +225,5 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template ColdStartOut coldStart<EeArithmetic>(const ColdAssets&, const ColdInputs&);
-#endif
-template ColdStartOut coldStart<NativeArithmetic>(const ColdAssets&, const ColdInputs&);
 
 }

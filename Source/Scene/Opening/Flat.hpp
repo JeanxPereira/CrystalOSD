@@ -2,7 +2,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 
 namespace scene::opening {
@@ -16,12 +16,10 @@ struct FlatInputs {
     int32_t fillSprites = 2;
 };
 
-// facts/opening.md 4.4, 4.5; verify_opening_flat.mjs, verify_opening_ghost.mjs, verify_opening_overlays_v2.mjs. NTSC 640 x 224.
 // A call adds the passes of its packets that draw: the `Framebuffer` clear sprites land outside the scissor and are not here.
 // OpeningProcess's SCISSOR_1 write (vif1SetSCISSOR_1 with 1, 1, W - 2, H - 2): the towers and the ghost are drawn under it.
 constexpr std::array<int32_t, 4> kProcessScissor{1, 1, 638, 222};
 
-template <class A>
 struct Flat {
     // The fill at the frame's start (OpeningProcess).
     static void scissor(const FlatInputs&, std::vector<Pass>&);
@@ -46,7 +44,5 @@ struct Flat {
     static int32_t barRows();
 };
 
-extern template struct Flat<EeArithmetic>;
-extern template struct Flat<NativeArithmetic>;
 
 }

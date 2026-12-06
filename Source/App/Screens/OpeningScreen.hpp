@@ -26,7 +26,7 @@ public:
     std::vector<scene::SoundCommand> startCommands() const { return m_opening.startCommands(); }
 
 private:
-    scene::opening::Opening<scene::NativeArithmetic> m_opening;
+    scene::opening::Opening m_opening;
     scene::Frame m_frame;
     int32_t m_display = 0;
 };

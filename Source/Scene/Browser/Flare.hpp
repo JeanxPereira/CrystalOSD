@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "Scene/Frame.hpp"
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Browser/Transition.hpp"
 #include "Scene/Program/ProgramImage.hpp"
@@ -41,7 +41,7 @@ struct FlareGrid {
     int32_t slide = 0;
     float slideFloat = 0;
     int32_t appear = 0;
-    Mat4 page = Matrix<EeArithmetic>::identity();
+    Mat4 page = Matrix::identity();
 };
 
 struct FlareState {
@@ -53,14 +53,13 @@ struct FlareState {
     float e8 = 0, ec = 0, f0 = 0, f4 = 0;
     float angle = 0;
     Vec4 position{}, previous{}, current{};
-    Mat4 page = Matrix<EeArithmetic>::identity();
+    Mat4 page = Matrix::identity();
     std::array<int32_t, 4> colour{}, target{};
 };
 
 constexpr int32_t kFlareGrid = 0;
 constexpr int32_t kFlareDeviceRow = 2;
 
-template <class A>
 class Flare {
 public:
     explicit Flare(const FlareConstants& constants = {}, bool aspectOne = false);
@@ -90,7 +89,5 @@ private:
     FlareState m_s;
 };
 
-extern template class Flare<EeArithmetic>;
-extern template class Flare<NativeArithmetic>;
 
 }

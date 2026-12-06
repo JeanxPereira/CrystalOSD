@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Clock/ClockDate.hpp"
 
 namespace scene {
@@ -29,8 +29,6 @@ int32_t baseZone(const ProgramImage& program) {
 
 }
 
-// HDD OSD 1.10U 0x235848, 0x2358F8, 0x235A68 verify_cold_time.mjs
-template <class A>
 ColdTimeOut coldTime(const ProgramImage& program, const RtcTime& rtc, int timeZone, bool summer, bool pal) {
     const int64_t minutes = (summer ? 60 : 0) + static_cast<int64_t>(timeZone) - baseZone(program);
     const int64_t seconds = secondsOf(rtc.year, rtc.month, rtc.day, rtc.hour, rtc.minute, rtc.second) + minutes * 60;
@@ -47,13 +45,9 @@ ColdTimeOut coldTime(const ProgramImage& program, const RtcTime& rtc, int timeZo
     out.zone[0] = timeZone;
     out.zone[1] = summer ? 1 : 0;
     const float rate = pal ? 50.0f : program.single(kFrameRateNtsc);
-    out.framePeriod = A::div(1000.0f, rate);
+    out.framePeriod = 1000.0f / rate;
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template ColdTimeOut coldTime<EeArithmetic>(const ProgramImage&, const RtcTime&, int, bool, bool);
-#endif
-template ColdTimeOut coldTime<NativeArithmetic>(const ProgramImage&, const RtcTime&, int, bool, bool);
 
 }

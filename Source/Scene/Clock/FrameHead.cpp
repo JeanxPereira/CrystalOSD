@@ -61,7 +61,7 @@ void setState(HeadDraw& d, Target target, Source source, AlphaMode alpha, int32_
 
 HeadDraw rectangle(const Rect& r, const HeadInputs& in, Part part) { return headRectangle(r, in.width, in.height, part); }
 
-// facts/clock-frame-rest.md section 2 (HDD func_00236490): shrink into work buffer 1, stretch back.
+// Shrink into work buffer 1, stretch back.
 void blurTrips(HeadState& s, const HeadInputs& in, int64_t trips, Part part, std::vector<HeadDraw>& out) {
     for (int64_t k = 0; k < trips; ++k) {
         const int32_t x = kBlurX - 0x20 * static_cast<int32_t>(k);
@@ -94,11 +94,10 @@ void copy(HeadState& s, const HeadInputs& in, Target target, std::vector<HeadDra
     out.push_back(std::move(d));
 }
 
-template <class A>
 std::pair<Vec4, float> project(const Mat4& screen, const Vec4& v) {
-    Vec4 p = Matrix<A>::apply(screen, v);
-    const float q = A::div(1.0f, p[3]);
-    for (float& c : p) c = A::mul(c, q);
+    Vec4 p = Matrix::apply(screen, v);
+    const float q = 1.0f / p[3];
+    for (float& c : p) c = c * q;
     return {p, q};
 }
 
@@ -106,67 +105,63 @@ uint64_t rgbaqOf(int32_t r, int32_t g, int32_t b, float q) {
     return wide(r) | (static_cast<uint64_t>(floatBits(q)) << 32) | (wide(b) << 16) | (wide(g) << 8) | 0x40000000ull;
 }
 
-template <class A>
 uint64_t coordinate(float u, float v, float q) {
-    return pair(floatBits(A::mul(A::mul(u, 3.0f), q)), floatBits(A::mul(A::mul(v, 3.0f), q)));
+    return pair(floatBits(u * 3.0f * q), floatBits(v * 3.0f * q));
 }
 
-template <class A>
 uint64_t xyzOf(const Vec4& v) {
-    const int32_t x = A::toInt(v[0] * 16.0f), y = A::toInt(v[1] * 16.0f), z = A::toInt(v[2] * 16.0f);
+    const int32_t x = toInt(v[0] * 16.0f), y = toInt(v[1] * 16.0f), z = toInt(v[2] * 16.0f);
     return wide(x) | (wide(y) << 16) | (wide(z) << 32);
 }
 
-// facts/clock-frame-rest.md section 1 (HDD func_00233110): 33 ring pairs, those in view kept, and the closing pair.
-template <class A>
+// 33 ring pairs, those in view kept, and the closing pair.
 HeadDraw strip(const Mat4& view, const Mat4& screen, int32_t angle0, int32_t angle1, int32_t counter, const std::array<int32_t, 3>& greys, const TubeConstants& K,
                const Origin& origin) {
-    using M = Matrix<A>;
+    using M = Matrix;
     const int32_t a = s16(angle0), b = s16(angle1);
-    const Vec4 P0{A::mul(K.radius, A::sin16(a)), A::mul(K.radius, A::cos16(a)), 0, 1};
-    const Vec4 P1{A::mul(K.radius, A::sin16(b)), A::mul(K.radius, A::cos16(b)), 0, 1};
-    const float u0 = A::div(static_cast<float>(angle0), K.turn), u1 = A::div(static_cast<float>(angle1), K.turn);
-    const int32_t lightA = A::toInt(A::mul(A::add(A::cos16(a), 1.0f), 10.0f)), lightB = A::toInt(A::mul(A::add(A::cos16(b), 1.0f), 10.0f));
+    const Vec4 P0{K.radius * sin16(a), K.radius * cos16(a), 0, 1};
+    const Vec4 P1{K.radius * sin16(b), K.radius * cos16(b), 0, 1};
+    const float u0 = static_cast<float>(angle0) / K.turn, u1 = static_cast<float>(angle1) / K.turn;
+    const int32_t lightA = toInt((cos16(a) + 1.0f) * 10.0f), lightB = toInt((cos16(b) + 1.0f) * 10.0f);
     HeadDraw d;
     d.part = Part::Background;
     d.vertices.reserve(68);
     setPrim(d, 0x1c);
     setState(d, Target::Display, Source::Background, AlphaMode::Add, 2);
     const float scrolled = static_cast<float>(counter % 5000);
-    auto outside = [](float x) { return std::fabs(A::sub(x, 2000.0f)) > 1000.0f; };
+    auto outside = [](float x) { return std::fabs(x - 2000.0f) > 1000.0f; };
     for (int32_t i = 0; i <= 32; ++i) {
-        const float v = A::add(A::mul(static_cast<float>(i), 0.03125f), A::mul(scrolled, K.scroll));
-        const float wobble = A::add(A::mul(A::sin16(static_cast<int32_t>(static_cast<uint32_t>(counter) * 100u + static_cast<uint32_t>(i * 0x1400))), K.ripple), 1.0f);
+        const float v = static_cast<float>(i) * 0.03125f + scrolled * K.scroll;
+        const float wobble = sin16(static_cast<int32_t>(static_cast<uint32_t>(counter) * 100u + static_cast<uint32_t>(i * 0x1400))) * K.ripple + 1.0f;
         const int32_t n = 32 - i;
         const int32_t fall = (n * n * n) >> 10;
         const int32_t c1 = greys[0] + ((0xe6 * fall) >> 5), c2 = greys[1] + ((0x104 * fall) >> 5), c3 = greys[2] + ((0x104 * fall) >> 5);
         const float z = static_cast<float>(i * 0x4e2 - 0x9c4);
-        const Vec4 V0 = M::apply(view, {A::mul(P0[0], wobble), A::mul(P0[1], wobble), z, P0[3]});
-        const Vec4 V1 = M::apply(view, {A::mul(P1[0], wobble), A::mul(P1[1], wobble), z, P1[3]});
+        const Vec4 V0 = M::apply(view, {P0[0] * wobble, P0[1] * wobble, z, P0[3]});
+        const Vec4 V1 = M::apply(view, {P1[0] * wobble, P1[1] * wobble, z, P1[3]});
         if (V0[2] < K.near || V1[2] < K.near) continue;
-        const auto [S0, q0] = project<A>(screen, V0);
-        const auto [S1, q1] = project<A>(screen, V1);
+        const auto [S0, q0] = project(screen, V0);
+        const auto [S1, q1] = project(screen, V1);
         if (outside(S0[0]) || outside(S1[0]) || outside(S0[1]) || outside(S1[1])) continue;
-        d.vertices.push_back(vertexOf(origin, rgbaqOf(c1 + lightA, c2 + lightA, c3 + lightA, q0), coordinate<A>(u0, v, q0), Coordinates::St, xyzOf<A>(S0)));
-        d.vertices.push_back(vertexOf(origin, rgbaqOf(c1 + lightB, c2 + lightB, c3 + lightB, q1), coordinate<A>(u1, v, q1), Coordinates::St, xyzOf<A>(S1)));
+        d.vertices.push_back(vertexOf(origin, rgbaqOf(c1 + lightA, c2 + lightA, c3 + lightA, q0), coordinate(u0, v, q0), Coordinates::St, xyzOf(S0)));
+        d.vertices.push_back(vertexOf(origin, rgbaqOf(c1 + lightB, c2 + lightB, c3 + lightB, q1), coordinate(u1, v, q1), Coordinates::St, xyzOf(S1)));
     }
-    const float vEnd = A::add(A::mul(scrolled, K.scrollEnd), 1.0f);
-    const auto [E0, e0] = project<A>(screen, M::apply(view, {0, 0, K.far, 1}));
-    const auto [E1, e1] = project<A>(screen, M::apply(view, {0, 0, K.far, 1}));
-    d.vertices.push_back(vertexOf(origin, rgbaqOf(greys[0], greys[1], greys[2], e0), coordinate<A>(A::div(static_cast<float>(angle0), K.turnEnd), vEnd, e0), Coordinates::St, xyzOf<A>(E0)));
-    d.vertices.push_back(vertexOf(origin, rgbaqOf(greys[0], greys[1], greys[2], e0), coordinate<A>(A::div(static_cast<float>(angle1), K.turnEnd), vEnd, e1), Coordinates::St, xyzOf<A>(E1)));
+    const float vEnd = scrolled * K.scrollEnd + 1.0f;
+    const auto [E0, e0] = project(screen, M::apply(view, {0, 0, K.far, 1}));
+    const auto [E1, e1] = project(screen, M::apply(view, {0, 0, K.far, 1}));
+    d.vertices.push_back(vertexOf(origin, rgbaqOf(greys[0], greys[1], greys[2], e0), coordinate(static_cast<float>(angle0) / K.turnEnd, vEnd, e0), Coordinates::St, xyzOf(E0)));
+    d.vertices.push_back(vertexOf(origin, rgbaqOf(greys[0], greys[1], greys[2], e0), coordinate(static_cast<float>(angle1) / K.turnEnd, vEnd, e1), Coordinates::St, xyzOf(E1)));
     return d;
 }
 
 // HDD func_00233D00: the vignette's sixteen sector draws (its PRIM packet draws nothing).
-template <class A>
 void vignette(const RingRecord& r, const HeadInputs& in, std::vector<HeadDraw>& out) {
     const int32_t left = (0x800 - (in.width >> 1)) << 4, top = (0x800 - (in.height >> 1)) << 4;
     auto X = [&](int32_t angle, float scale) {
-        return A::toInt(A::add(A::add(static_cast<float>(r.cx), A::mul(A::mul(A::sin16(angle), static_cast<float>(r.rx)), scale)), static_cast<float>(left)));
+        return toInt(static_cast<float>(r.cx) + sin16(angle) * static_cast<float>(r.rx) * scale + static_cast<float>(left));
     };
     auto Y = [&](int32_t angle, float scale) {
-        return A::toInt(A::add(A::add(static_cast<float>(r.cy), A::mul(A::mul(A::cos16(angle), static_cast<float>(r.ry)), scale)), static_cast<float>(top)));
+        return toInt(static_cast<float>(r.cy) + cos16(angle) * static_cast<float>(r.ry) * scale + static_cast<float>(top));
     };
     auto clamp = [](int32_t value, int32_t low, int32_t high) { return value < low ? low : high < value ? high : value; };
     auto colour = [](int32_t alpha) { return (wide(alpha) << 24) | (0x3f800000ull << 32); };
@@ -210,9 +205,8 @@ HeadDraw headRectangle(const Rect& r, int32_t width, int32_t height, Part part) 
     return d;
 }
 
-// HDD module_clock_226000 and module_clock_233338 (facts/clock-frame-rest.md sections 1 and 2).
-template <class A>
-std::vector<HeadDraw> FrameHead<A>::head(const HeadInputs& in, const Mat4& view, const Mat4& screen) {
+// HDD module_clock_226000 and module_clock_233338.
+std::vector<HeadDraw> FrameHead::head(const HeadInputs& in, const Mat4& view, const Mat4& screen) {
     HeadState& s = m_state;
     std::vector<HeadDraw> out;
     out.reserve(in.mode == 0 ? 16 + 24 : 24);
@@ -228,7 +222,7 @@ std::vector<HeadDraw> FrameHead<A>::head(const HeadInputs& in, const Mat4& view,
     }
     if (in.mode == 0) {
         const Origin origin = originOf(in);
-        for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) out.push_back(strip<A>(view, screen, angle, angle + 0x1000, in.counter, s.greys, in.tube, origin));
+        for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) out.push_back(strip(view, screen, angle, angle + 0x1000, in.counter, s.greys, in.tube, origin));
     }
 
     const int64_t trips = in.level < 6 ? static_cast<int64_t>(in.level) : 10 - static_cast<int64_t>(in.level);
@@ -242,8 +236,7 @@ std::vector<HeadDraw> FrameHead<A>::head(const HeadInputs& in, const Mat4& view,
 }
 
 // HDD module_clock_234E70: the vignette ramp, the vignette in mode 0, then the fade.
-template <class A>
-std::vector<HeadDraw> FrameHead<A>::overlay(const HeadInputs& in) {
+std::vector<HeadDraw> FrameHead::overlay(const HeadInputs& in) {
     HeadState& s = m_state;
     std::vector<HeadDraw> out;
     tickRamp(s.vignetteRamp);
@@ -251,7 +244,7 @@ std::vector<HeadDraw> FrameHead<A>::overlay(const HeadInputs& in) {
         s.ring.alpha = s.vignetteRamp.length != 0 ? s.vignetteRamp.counter * 0x80 / s.vignetteRamp.length : 0;
         s.ring.cx = 0x10a0;
         s.ring.cy = (in.height / 2) << 4;
-        if (s.vignetteRamp.state != 0) vignette<A>(s.ring, in, out);
+        if (s.vignetteRamp.state != 0) vignette(s.ring, in, out);
     }
     s.fade.colour[3] = 0x80 - in.overlayLevel;
     HeadDraw fade = rectangle(s.fade, in, Part::Fade);
@@ -261,28 +254,26 @@ std::vector<HeadDraw> FrameHead<A>::overlay(const HeadInputs& in) {
 }
 
 // HDD module_clock_232438: level - 5 more trips from level 5 up.
-template <class A>
-std::vector<HeadDraw> FrameHead<A>::tripsAfter(const HeadInputs& in) {
+std::vector<HeadDraw> FrameHead::tripsAfter(const HeadInputs& in) {
     std::vector<HeadDraw> out;
     if (in.level >= 5) blurTrips(m_state, in, static_cast<int64_t>(in.level) - 5, Part::BlurAfter, out);
     return out;
 }
 
 // HDD func_002262C8 / func_00226158: the two letterbox bars when item 0 is 0 or 2.
-template <class A>
-std::vector<HeadDraw> FrameHead<A>::bars(const HeadInputs& in) {
+std::vector<HeadDraw> FrameHead::bars(const HeadInputs& in) {
     HeadState& s = m_state;
     std::vector<HeadDraw> out;
     if (in.item0 != 0 && in.item0 != 2) return out;
     s.bars.x1 = in.width << 4;
-    const float picture = A::mul(A::mul(A::mul(A::div(static_cast<float>(in.width), in.proportionX), 0.0625f), 9.0f), in.proportionY);
-    const float margin = A::mul(A::sub(static_cast<float>(in.height), picture), 0.5f);
+    const float picture = static_cast<float>(in.width) / in.proportionX * 0.0625f * 9.0f * in.proportionY;
+    const float margin = (static_cast<float>(in.height) - picture) * 0.5f;
     s.bars.y0 = 0;
-    s.bars.y1 = A::toInt(A::mul(margin, 16.0f));
+    s.bars.y1 = toInt(margin * 16.0f);
     HeadDraw top = rectangle(s.bars, in, Part::Bars);
     setState(top, Target::Display, Source::None, AlphaMode::AlphaOver, 1);
     out.push_back(std::move(top));
-    s.bars.y0 = A::toInt(A::mul(A::sub(static_cast<float>(in.height), margin), 16.0f));
+    s.bars.y0 = toInt((static_cast<float>(in.height) - margin) * 16.0f);
     s.bars.y1 = in.height << 4;
     HeadDraw bottom = rectangle(s.bars, in, Part::Bars);
     setState(bottom, Target::Display, Source::None, AlphaMode::AlphaOver, 1);
@@ -291,8 +282,7 @@ std::vector<HeadDraw> FrameHead<A>::bars(const HeadInputs& in) {
 }
 
 // HDD func_00226A88: two pixels at the right edge.
-template <class A>
-std::vector<HeadDraw> FrameHead<A>::column(const HeadInputs& in) {
+std::vector<HeadDraw> FrameHead::column(const HeadInputs& in) {
     HeadState& s = m_state;
     s.column.x0 = (in.width << 4) - 0x28;
     s.column.y0 = 0;
@@ -305,9 +295,5 @@ std::vector<HeadDraw> FrameHead<A>::column(const HeadInputs& in) {
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class FrameHead<EeArithmetic>;
-#endif
-template class FrameHead<NativeArithmetic>;
 
 }

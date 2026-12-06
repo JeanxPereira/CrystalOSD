@@ -4,7 +4,7 @@
 
 namespace assets {
 
-// References/model/sound_data.mjs expand: a match copies (w >> (14 - m)) + 3 bytes from (w & (0x3FFF >> m)) + 1 back;
+// A match copies (w >> (14 - m)) + 3 bytes from (w & (0x3FFF >> m)) + 1 back;
 // the loop stops once the output holds `size` bytes or more.
 Expanded expand(View src, size_t at, size_t maxSize) {
     Expanded r;

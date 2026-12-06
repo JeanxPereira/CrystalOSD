@@ -21,7 +21,6 @@ struct ColdStartOut {
     FrameInputs frame;
 };
 
-template <class A>
 ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& inputs);
 
 inline void fillTime(FrameInputs& frame) { frame.timeFilled = 1; }

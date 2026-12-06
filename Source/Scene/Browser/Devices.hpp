@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Sound.hpp"
@@ -98,13 +98,11 @@ struct DevicesOutput {
     bool popped = false;
 };
 
-template <class A>
 PageLayout pageLayout(int32_t n);
 FreeText freeText(uint32_t kb);
 std::vector<int32_t> titleIds(int32_t device);
 std::string formatFree(const std::string& format, const FreeText& text);
 
-template <class A>
 class Devices {
 public:
     Devices(const DeviceSlots& slots, bool pal);
@@ -146,9 +144,9 @@ public:
     int32_t saveFirst() const { return m_first; }
     bool saveFocus() const { return m_flare.mode() != kFlareGrid; }
     std::optional<RightSaveTitle> saveTitle() const;
-    void drawText(Text<A>& text, Frame& frame, int32_t width) const;
+    void drawText(Text& text, Frame& frame, int32_t width) const;
     void setFlare(const FlareConstants& constants, const Mat4& viewProjection);
-    const Flare<A>& flare() const { return m_flare; }
+    const Flare& flare() const { return m_flare; }
     int32_t flareItem() const { return m_page == 0 ? m_cursor : m_saveCursor; }
     FlareSlot flareSlot() const;
     void drawFlare(Frame& frame) const { m_flare.draw(frame, m_flareView); }
@@ -213,12 +211,10 @@ private:
     std::vector<int32_t> m_appear;
     std::vector<int32_t> m_rootAppear;
     FlareConstants m_flareConstants;
-    Flare<A> m_flare;
-    Mat4 m_flareView = Matrix<EeArithmetic>::identity();
+    Flare m_flare;
+    Mat4 m_flareView = Matrix::identity();
     IconItem m_header;
 };
 
-extern template class Devices<EeArithmetic>;
-extern template class Devices<NativeArithmetic>;
 
 }

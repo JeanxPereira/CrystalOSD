@@ -3,7 +3,7 @@
 #include <optional>
 #include <type_traits>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 
 namespace scene {
 
@@ -24,15 +24,12 @@ constexpr float kHalf = 0.5f;
 
 }
 
-// HDD OSD 1.10U 0x226B10, 0x214228, 0x22CB50 verify_cold_font.mjs
-template <class A>
 ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
-    std::optional<EeRounding> truncating;
-    if constexpr (std::is_same_v<A, NativeArithmetic>) truncating.emplace();
+    const RoundTowardZero truncating;
     TextInputs inputs;
     FontState& s = inputs.font;
     s.ratio = 1.0f;
-    s.tv = A::mul(pal ? program->single(kPalTvRatio) : 1.0f, kHalf);
+    s.tv = (pal ? program->single(kPalTvRatio) : 1.0f) * kHalf;
     s.colour = {1.0f, 1.0f, 1.0f, 1.0f};
     s.blank = font->header16(0x54);
     s.ascent = font->header16(0x50);
@@ -52,7 +49,7 @@ ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_pt
     laidOut.cellH = 4;
     inputs.cache = laidOut;
 
-    Text<A> text(font, program, inputs);
+    Text text(font, program, inputs);
     ColdFontOut out;
     const int32_t zones = program->integer(kZoneCount);
     for (int32_t language = 0; language < kLanguages; ++language) {
@@ -75,9 +72,5 @@ ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_pt
     return out;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template ColdFontOut coldFont<EeArithmetic>(std::shared_ptr<const ProgramImage>, std::shared_ptr<const Font>, bool, uint32_t);
-#endif
-template ColdFontOut coldFont<NativeArithmetic>(std::shared_ptr<const ProgramImage>, std::shared_ptr<const Font>, bool, uint32_t);
 
 }

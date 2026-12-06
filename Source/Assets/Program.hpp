@@ -3,7 +3,7 @@
 
 namespace assets {
 
-// Whether the ELF is HDD OSD 1.10U's program (the original or the host copy of make_hddosd_host.mjs), whose
+// Whether the ELF is HDD OSD 1.10U's program, whose
 // addresses the decode and the text read.
 bool isHddOsd110U(const ElfImage& program);
 // FNV-1a 64 over the entry point, the loadable segments' addresses and sizes, and their bytes but for the two ranges the

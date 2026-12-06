@@ -24,7 +24,7 @@ namespace {
 // The files the decode reads, in this order.
 constexpr std::array<std::string_view, 5> kDecoded{"TEXIMAGE", "FNTOSD", kProgramName, "SNDIMAGE", "ICOIMAGE"};
 
-// The rod mesh in HDD OSD 1.10U's data (facts/data/rod-mesh.json): 64 positions, 16 normals, 64 texture coordinates.
+// The rod mesh in HDD OSD 1.10U's data: 64 positions, 16 normals, 64 texture coordinates.
 constexpr uint32_t kFaces = 16, kPositions = 0x002b4b90, kNormals = 0x002b5390, kCoordinates = 0x002b4f90;
 
 // The menus' cube mesh in the same data: 6 faces.
@@ -90,7 +90,7 @@ AssetSet decodeFolder(const fs::path& folder) {
         }
     }
 
-    // A ROM's TEXIMAGE is a plain ROMDIR archive; an installed HDD OSD's is encrypted (facts/hddosd-boot.md).
+    // A ROM's TEXIMAGE is a plain ROMDIR archive; an installed HDD OSD's is encrypted.
     Bytes container = files[*texImage].data;
     if (romdirStart(container) < 0) {
         if (!elf) throw std::runtime_error(refused.empty() ? "TEXIMAGE is encrypted: its hddosd.elf is needed beside it" : refused + ": the encrypted TEXIMAGE cannot be read");

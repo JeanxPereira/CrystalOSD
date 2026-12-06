@@ -69,7 +69,7 @@ scene::browser::Slots presentOf(const scene::browser::DeviceSlots& slots) {
     return out;
 }
 
-std::string titleOf(const scene::Text<scene::NativeArithmetic>& text, const std::vector<int32_t>& ids) {
+std::string titleOf(const scene::Text& text, const std::vector<int32_t>& ids) {
     std::string out;
     for (const int32_t id : ids) out += text.osdString(id);
     return out;
@@ -88,7 +88,7 @@ BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText
         if (text.icons) m_icons.emplace(text.program, text.icons, pal);
         scene::browser::IconCamera camera;
         camera.pal = pal;
-        m_devices.setFlare(scene::browser::FlareConstants::load(*text.program), scene::browser::IconDraw<scene::NativeArithmetic>::viewProjection(camera));
+        m_devices.setFlare(scene::browser::FlareConstants::load(*text.program), scene::browser::IconDraw::viewProjection(camera));
     }
     m_devices.setOptionHost(optionHost(), [this](int32_t slot) {
         const assets::MemoryCard* card = cardImage(slot);
@@ -262,10 +262,10 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
         m_frame = {};
         m_frame.depthBits = 24;
         m_frame.textureSet = scene::TextureSet::Opening;
-        scene::opening::Flat<scene::NativeArithmetic>::scissor(m_frame.passes);
+        scene::opening::Flat::scissor(m_frame.passes);
         scene::opening::FlatInputs fade;
         fade.fadeAlpha = fadeAlpha;
-        if (fadeAlpha >= 0) scene::opening::Flat<scene::NativeArithmetic>::fade(fade, m_frame.passes);
+        if (fadeAlpha >= 0) scene::opening::Flat::fade(fade, m_frame.passes);
     }
     m_frame.displayIndex = m_display;
     m_display ^= 1;

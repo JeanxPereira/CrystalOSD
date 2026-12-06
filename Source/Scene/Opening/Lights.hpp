@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Math/Matrix.hpp"
 
@@ -13,10 +13,8 @@ struct LightStats {
     int32_t spritePackets = 0, quadsDrawn = 0, quadsLeftOut = 0, trailPackets = 0, trailHidden = 0;
 };
 
-// facts/opening.md 4.2 (OpeningDrawLights 0x0021F5F8): verify_opening_lights_v2.mjs expected.
 // draw takes the world-to-screen matrix; the matrix block's first matrix (the lights' base) is the unit matrix.
 // A sprite packet or trail with nothing to draw adds no pass; the stats count every packet the OSD sends.
-template <class A>
 class Lights {
 public:
     static constexpr int kLights = 4, kRing = 128;
@@ -44,7 +42,5 @@ private:
     LightStats m_stats;
 };
 
-extern template class Lights<EeArithmetic>;
-extern template class Lights<NativeArithmetic>;
 
 }

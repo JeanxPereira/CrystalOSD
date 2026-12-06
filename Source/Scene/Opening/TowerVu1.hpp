@@ -6,7 +6,7 @@
 
 namespace scene::opening {
 
-// facts/opening.md 5.1: the chain func_002214F8 starts for one tower, 0x840 bytes at 0x002A4EE0.
+// The chain func_002214F8 starts for one tower, 0x840 bytes at 0x002A4EE0.
 struct TowerChain {
     std::array<uint8_t, 0x840> bytes{};
 };
@@ -23,9 +23,8 @@ struct TowerVertices {
     uint64_t alpha = 0;
 };
 
-// facts/opening.md 5.1 verify_opening_vu1_v2.mjs run: the three parts of the microprogram, 0..25, 33..96 and the
+// The three parts of the microprogram, 0..25, 33..96 and the
 // vertex rule of instructions 77 and 142.
-template <class A>
 struct TowerVu1 {
     static TowerVertices run(const TowerChain& chain);
 };

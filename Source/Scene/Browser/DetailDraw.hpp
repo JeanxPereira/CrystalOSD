@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "Scene/Browser/Detail.hpp"
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Program/ProgramImage.hpp"
 
 namespace scene::browser {
@@ -69,12 +69,10 @@ using MeasureText = std::function<int32_t(const std::string&, float)>;
 int32_t detailFull(bool pal);
 int32_t detailCounterStep(int32_t count, int32_t step, bool pal);
 int32_t detailBlend(int32_t count, int32_t transparency, bool pal);
-template <class A>
 int32_t detailTextAlpha(int32_t count, bool pal, bool fading, int32_t brightness);
 int32_t detailShadeStep(int32_t shade, int32_t state, int32_t sub);
 std::string detailSizeText(int32_t kb, const OsdString& string);
 std::string detailName(const std::string& name, const MeasureText& measure, float ratio);
-template <class A>
 DetailText detailText(const DetailPage& page, const DetailView& view, const DetailConstants& constants, const OsdString& string, const MeasureText& measure);
 void advanceTimers(DetailPage& page, bool pal);
 

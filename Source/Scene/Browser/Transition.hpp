@@ -2,7 +2,7 @@
 #include <array>
 #include <cstdint>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Math/Matrix.hpp"
 
 namespace scene::browser {
@@ -25,7 +25,7 @@ struct PageMotion {
     Vec4 position{0, 0, 0, 1}, rotation{0, 0, 0, 1};
     Vec4 targetPosition{0, 0, 0, 1}, targetRotation{0, 0, 0, 1};
     Vec4 easedPosition{0, 0, 0, 1}, easedRotation{0, 0, 0, 1};
-    Mat4 matrix = Matrix<EeArithmetic>::identity();
+    Mat4 matrix = Matrix::identity();
     int32_t mode = 0;
     int32_t rotationFrames = 16, positionFrames = 18;
 };
@@ -47,7 +47,6 @@ struct TransitionView {
     bool pal = false;
 };
 
-template <class A>
 struct Transition {
     static void enter(PageMotion& page, const TransitionConstants& k, float depth);
     static void leaveTarget(PageMotion& page, float itemX, float itemY, const TransitionConstants& k);
@@ -66,7 +65,5 @@ struct Transition {
     static float appear(float scale, int32_t counter, bool pal);
 };
 
-extern template struct Transition<EeArithmetic>;
-extern template struct Transition<NativeArithmetic>;
 
 }

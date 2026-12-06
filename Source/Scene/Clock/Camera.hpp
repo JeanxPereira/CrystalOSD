@@ -9,13 +9,10 @@ struct CameraMatrices {
     Mat4 screen{};
 };
 
-// facts/clock-camera.md: the frame's two matrices; the approach offset is added to the position's z and then decays.
-template <class A>
+// The frame's two matrices; the approach offset is added to the position's z and then decays.
 struct Camera {
     static CameraMatrices matrices(ClockState& clock);
 };
 
-extern template struct Camera<EeArithmetic>;
-extern template struct Camera<NativeArithmetic>;
 
 }

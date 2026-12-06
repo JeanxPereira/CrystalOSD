@@ -108,12 +108,11 @@ int32_t detailCounterStep(int32_t count, int32_t step, bool pal) { return std::c
 int32_t detailBlend(int32_t count, int32_t transparency, bool pal) { return count * transparency / detailFull(pal); }
 
 // HDD OSD 0x241618: 255 * (count - 15) / 30 from count 16 (PAL: - 12, / 25, from 13), times 0x2644E8's factor, capped at 128.
-template <class A>
 int32_t detailTextAlpha(int32_t count, bool pal, bool fading, int32_t brightness) {
     const int32_t start = pal ? 12 : 15;
     const int32_t v = count <= start ? 0 : 255 * (count - start) / detailFull(pal);
-    const float factor = fading ? A::mul(static_cast<float>(128 - brightness), 0.0078125f) : 1.0f;
-    const int32_t scaled = A::toInt(A::mul(static_cast<float>(v), factor));
+    const float factor = fading ? static_cast<float>(128 - brightness) * 0.0078125f : 1.0f;
+    const int32_t scaled = toInt(static_cast<float>(v) * factor);
     return scaled > kTextCap ? kTextCap : scaled;
 }
 
@@ -163,19 +162,17 @@ std::string detailName(const std::string& name, const MeasureText& measure, floa
 }
 
 // HDD OSD 0x24DFC8: the angle brought into -pi..pi by whole turns.
-template <class A>
 float detailAngle(float a, const std::array<float, 7>& w) {
     const bool inside = a <= 0.0f ? w[1] >= -a : w[0] >= a;
-    if (!inside) a = A::sub(a, A::mul(static_cast<float>(A::toInt(A::div(a, w[2]))), w[2]));
-    if (w[3] < a) return A::sub(a, w[4]);
-    if (a < w[5]) return A::add(a, w[6]);
+    if (!inside) a = a - static_cast<float>(toInt(a / w[2])) * w[2];
+    if (w[3] < a) return a - w[4];
+    if (a < w[5]) return a + w[6];
     return a;
 }
 
-template <class A>
 DetailText detailText(const DetailPage& page, const DetailView& view, const DetailConstants& c, const OsdString& string, const MeasureText& measure) {
     DetailText out;
-    const int32_t alpha = std::max(detailTextAlpha<A>(view.count, view.pal, view.fading, view.brightness) - 6 * view.shade, 0);
+    const int32_t alpha = std::max(detailTextAlpha(view.count, view.pal, view.fading, view.brightness) - 6 * view.shade, 0);
     out.alpha = alpha;
     const std::array<int32_t, 4> grey{c.colours[0][0], c.colours[0][1], c.colours[0][2], alpha};
     const std::array<int32_t, 4> yellow{c.colours[1][0], c.colours[1][1], c.colours[1][2], alpha};
@@ -183,7 +180,7 @@ DetailText detailText(const DetailPage& page, const DetailView& view, const Deta
     auto place = [&](Placement placement, int32_t dx, int32_t y, const std::string& text, const std::array<int32_t, 4>& colour, float ratio) {
         if (view.pal) {
             const float scale = placement == Placement::Centre ? c.centreScale : placement == Placement::Line ? c.lineScale : c.rightScale;
-            y = A::toInt(A::mul(static_cast<float>(y), scale));
+            y = toInt(static_cast<float>(y) * scale);
         }
         const int32_t width = measure(text, ratio);
         const int32_t x = placement == Placement::Right ? kDetailAreaX + kDetailAreaWidth - width
@@ -257,16 +254,16 @@ DetailText detailText(const DetailPage& page, const DetailView& view, const Deta
         }
     }
     if (view.hint != -1) {
-        const float phase = A::add(view.hintPhase, view.pal ? c.hintStepPal : c.hintStep);
+        const float phase = view.hintPhase + (view.pal ? c.hintStepPal : c.hintStep);
         out.hintPhase = phase;
-        const float s = A::sinf(detailAngle<A>(phase, c.wrap));
-        const float v = s <= 0.0f ? A::mul(-s, 127.0f) : A::mul(s, 127.0f);
+        const float s = std::sin(detailAngle(phase, c.wrap));
+        const float v = s <= 0.0f ? -s * 127.0f : s * 127.0f;
         const bool wide = view.aspect == 2;
         const std::string text = string(view.hint);
         int32_t i = wide ? 3 : 1;
         for (; i < static_cast<int32_t>(c.titleRatios.size()) - 1; ++i)
             if (measure(text, c.titleRatios[static_cast<size_t>(i)]) < kDetailAreaWidth) break;
-        place(Placement::Centre, 0, wide ? kHintRowWide : kHintRow, text, {grey[0], grey[1], grey[2], A::toInt(v)}, c.titleRatios[static_cast<size_t>(i)]);
+        place(Placement::Centre, 0, wide ? kHintRowWide : kHintRow, text, {grey[0], grey[1], grey[2], toInt(v)}, c.titleRatios[static_cast<size_t>(i)]);
     }
     return out;
 }
@@ -276,11 +273,5 @@ void advanceTimers(DetailPage& page, bool pal) {
     for (int32_t& timer : page.timers) timer = std::min(timer + 1, detailFull(pal));
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template int32_t detailTextAlpha<EeArithmetic>(int32_t, bool, bool, int32_t);
-template DetailText detailText<EeArithmetic>(const DetailPage&, const DetailView&, const DetailConstants&, const OsdString&, const MeasureText&);
-#endif
-template int32_t detailTextAlpha<NativeArithmetic>(int32_t, bool, bool, int32_t);
-template DetailText detailText<NativeArithmetic>(const DetailPage&, const DetailView&, const DetailConstants&, const OsdString&, const MeasureText&);
 
 }

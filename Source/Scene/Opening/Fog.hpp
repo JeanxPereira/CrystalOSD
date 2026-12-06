@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Math/Matrix.hpp"
 
@@ -13,9 +13,7 @@ struct FogStats {
     int32_t drawn = 0, leftOut = 0;
 };
 
-// facts/opening.md 4.3, 4.6 (func_0021DEA8, OpeningDrawFog 0x0021E168): verify_opening_fog_v2.mjs expected, verify_opening_inputs.mjs fog.
 // draw takes the world-to-screen matrix; a layer whose quads are all clipped adds no pass.
-template <class A>
 class Fog {
 public:
     static constexpr int kPoints = 17;
@@ -33,7 +31,5 @@ private:
     FogStats m_stats;
 };
 
-extern template class Fog<EeArithmetic>;
-extern template class Fog<NativeArithmetic>;
 
 }

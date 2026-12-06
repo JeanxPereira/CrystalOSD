@@ -11,9 +11,8 @@ constexpr float kGsOrigin = 2048.0f;
 // HDD OSD 0x002567D0 and the GS state its draw leaves (A+D writes of the draw, measured on the capture at the first kick):
 // TEX0 128 x 128 PSMCT16 at 0x3A98, TCC 0, MODULATE; TEX1 linear; CLAMP 5; ALPHA (Cs - Cd) * As + Cd; TEST ZTE, ZGEQUAL;
 // the vertices as the packet's PRIM names them.
-template <class A>
-bool IconRenderer<A>::draw(Frame& frame, int32_t slot, const IconDrawCall& call) {
-    const IconKick kick = IconDraw<A>::draw(m_slots, slot, call.world, call.vp, call.counter, call.stamp, call.lights);
+bool IconRenderer::draw(Frame& frame, int32_t slot, const IconDrawCall& call) {
+    const IconKick kick = IconDraw::draw(m_slots, slot, call.world, call.vp, call.counter, call.stamp, call.lights);
     if (!kick.kicked) return false;
     const IconSlotData& data = m_slots.slot(slot).data;
     m_vu.beginDraw(static_cast<int32_t>(data.shapes), kick.vu);
@@ -51,9 +50,5 @@ bool IconRenderer<A>::draw(Frame& frame, int32_t slot, const IconDrawCall& call)
     return true;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class IconRenderer<EeArithmetic>;
-#endif
-template class IconRenderer<NativeArithmetic>;
 
 }

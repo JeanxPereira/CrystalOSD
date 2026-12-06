@@ -43,11 +43,10 @@ public:
 
     void setTexture(int32_t number, uint32_t width, uint32_t height, std::span<const uint8_t> rgba);
     void setTexture(scene::TextureSet set, int32_t number, uint32_t width, uint32_t height, std::span<const uint8_t> rgba);
-    // The opening's textures (References/textures/opening, written by References/scripts/extract_opening_textures.mjs):
+    // The opening's textures:
     // tex<number>-<width>x<height>.png, RGBA8 with TEXA's alpha, drawn by frames of scene::TextureSet::Opening.
     void loadOpeningTextures(const std::filesystem::path& directory);
-    // The ten clock textures (References/textures, written by References/scripts/extract_textures.mjs and
-    // checked against the ROM by extract_rom_textures.mjs), texture n at its 640 x 224 address.
+    // The ten clock textures as PNG files, texture n at its 640 x 224 address.
     void loadClockTextures(const std::filesystem::path& directory);
     // The glyph cache layouts (scene::kGlyphTexture + n) a frame's text samples; made again only when their cells change.
     void setGlyphCache(const scene::Font& font, const scene::Frame& frame);

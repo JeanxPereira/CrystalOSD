@@ -45,10 +45,10 @@ private:
     std::shared_ptr<const scene::ProgramImage> m_program;
     std::shared_ptr<const assets::IconImage> m_image;
     bool m_pal;
-    scene::browser::IconRenderer<scene::NativeArithmetic> m_renderer;
+    scene::browser::IconRenderer m_renderer;
     scene::browser::IconLightTables m_tables;
     scene::Mat4 m_vp;
-    scene::Mat4 m_pageMatrix = scene::Matrix<scene::EeArithmetic>::identity();
+    scene::Mat4 m_pageMatrix = scene::Matrix::identity();
     std::array<float, 3> m_saveAngles{};
     int64_t m_counter = 0;
     std::vector<IconUpload> m_uploads;

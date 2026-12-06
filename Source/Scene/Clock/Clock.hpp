@@ -31,7 +31,7 @@ struct MenusInputs {
 // The clock's state at a frame's entry: what the logic, the head, the rods and the orbs carry,
 // and what stays constant (clear colours, tube constants, orb constants and colour, screen size).
 // ClockState owns eased.fraction and vignetteRamp; the copies in OrbState and HeadState are not read.
-// The display clear (clock_frame.mjs stateWriters display): the clock writes `clearColour` into the clear of
+// The display clear: the clock writes `clearColour` into the clear of
 // display environment 1 only; a frame drawn to buffer 0 is cleared with environment 0's own colour, set when
 // the buffers were set up (`firstDisplayClear`).
 struct ClockInputs {
@@ -51,7 +51,7 @@ struct ClockInputs {
     std::array<int32_t, kOrbCount> orbRandom{};
     std::array<Colour, kOrbCount> orbColours{};
     int32_t width = 640, height = 224;
-    // The text (facts/text.md): the font file FNTOSD and the program's ELF, and the font state carried. Without the
+    // The text: the font file FNTOSD and the program's ELF, and the font state carried. Without the
     // two files the frame has no text.
     std::shared_ptr<const Font> font;
     std::shared_ptr<const ProgramImage> program;
@@ -70,16 +70,15 @@ struct FrameInputs {
     ClockItems items;
     MenuExternals menu;                          // pad, disc, configDirty, rtcMirror, mechaconParam
     std::optional<ConfigItems> configItems;      // items 1..0x13 external; item 0 the model's when the gate is modelled
-    std::optional<int32_t> timeFilled;           // the time keeper's word (verify_frame.mjs EXTERNAL)
+    std::optional<int32_t> timeFilled;           // the time keeper's word
     std::optional<TextRamps> textRamps;          // the words of the text's alpha rules the menus' unmodelled code writes (panel flags, the dialog ramp)
     bool threadStep = true;                      // run between() first; false for a frame recorded after it (frame 0)
 };
 
-// facts/clock-frame.md "Order of a frame", the clock screen's parts: camera; head; rods, orbs and the
+// The clock screen's parts: camera; head; rods, orbs and the
 // two extra passes; overlay; trips after the rods; bars; text (date and time, button hint); column; then the state step.
 // With menus: the externals in, between(), then after the trips the cubes, the menu ramp step, the menus and the pages' text,
-// and endOfFrame last (clock_frame.mjs frame()).
-template <class A>
+// and endOfFrame last.
 class Clock {
 public:
     explicit Clock(const ClockInputs& inputs);
@@ -89,7 +88,7 @@ public:
     const HeadState& head() const { return m_head.state(); }
     const OrbState& orbs() const { return m_orbs; }
     const RodRecord& rodTemplate() const { return m_rods.rodTemplate(); }
-    const Text<A>* text() const { return m_text ? &*m_text : nullptr; }
+    const Text* text() const { return m_text ? &*m_text : nullptr; }
     // The strings of the last frame, as handed to the font code.
     const std::vector<StringRun>& strings() const { return m_strings; }
     const MenusState* menus() const { return m_menus ? &m_menusState : nullptr; }
@@ -106,8 +105,8 @@ public:
 private:
     MenuWorld menuWorld();
     ClockState m_state;
-    FrameHead<A> m_head;
-    Rods<A> m_rods;
+    FrameHead m_head;
+    Rods m_rods;
     OrbState m_orbs;
     Colour m_clearColour, m_firstDisplayClear;
     TubeConstants m_tube;
@@ -118,10 +117,10 @@ private:
     std::array<int32_t, kOrbCount> m_orbRandom;
     std::array<Colour, kOrbCount> m_orbColours;
     int32_t m_width, m_height;
-    std::optional<Text<A>> m_text;
+    std::optional<Text> m_text;
     std::vector<StringRun> m_strings;
     std::optional<Menus> m_menus;
-    std::optional<Cubes<A>> m_cubes;
+    std::optional<Cubes> m_cubes;
     MenusState m_menusState;
     CubeState m_cubeState;
     ConfigItems m_items{};
@@ -134,7 +133,5 @@ private:
     std::optional<DateWords> m_rtcWrite;
 };
 
-extern template class Clock<EeArithmetic>;
-extern template class Clock<NativeArithmetic>;
 
 }

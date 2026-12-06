@@ -4,7 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Opening/Vu0.hpp"
 
 namespace scene::opening {
@@ -32,8 +32,7 @@ std::string nameOf(const HistoryEntry& entry) {
 
 }
 
-template <class A>
-Towers<A>::Towers(const History& history, const ProgramImage& program) {
+Towers::Towers(const History& history, const ProgramImage& program) {
     for (size_t at = 0; at < kLength; at += 4) {
         const uint32_t w = program.word(kTowerChainAddress + static_cast<uint32_t>(at));
         std::memcpy(&m_template.bytes[at], &w, 4);
@@ -51,7 +50,6 @@ Towers<A>::Towers(const History& history, const ProgramImage& program) {
     const float shift = k(10);
     const std::string empty = program.string(kEmptyName);
 
-    // facts/opening.md 5.2 verify_opening_towers_ee.mjs setup (OpeningInitTowersFog 0x00221D30).
     float sways[14], heights[14];
     for (int i = 0; i < 14; ++i) {
         sways[i] = program.single(kCurves + i * 4);
@@ -81,26 +79,25 @@ Towers<A>::Towers(const History& history, const ProgramImage& program) {
         for (int r = 0; r < kTowerRows; ++r) {
             const uint32_t at = kSource + c * 0x90 + r * 0x10;
             const Vec4 s{program.single(at), program.single(at + 4), program.single(at + 8), program.single(at + 12)};
-            Vec4 p{A::cut(static_cast<double>(A::cut(static_cast<double>(s[0]) + shift)) * 4), A::cut(static_cast<double>(A::cut(static_cast<double>(s[1]) - 6.5)) * 4),
-                   A::cut(static_cast<double>(A::cut(static_cast<double>(A::cut(static_cast<double>(s[2]) + 4)) * 12)) + 150), s[3]};
-            float h = A::cut(static_cast<double>(t.tall[c][r]) * 30);
+            Vec4 p{static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(s[0]) + shift)) * 4), static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(s[1]) - 6.5)) * 4),
+                   static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(s[2]) + 4)) * 12)) + 150), s[3]};
+            float h = static_cast<float>(static_cast<double>(t.tall[c][r]) * 30);
             if (h < 3) h = 3;
             const float factor = t.sway[c][r];
-            p[2] = A::cut(static_cast<double>(p[2]) + A::cut(static_cast<double>(A::cut(static_cast<double>(factor) * 30)) - h));
+            p[2] = static_cast<float>(static_cast<double>(p[2]) + static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(factor) * 30)) - h));
             if (1 <= factor) {
                 t.sway[c][r] = 1;
                 t.fade[c][r] = 0;
             } else {
-                t.fade[c][r] = A::toInt(A::cut(static_cast<double>(A::cut(1.0 - static_cast<double>(factor))) * 128));
+                t.fade[c][r] = toInt(static_cast<float>(static_cast<double>(static_cast<float>(1.0 - static_cast<double>(factor))) * 128));
             }
             t.place[c][r] = p;
             t.height[c][r] = h;
         }
 
-    // facts/opening.md 5.2 verify_opening_towers_ee.mjs brightness (func_00220D60).
     const float radius2 = k(0), step = k(1), base = k(2), a = k(3), b = k(4), scale = k(5);
-    const auto f = [](double x) { return A::cut(x); };
-    const float R = A::rootExact(radius2);
+    const auto f = [](double x) { return static_cast<float>(x); };
+    const float R = std::sqrt(std::fabs(radius2));
     for (int i = 0; i < 20; ++i) {
         const int s6 = 2 * i - 20;
         const float row = f(static_cast<double>(f(static_cast<double>(s6) * step)) * 0.5);
@@ -110,15 +107,15 @@ Towers<A>::Towers(const History& history, const ProgramImage& program) {
             const float dy = f(0.0 - y);
             const float x = f(static_cast<double>(f(static_cast<double>(f(static_cast<double>(s4) * step)) * 0.5)) + base);
             const float dx = f(static_cast<double>(a) - x);
-            float d = A::rootExact(f(static_cast<double>(f(static_cast<double>(dx) * dx)) + f(static_cast<double>(dy) * dy)));
+            float d = std::sqrt(std::fabs(f(static_cast<double>(f(static_cast<double>(dx) * dx)) + f(static_cast<double>(dy) * dy))));
             d = f(static_cast<double>(d) + d);
-            float first = A::quotientExact(f(static_cast<double>(f(static_cast<double>(R) - d)) * 255), R);
+            float first = quotientOrMax(f(static_cast<double>(f(static_cast<double>(R) - d)) * 255), R);
             first = first < 32 ? 32.0f : 255 < first ? 255.0f : first;
             const float y2 = f(static_cast<double>(f(static_cast<double>(f(static_cast<double>(s6) * step)) * 0.5)) + base);
             const float x2 = f(static_cast<double>(f(static_cast<double>(f(static_cast<double>(s4) * step)) * 0.5)) + base);
             const float ey = f(static_cast<double>(step) - y2), ex = f(static_cast<double>(b) - x2);
-            const float d2 = f(static_cast<double>(A::rootExact(f(static_cast<double>(f(static_cast<double>(ex) * ex)) + f(static_cast<double>(ey) * ey)))) * 4);
-            const float second = f(static_cast<double>(A::quotientExact(f(static_cast<double>(f(static_cast<double>(R) - d2)) * 255), R)) * 0.5);
+            const float d2 = f(static_cast<double>(std::sqrt(std::fabs(f(static_cast<double>(f(static_cast<double>(ex) * ex)) + f(static_cast<double>(ey) * ey))))) * 4);
+            const float second = f(static_cast<double>(quotientOrMax(f(static_cast<double>(f(static_cast<double>(R) - d2)) * 255), R)) * 0.5);
             float total = second < 32 ? f(static_cast<double>(first) + 32) : 255 < second ? f(static_cast<double>(first) + 255) : f(static_cast<double>(first) + second);
             const int wobble = (((j + i) * j / (i + 1)) % 11 - 5) * 10;
             total = f(static_cast<double>(f(static_cast<double>(total) * scale)) - wobble);
@@ -127,16 +124,13 @@ Towers<A>::Towers(const History& history, const ProgramImage& program) {
     }
 }
 
-template <class A>
-float Towers<A>::swing(int32_t counter) const {
-    const float angle = A::cut(static_cast<double>((counter % 360) - 180) * m_degree);
-    return A::sinf(angle);
+float Towers::swing(int32_t counter) const {
+    const float angle = static_cast<float>(static_cast<double>((counter % 360) - 180) * m_degree);
+    return std::sin(angle);
 }
 
-// facts/opening.md 5.2 verify_opening_towers_ee.mjs tower (func_002214F8 and the functions it calls).
-template <class A>
-TowerChain Towers<A>::chain(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const {
-    const auto f = [](double x) { return A::cut(x); };
+TowerChain Towers::chain(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const {
+    const auto f = [](double x) { return static_cast<float>(x); };
     const int s0 = column + 3, s2 = row + 6, s5 = row + 7, s1 = s0 + s2;
     const int turn = (s1 * s0 / s5) % 4;
     const float swingAngle = f(static_cast<double>(f(static_cast<double>(sine) * 10)) * m_degree);
@@ -144,12 +138,12 @@ TowerChain Towers<A>::chain(int32_t column, int32_t row, float sine, const Tower
     const float twist = m_tables.sway[column][row] != 1 ? f(static_cast<double>(swingAngle) + turned) : turned;
     const Vec4 rot{f(static_cast<double>(m_rotation[0]) + 0), f(static_cast<double>(m_rotation[1]) + 0), f(static_cast<double>(m_rotation[2]) + twist),
                    f(static_cast<double>(m_rotation[3]) + 0)};
-    const Mat4 rotated = Vu0<A>::rotMatrix(matrices.base, rot);
+    const Mat4 rotated = Vu0::rotMatrix(matrices.base, rot);
     const Vec4& place = m_tables.place[column][row];
     const Vec4 trans{f(static_cast<double>(m_origin[0]) + place[0]), f(static_cast<double>(m_origin[1]) + place[1]), f(static_cast<double>(m_origin[2]) + place[2]),
                      f(static_cast<double>(m_origin[3]) + 0)};
-    const Mat4 local = Vu0<A>::transMatrix(rotated, trans);
-    const Mat4 normals = Vu0<A>::mulMatrix(matrices.light, rotated);
+    const Mat4 local = Vu0::transMatrix(rotated, trans);
+    const Mat4 normals = Vu0::mulMatrix(matrices.light, rotated);
 
     TowerChain chain = m_template;
     putQword(chain, 0x2a5010, 0x1000000000008002ull);
@@ -170,7 +164,7 @@ TowerChain Towers<A>::chain(int32_t column, int32_t row, float sine, const Tower
     const int32_t count = m_tables.fade[column][row];
     const float h = m_tables.height[column][row];
     float light = m_brightness[s0][s2];
-    light = count == 0 ? f(static_cast<double>(light) * A::quotientExact(h, 30.0f)) : f(static_cast<double>(light) * f(static_cast<double>(count) * 0.0078125));
+    light = count == 0 ? f(static_cast<double>(light) * quotientOrMax(h, 30.0f)) : f(static_cast<double>(light) * f(static_cast<double>(count) * 0.0078125));
     const float side = f(static_cast<double>(light) * m_side);
     for (int face = 0; face < 6; ++face) {
         const uint32_t base = m_faces[face];
@@ -206,8 +200,7 @@ TowerChain Towers<A>::chain(int32_t column, int32_t row, float sine, const Tower
     return chain;
 }
 
-template <class A>
-void Towers<A>::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out, std::vector<TowerChain>* probe) const {
+void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out, std::vector<TowerChain>* probe) const {
     const float sine = swing(counter);
     Pass pass;
     pass.name = "towers";
@@ -228,12 +221,12 @@ void Towers<A>::draw(int32_t counter, const TowerMatrices& matrices, const Vec4&
     m.gouraud = true;
     for (int c = 0; c < kTowerColumns; ++c)
         for (int r = 0; r < kTowerRows; ++r) {
-            const Vec4 d = Vu0<A>::subVector(m_tables.place[c][r], camera);
-            const float key = d[1] < 0 ? A::cut(std::fabs(static_cast<double>(d[0])) - d[1]) : A::cut(std::fabs(static_cast<double>(d[0])) + d[1]);
+            const Vec4 d = Vu0::subVector(m_tables.place[c][r], camera);
+            const float key = d[1] < 0 ? static_cast<float>(std::fabs(static_cast<double>(d[0])) - d[1]) : static_cast<float>(std::fabs(static_cast<double>(d[0])) + d[1]);
             if (!(0 < key) || m_tables.flag[c][r] == 0) continue;
             const TowerChain built = chain(c, r, sine, matrices);
             if (probe) probe->push_back(built);
-            const TowerVertices v = TowerVu1<A>::run(built);
+            const TowerVertices v = TowerVu1::run(built);
             for (int face = 0; face < 6; ++face)
                 for (int i = 2; i < 4; ++i) {
                     if (!v.kicked[face * 4 + i]) continue;
@@ -243,9 +236,5 @@ void Towers<A>::draw(int32_t counter, const TowerMatrices& matrices, const Vec4&
     if (!pass.vertices.empty()) out.push_back(std::move(pass));
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Towers<EeArithmetic>;
-#endif
-template class Towers<NativeArithmetic>;
 
 }

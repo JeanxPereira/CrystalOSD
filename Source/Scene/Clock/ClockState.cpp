@@ -7,38 +7,33 @@ namespace scene {
 
 namespace {
 
-template <class A>
-float seconds(const ClockTime& time) { return A::add(static_cast<float>(time.seconds), A::div(time.milliseconds, 1000.0f)); }
-template <class A>
-float minutes(const ClockTime& time) { return A::add(static_cast<float>(time.minutes), A::div(seconds<A>(time), 60.0f)); }
-template <class A>
-float hours(const ClockTime& time) { return A::add(static_cast<float>(time.hours), A::div(minutes<A>(time), 60.0f)); }
+float seconds(const ClockTime& time) { return static_cast<float>(time.seconds) + time.milliseconds / 1000.0f; }
+float minutes(const ClockTime& time) { return static_cast<float>(time.minutes) + seconds(time) / 60.0f; }
+float hours(const ClockTime& time) { return static_cast<float>(time.hours) + minutes(time) / 60.0f; }
 
 // One step of an eased 16-bit angle: the difference, wrapped to 16 bits, times a factor.
-template <class A>
 int32_t ease(int64_t target, int32_t old, float factor) {
     const int32_t wrapped = static_cast<int16_t>(static_cast<uint16_t>(target - old));
-    return u16(A::toInt(A::add(A::mul(static_cast<float>(wrapped), factor), static_cast<float>(s16(old)))));
+    return u16(toInt(static_cast<float>(wrapped) * factor + static_cast<float>(s16(old))));
 }
 
-// facts/clock-state.md: HDD func_0022EBD0, the time becomes the current rod, the eased angles and the progress target.
-template <class A>
+// HDD func_0022EBD0, the time becomes the current rod, the eased angles and the progress target.
 void timeToAngles(ClockState& clock) {
     const ClockTime& time = clock.time;
     const float k1 = clock.logicConstants.rodEasing, k2 = clock.logicConstants.secondsEasing;
-    const int32_t current = A::toInt(hours<A>(time)) % 12;
+    const int32_t current = toInt(hours(time)) % 12;
     const uint32_t turn = static_cast<uint32_t>(static_cast<double>(static_cast<uint32_t>(current) << 16) / 12.0);
     const int32_t oldSeconds = clock.state.secondsAngle, oldRod = clock.state.rodAngle;
     const bool snap = std::abs(s16(oldSeconds)) < 201 || s16(oldSeconds) == -32768;
-    const int32_t secondsTurn = A::toInt(A::div(A::mul(seconds<A>(time), 65536.0f), 60.0f));
+    const int32_t secondsTurn = toInt(seconds(time) * 65536.0f / 60.0f);
     const int32_t hourOld = clock.eased.hourHand;
-    const int32_t hourStep = s16(A::toInt(A::sub(A::div(A::mul(hours<A>(time), 65536.0f), 12.0f), static_cast<float>(hourOld))));
-    const float progress = A::sub(1.0f, A::div(minutes<A>(time), 60.0f));
+    const int32_t hourStep = s16(toInt(hours(time) * 65536.0f / 12.0f - static_cast<float>(hourOld)));
+    const float progress = 1.0f - minutes(time) / 60.0f;
     clock.state.currentRod = current;
-    clock.state.rodAngle = static_cast<int16_t>(snap ? u16(static_cast<int32_t>(turn)) : ease<A>(turn, oldRod, k1));
-    clock.state.secondsAngle = static_cast<int16_t>(ease<A>(secondsTurn, oldSeconds, k2));
-    const int32_t secondHand = ease<A>(secondsTurn, static_cast<uint16_t>(clock.eased.secondHand), k2);
-    clock.eased.hourHand = static_cast<int16_t>(u16(A::toInt(A::add(A::mul(static_cast<float>(hourStep), k2), static_cast<float>(hourOld)))));
+    clock.state.rodAngle = static_cast<int16_t>(snap ? u16(static_cast<int32_t>(turn)) : ease(turn, oldRod, k1));
+    clock.state.secondsAngle = static_cast<int16_t>(ease(secondsTurn, oldSeconds, k2));
+    const int32_t secondHand = ease(secondsTurn, static_cast<uint16_t>(clock.eased.secondHand), k2);
+    clock.eased.hourHand = static_cast<int16_t>(u16(toInt(static_cast<float>(hourStep) * k2 + static_cast<float>(hourOld))));
     clock.eased.secondHand = static_cast<int16_t>(secondHand);
     clock.state.progressTarget = progress;
     clock.eased.progress = progress;
@@ -70,7 +65,7 @@ void cycle(Colour& colour, CycleCounter& counter, std::span<const Colour> table)
     counter.wait = 0;
 }
 
-// facts/clock-state.md: HDD func_0022EE20 and func_0022E8C0, the two cycling colours, their mix, and every chaser.
+// HDD func_0022EE20 and func_0022E8C0, the two cycling colours, their mix, and every chaser.
 void cycleColours(ClockState& clock) {
     RodsState& state = clock.state;
     ClockColours& base = clock.colours;
@@ -92,37 +87,32 @@ void cycleColours(ClockState& clock) {
 
 }
 
-template <class A>
-float ClockLogic<A>::seconds(const ClockTime& time) { return scene::seconds<A>(time); }
+float ClockLogic::seconds(const ClockTime& time) { return scene::seconds(time); }
 
-template <class A>
-float ClockLogic<A>::hours(const ClockTime& time) { return scene::hours<A>(time); }
+float ClockLogic::hours(const ClockTime& time) { return scene::hours(time); }
 
-template <class A>
-void ClockLogic<A>::angles(ClockState& clock) {
-    timeToAngles<A>(clock);
+void ClockLogic::angles(ClockState& clock) {
+    timeToAngles(clock);
 }
 
-template <class A>
-void ClockLogic<A>::colours(ClockState& clock) {
+void ClockLogic::colours(ClockState& clock) {
     cycleColours(clock);
 }
 
-template <class A>
-void ClockLogic<A>::logic(ClockState& clock) {
+void ClockLogic::logic(ClockState& clock) {
     tickRamp(clock.appearance);
     angles(clock);
     colours(clock);
     const float step = clock.logicConstants.progressStep;
     const int32_t current = clock.state.currentRod;
     const double quotient = static_cast<double>(clock.appearance.counter) * 128.0 / static_cast<double>(clock.appearance.length);
-    const float appearance = A::cut(std::trunc(quotient) * 0.0078125);
+    const float appearance = static_cast<float>(std::trunc(quotient) * 0.0078125);
     for (int i = 0; i < 12; ++i) {
         float progress = 0;
         if (i == current) {
             const float target = clock.state.progressTarget, old = clock.state.rods[i].progress;
             if (old < target) {
-                progress = A::add(old, step);
+                progress = old + step;
                 if (target < progress) progress = target;
             } else {
                 progress = target;
@@ -133,25 +123,22 @@ void ClockLogic<A>::logic(ClockState& clock) {
     }
 }
 
-// facts/clock-state.md: first half of HDD func_00232640, the scene scale eases toward its target.
-template <class A>
-void ClockLogic<A>::scale(ClockState& clock) {
+// First half of HDD func_00232640, the scene scale eases toward its target.
+void ClockLogic::scale(ClockState& clock) {
     if (clock.spin) clock.spin = static_cast<uint16_t>((*clock.spin + 0x1e) & 0xffff);
     const float old = clock.scene.scale;
     const bool filled = clock.timeFilled != 0;
-    clock.scene.scale = filled ? A::add(A::mul(A::sub(clock.scaleTarget, old), clock.scaleFactor), old) : 0.0f;
+    clock.scene.scale = filled ? (clock.scaleTarget - old) * clock.scaleFactor + old : 0.0f;
 }
 
-// facts/clock-state.md: second half of HDD func_00232640, the blur level from the menu ramp.
-template <class A>
-void ClockLogic<A>::blurLevel(ClockState& clock) {
+// Second half of HDD func_00232640, the blur level from the menu ramp.
+void ClockLogic::blurLevel(ClockState& clock) {
     const int64_t counter = clock.menuRamp.counter, tail = clock.tail;
     clock.level = counter < tail ? static_cast<int32_t>(10 - (counter * 10) / tail) : 0;
 }
 
-// facts/clock-state.md: HDD func_00234EA8, the overlay level's state machine.
-template <class A>
-void ClockLogic<A>::overlayStep(ClockState& clock) {
+// HDD func_00234EA8, the overlay level's state machine.
+void ClockLogic::overlayStep(ClockState& clock) {
     const int32_t mode = clock.mode;
     if (mode <= 0) return;
     int32_t level = clock.overlayLevel;
@@ -178,8 +165,7 @@ void ClockLogic<A>::overlayStep(ClockState& clock) {
     }
 }
 
-template <class A>
-void ClockLogic<A>::step(ClockState& clock) {
+void ClockLogic::step(ClockState& clock) {
     logic(clock);
     scale(clock);
     blurLevel(clock);
@@ -187,9 +173,5 @@ void ClockLogic<A>::step(ClockState& clock) {
     overlayStep(clock);
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template struct ClockLogic<EeArithmetic>;
-#endif
-template struct ClockLogic<NativeArithmetic>;
 
 }

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Clock/ClockState.hpp"
 
 namespace scene {
@@ -64,7 +64,6 @@ int32_t languageOf(uint32_t& param, int videoMode) {
 
 }
 
-// HDD OSD 1.10U 0x203A20 (config_set_default_main), the getters 0x203CF8..0x204E18 verify_cold_config.mjs
 ColdSettingsWords coldSettingsWords(const ProgramImage& program, const ColdInputs& inputs) {
     ColdSettingsWords w;
     const uint32_t kept = program.word(kParam) & 0x80000000u;
@@ -106,8 +105,6 @@ OptionsDialog coldOptions(const ProgramImage& program) {
     return out;
 }
 
-// HDD OSD 1.10U 0x234F78 config_load_clock_osd 0x234F88, 0x227F08 verify_cold_config.mjs
-template <class A>
 ColdConfigOut coldConfig(const ProgramImage& program, const ColdSettingsWords& words, int videoMode, const ColdLengths& lengths, const ColdTimeOut& time, int selected) {
     ColdConfigOut out;
     uint32_t param = words.param;
@@ -128,14 +125,14 @@ ColdConfigOut coldConfig(const ProgramImage& program, const ColdSettingsWords& w
     items[17] = static_cast<int32_t>((words.date >> 2) & 1);
     items[18] = static_cast<int32_t>((words.date >> 3) & 1);
     items[19] = static_cast<int32_t>((words.date >> 4) & 1);
-    const float seconds = ClockLogic<A>::seconds(time.time);
-    const float minutes = A::add(static_cast<float>(time.time.minutes), A::div(seconds, 60.0f));
+    const float seconds = ClockLogic::seconds(time.time);
+    const float minutes = static_cast<float>(time.time.minutes) + seconds / 60.0f;
     items[6] = time.year;
     items[7] = time.month;
     items[8] = time.day;
-    items[9] = A::toInt(ClockLogic<A>::hours(time.time));
-    items[10] = A::toInt(minutes);
-    items[11] = A::toInt(seconds);
+    items[9] = toInt(ClockLogic::hours(time.time));
+    items[10] = toInt(minutes);
+    items[11] = toInt(seconds);
     out.param = param;
 
     for (size_t i = 0; i < out.entries.size(); ++i) out.entries[i] = entryAt(program, kEntries + kEntrySize * static_cast<uint32_t>(i));
@@ -183,16 +180,9 @@ ColdConfigOut coldConfig(const ProgramImage& program, const ColdSettingsWords& w
     return out;
 }
 
-template <class A>
 ColdConfigOut coldConfig(const ProgramImage& program, const ColdInputs& inputs, const ColdLengths& lengths, const ColdTimeOut& time) {
-    return coldConfig<A>(program, coldSettingsWords(program, inputs), inputs.pal ? 2 : 1, lengths, time, 0);
+    return coldConfig(program, coldSettingsWords(program, inputs), inputs.pal ? 2 : 1, lengths, time, 0);
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template ColdConfigOut coldConfig<EeArithmetic>(const ProgramImage&, const ColdSettingsWords&, int, const ColdLengths&, const ColdTimeOut&, int);
-template ColdConfigOut coldConfig<EeArithmetic>(const ProgramImage&, const ColdInputs&, const ColdLengths&, const ColdTimeOut&);
-#endif
-template ColdConfigOut coldConfig<NativeArithmetic>(const ProgramImage&, const ColdSettingsWords&, int, const ColdLengths&, const ColdTimeOut&, int);
-template ColdConfigOut coldConfig<NativeArithmetic>(const ProgramImage&, const ColdInputs&, const ColdLengths&, const ColdTimeOut&);
 
 }

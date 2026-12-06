@@ -7,7 +7,7 @@
 
 namespace scene {
 
-// facts/clock-frame.md: one clock frame as passes, in the OSD's order; facts/clock-gs-state.md: the state of each.
+// One clock frame as passes, in the OSD's order, with the state of each.
 // RefractionSource is the OSD's work buffer 0, Work its work buffer 1. The opening adds Store (the half-width copy the
 // ghost reads, GS 0x2300) and Extra (the buffer the cubes refract through, GS 0x1A40); there Work is unused.
 enum class TargetName { Display, RefractionSource, Work, Store, Extra };
@@ -15,7 +15,7 @@ enum class PassTopology { Triangles, Lines, Sprites };
 
 // The ALPHA values the clock sends: Add Cs*As + Cd; AlphaOver (Cs - Cd)*As + Cd; Subtract Cd - Cs*As;
 // FixedOver (Cs - Cd)*constant + Cd; FixedAdd Cs*constant + Cd. As and the constant are over 128. The opening adds
-// AddDestinationAlpha Cs*Ad + Cd and SubtractFixed Cd - Cs*constant (facts/opening.md section 4; the list the audit closed).
+// AddDestinationAlpha Cs*Ad + Cd and SubtractFixed Cd - Cs*constant.
 enum class BlendOp { Opaque, Add, AlphaOver, Subtract, FixedOver, FixedAdd, AddDestinationAlpha, SubtractFixed };
 enum class TextureSet { Clock, Opening, Browser };
 enum class DepthTest { Always, GreaterEqual, Greater };
@@ -75,7 +75,7 @@ struct Pass {
     std::optional<std::array<int32_t, 4>> scissor;
 };
 
-// facts/text.md section 2: the font library's glyph cache, sampled as texture kGlyphTexture. Cells of cellWidth x
+// The font library's glyph cache, sampled as texture kGlyphTexture. Cells of cellWidth x
 // cellHeight, row by row across `width` texels, in a texture of 2^logWidth x 2^logHeight at GS word `address`;
 // cells[n] is the code whose picture cell n holds (0 for none).
 constexpr int32_t kGlyphTexture = 10;

@@ -10,7 +10,7 @@ namespace scene {
 
 using Colour = std::array<int32_t, 4>;
 
-// The rod's mesh (facts/data/rod-mesh.json): each face a triangle strip of four vertices.
+// The rod's mesh: each face a triangle strip of four vertices.
 struct RodMesh {
     std::vector<Vec4> positions;
     std::vector<Vec4> normals;
@@ -18,7 +18,7 @@ struct RodMesh {
 };
 RodMesh loadRodMesh(const std::filesystem::path& file);
 
-// The rod record (facts/clock-rod-draw.md, "The rod record").
+// The rod record.
 struct RodRecord {
     int32_t number = 0;
     int32_t faces = 0;
@@ -33,7 +33,7 @@ struct RodRecord {
     Colour extra{};
 };
 
-// What the rods read of the clock's state (facts/clock-state.md, facts/clock-scene.md).
+// What the rods read of the clock's state.
 struct RodLight {
     float appearance = 0;
     float progress = 0;
@@ -52,7 +52,7 @@ struct RodsInput {
     int32_t field = 0;
 };
 
-// One face through the transform (facts/clock-rod-draw.md, "Transform"). `fixed` is the
+// One face through the transform. `fixed` is the
 // screen position in the OSD's 4-bit fixed point (sceVu0FTOI4Vector).
 struct RodFaceVertex {
     Vec4 eye{};
@@ -87,7 +87,7 @@ struct RodFaceDraw {
     std::array<RodVertex, 4> strip{};
 };
 
-// The five sends of a rod and the two of an extra pass (facts/clock-rod-draw.md, facts/clock-extra-passes.md).
+// The five sends of a rod and the two of an extra pass.
 enum class RodSendKind { RefractedFar, GrainSubtracted, GrainAdded, RefractedNearToFrame, RefractedNearToRefraction, Reflection, Grain };
 inline bool perspective(RodSendKind kind) {
     return kind == RodSendKind::GrainSubtracted || kind == RodSendKind::GrainAdded || kind == RodSendKind::Grain;
@@ -125,7 +125,7 @@ struct RodExtraDraw {
     RodSend grain;
 };
 
-// The draw list (facts/clock-scene.md, "The draw list"): deepest first; a new node goes in
+// The draw list: deepest first; a new node goes in
 // front of the first one that is not deeper than it.
 struct DepthNode {
     bool orb = false;
@@ -144,9 +144,8 @@ struct RodsFrame {
     std::array<std::vector<RodExtraDraw>, 2> extraPasses;
 };
 
-// The rods of a frame (References/model/clock_frame.mjs scene(), HDD OSD 1.10U). The rod
+// The rods of a frame. The rod
 // template is state: it is written in place each frame and carried to the next.
-template <class A>
 class Rods {
 public:
     Rods(RodMesh mesh, const RodRecord& rodTemplate);
@@ -159,7 +158,7 @@ public:
     static Mat4 rodMatrix(int32_t i, int32_t ring, int32_t spin);
     static RodTransform transform(const RodRecord& rod, const Mat4& view, const Mat4& screen, const RodMesh& mesh);
     static float edgeTerm(const RodFace& face);
-    static float depthKey(const Mat4& view, const Mat4& local) { return Matrix<A>::apply(view, local[3])[2]; }
+    static float depthKey(const Mat4& view, const Mat4& local) { return Matrix::apply(view, local[3])[2]; }
 
 private:
     RodMesh m_mesh;

@@ -6,14 +6,13 @@
 
 #include "Scene/Browser/IconDraw.hpp"
 #include "Scene/Browser/IconMesh.hpp"
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 
 namespace scene::browser {
 
 constexpr int32_t kIconVuMemory = 1024;
 constexpr int32_t kIconBufferBase = 28, kIconBufferOffset = 498;
 
-template <class A>
 class IconVu {
 public:
     IconVu();
@@ -73,7 +72,5 @@ private:
     std::vector<IconQuad> m_packet;
 };
 
-extern template class IconVu<EeArithmetic>;
-extern template class IconVu<NativeArithmetic>;
 
 }

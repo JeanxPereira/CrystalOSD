@@ -11,12 +11,12 @@ constexpr float kPixel = 0.0625f;
 // The copy reads the page through a 1024 x 512 texture (TEX0 of the dump's draws; the helper that sets it was not read), every other target read is 1024 x 256.
 constexpr int32_t kCopySourceHeight = 512;
 
-// verify_opening_flat.mjs: the texture colour at 0x00365118 and the bars' colour at 0x00365128
+// The texture colour at 0x00365118 and the bars' colour at 0x00365128
 constexpr uint8_t kTextureColour = 0x80;
 constexpr uint8_t kBarColour[4] = {255, 255, 255, 128};
 // 0x00370030: the view-screen shape (ax, ay) the bars' height comes from
 constexpr uint32_t kShapeX = 0x3f800000, kShapeY = 0x3eea4e16;
-// facts/opening.md 4.4: D_00365158's NTSC rectangles (x, y, w, h) and D_003653A8's source rectangle
+// D_00365158's NTSC rectangles (x, y, w, h) and D_003653A8's source rectangle
 constexpr int32_t kLogoPlace[2][4] = {{120, 105, 256, 16}, {326, 105, 256, 16}};
 constexpr int32_t kLogoSource[4] = {0, 1, 256, 30};
 
@@ -74,8 +74,7 @@ Pass sprites(const char* name, TargetName target, const Material& material, bool
 }
 
 // The black fill that opens every frame in the dump (measured, writer not read; two sprites; one in the first frame after a cold boot (opening-full counter 1; a saved-state run has no dump frame for its first call)); OpeningProcess's own SCISSOR_1 write (vif1SetSCISSOR_1 with 1, 1, W - 2, H - 2) is the ghost's Pass::scissor
-template <class A>
-void Flat<A>::scissor(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::scissor(const FlatInputs& in, std::vector<Pass>& out) {
     Material m;
     m.depthTest = DepthTest::Always;
     m.depthWrite = true;
@@ -87,14 +86,11 @@ void Flat<A>::scissor(const FlatInputs& in, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-template <class A>
-void Flat<A>::scissor(std::vector<Pass>& out) {
+void Flat::scissor(std::vector<Pass>& out) {
     scissor(FlatInputs{}, out);
 }
 
-// verify_opening_ghost.mjs verify (ghost)
-template <class A>
-void Flat<A>::ghost(const FlatInputs&, std::vector<Pass>& out) {
+void Flat::ghost(const FlatInputs&, std::vector<Pass>& out) {
     Material m = fromTarget(TargetName::Store, true);
     m.blend = BlendOp::FixedOver;
     m.blendConstant = 0x50;
@@ -106,9 +102,7 @@ void Flat<A>::ghost(const FlatInputs&, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-// verify_opening_flat.mjs expect (frame copy)
-template <class A>
-void Flat<A>::copyToStore(const FlatInputs&, std::vector<Pass>& out) {
+void Flat::copyToStore(const FlatInputs&, std::vector<Pass>& out) {
     Material material = fromTarget(TargetName::Display, false);
     material.sourceHeight = kCopySourceHeight;
     Pass pass = sprites("copy", TargetName::Store, material, false);
@@ -117,9 +111,7 @@ void Flat<A>::copyToStore(const FlatInputs&, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-// verify_opening_flat.mjs expect (blur)
-template <class A>
-void Flat<A>::blur(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::blur(const FlatInputs& in, std::vector<Pass>& out) {
     const int32_t n = in.blurLevel;
     const int32_t full[4] = {0, 0, kWidth, kHeight};
     for (int32_t i = 0; i < n; ++i) {
@@ -134,9 +126,7 @@ void Flat<A>::blur(const FlatInputs& in, std::vector<Pass>& out) {
     }
 }
 
-// verify_opening_flat.mjs expect (fade rectangle, mode 'B')
-template <class A>
-void Flat<A>::fade(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::fade(const FlatInputs& in, std::vector<Pass>& out) {
     Material m;
     m.blend = BlendOp::AlphaOver;
     m.depthTest = DepthTest::Always;
@@ -149,9 +139,7 @@ void Flat<A>::fade(const FlatInputs& in, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-// verify_opening_overlays_v2.mjs verify (logo)
-template <class A>
-void Flat<A>::logo(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::logo(const FlatInputs& in, std::vector<Pass>& out) {
     Material m;
     m.source = SourceKind::Texture;
     m.texture = 0;
@@ -170,9 +158,7 @@ void Flat<A>::logo(const FlatInputs& in, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-// verify_opening_flat.mjs expect (letterbox bars)
-template <class A>
-void Flat<A>::bars(const FlatInputs&, std::vector<Pass>& out) {
+void Flat::bars(const FlatInputs&, std::vector<Pass>& out) {
     Material m;
     m.blend = BlendOp::SubtractFixed;
     m.blendConstant = 0x80;
@@ -186,31 +172,23 @@ void Flat<A>::bars(const FlatInputs&, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-template <class A>
-int32_t Flat<A>::page(const FlatInputs& in) {
+int32_t Flat::page(const FlatInputs& in) {
     return (in.counter & 1) ? 0 : (kWidth * kHeight) >> 6;
 }
 
-template <class A>
-int32_t Flat<A>::blurWhich(const FlatInputs& in) {
+int32_t Flat::blurWhich(const FlatInputs& in) {
     return in.counter & 1;
 }
 
-template <class A>
-int32_t Flat<A>::pictureHeight() {
+int32_t Flat::pictureHeight() {
     const float width = static_cast<float>(kWidth * 9);
-    return A::toInt(A::div(A::mul(width, asFloat(kShapeY)), A::mul(asFloat(kShapeX), 16.0f)));
+    return toInt(width * asFloat(kShapeY) / (asFloat(kShapeX) * 16.0f));
 }
 
-template <class A>
-int32_t Flat<A>::barRows() {
+int32_t Flat::barRows() {
     const int32_t x = kHeight - pictureHeight() + 1;
     return (x + static_cast<int32_t>(static_cast<uint32_t>(x) >> 31)) >> 1;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template struct Flat<EeArithmetic>;
-#endif
-template struct Flat<NativeArithmetic>;
 
 }

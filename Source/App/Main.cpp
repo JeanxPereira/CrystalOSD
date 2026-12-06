@@ -52,7 +52,7 @@
 
 namespace {
 
-using Clock = scene::Clock<scene::NativeArithmetic>;
+using Clock = scene::Clock;
 
 class FunctionScreen : public app::FrameSource {
 public:
@@ -585,7 +585,7 @@ int main(int argc, char** argv) {
             for (int draw = 0; draw < 7; ++draw) *nextRand = *nextRand * 0x41C64E6Du + 12345u;
             clockStarted = true;
             cold.gsAllocator = assets::clockTexturesEnd();
-            scene::ColdStartOut start = scene::coldStart<scene::NativeArithmetic>(coldAssets, cold);
+            scene::ColdStartOut start = scene::coldStart(coldAssets, cold);
             clockInputs = std::move(start.clock);
             clockInputs.passNames = device.labels() || !options.traceFile.empty();
             clockPtr = std::make_unique<Clock>(clockInputs);
@@ -617,7 +617,7 @@ int main(int argc, char** argv) {
                     cold.gsAllocator = assets::clockTexturesEnd();
                     text.font = coldAssets.font;
                     text.program = coldAssets.program;
-                    text.inputs = scene::coldStart<scene::NativeArithmetic>(coldAssets, cold).clock.text;
+                    text.inputs = scene::coldStart(coldAssets, cold).clock.text;
                     text.icons = browserIcons;
                 }
                 return std::make_unique<app::BrowserScreen>(options.pal, cards, text);

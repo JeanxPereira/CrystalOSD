@@ -32,7 +32,6 @@ Rect rectAt(const ProgramImage& program, uint32_t address) {
 
 }
 
-// HDD OSD 1.10U 0x225D98, 0x225950, 0x234C28(2), 0x225DB0, 0x2259B8 verify_cold_camera.mjs
 ColdCameraOut coldCamera(const ProgramImage& program, bool pal, uint32_t screenWidth, uint32_t screenHeight, uint32_t evenOddField) {
     ColdCameraOut out;
     out.scale = kUnit;

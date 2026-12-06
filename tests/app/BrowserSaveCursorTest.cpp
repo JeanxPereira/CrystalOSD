@@ -8,7 +8,7 @@ using namespace scene::browser;
 
 namespace {
 
-using Grid = Devices<scene::EeArithmetic>;
+using Grid = Devices;
 
 DeviceSlots cardOf(int32_t saves) {
     DeviceSlots slots;

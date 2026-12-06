@@ -137,21 +137,17 @@ Material flat(Blend blend) {
 
 }
 
-template <class A>
-Chrome<A>::Chrome(std::shared_ptr<const ProgramImage> program, Text<A>& text) : m_program(std::move(program)), m_text(text) {}
+Chrome::Chrome(std::shared_ptr<const ProgramImage> program, Text& text) : m_program(std::move(program)), m_text(text) {}
 
-template <class A>
-int32_t Chrome<A>::titleAlpha(int32_t c) {
+int32_t Chrome::titleAlpha(int32_t c) {
     return c < 0xb ? 0 : ((c - 0xa) * 0x80 - (c - 0xa)) / (0x1a - 0xa);
 }
 
-template <class A>
-int32_t Chrome<A>::guideAlpha(int32_t counter) {
+int32_t Chrome::guideAlpha(int32_t counter) {
     return std::min(counter * 8, 0x80);
 }
 
-template <class A>
-void Chrome<A>::background(Frame& frame, const ChromeState& s) {
+void Chrome::background(Frame& frame, const ChromeState& s) {
     frame.width = s.width;
     frame.height = s.height;
     frame.field = s.field;
@@ -191,8 +187,7 @@ void Chrome<A>::background(Frame& frame, const ChromeState& s) {
 // HDD OSD 0x257370 and 0x24D4C0..0x24D4F0: the first ratio of 0x2BD140[2..7] under which both lines measure less than
 // the area (width / 2 + 8 to width - 24), each line right-aligned at y 31 and 45, scaled by 0x36FDA4 (0x36FDB4 for
 // kinds 0x11 and 0x12) on PAL.
-template <class A>
-void Chrome<A>::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text) {
+void Chrome::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text) {
     const int32_t areaX = s.width / 2 + 8;
     const int32_t areaW = s.width - 24 - areaX;
     float ratio = 1.0f;
@@ -204,14 +199,13 @@ void Chrome<A>::saveTitle(const RightSaveTitle& title, const ChromeState& s, Tex
     const std::array<const std::string*, 2> lines{&title.first, &title.second};
     for (size_t i = 0; i < lines.size(); ++i) {
         if (lines[i]->empty()) continue;
-        const int32_t y = s.pal ? A::toInt(A::mul(static_cast<float>(kSaveTitleRows[i]), scale)) : kSaveTitleRows[i];
+        const int32_t y = s.pal ? toInt(static_cast<float>(kSaveTitleRows[i]) * scale) : kSaveTitleRows[i];
         const int32_t wide = m_text.widthAt(*lines[i], ratio);
         m_text.putAt(*lines[i], areaX + areaW - wide, y, 0x6e, 0x6e, 0, title.alpha, ratio, text);
     }
 }
 
-template <class A>
-void Chrome<A>::overlay(Frame& frame, const ChromeState& s) {
+void Chrome::overlay(Frame& frame, const ChromeState& s) {
     Emitter out(frame);
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
     out.cut();
@@ -289,8 +283,7 @@ void Chrome<A>::overlay(Frame& frame, const ChromeState& s) {
     m_text.assignGlyphs(frame);
 }
 
-template <class A>
-DetailText Chrome<A>::detail(Frame& frame, const ChromeState& s, const DetailPage& page, const DetailView& view, const DetailConstants& constants) {
+DetailText Chrome::detail(Frame& frame, const ChromeState& s, const DetailPage& page, const DetailView& view, const DetailConstants& constants) {
     Emitter out(frame);
     out.cut();
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
@@ -313,7 +306,7 @@ DetailText Chrome<A>::detail(Frame& frame, const ChromeState& s, const DetailPag
         out.sprite(corner(0, 0, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80), corner(w, h, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80));
         out.cut();
     }
-    const DetailText text = detailText<A>(page, view, constants, [this](int32_t id) { return m_text.osdString(id); },
+    const DetailText text = detailText(page, view, constants, [this](int32_t id) { return m_text.osdString(id); },
                                          [this](const std::string& line, float ratio) { return m_text.widthAt(line, ratio); });
     TextFrame glyphs;
     for (const DetailString& line : text.strings)
@@ -323,8 +316,7 @@ DetailText Chrome<A>::detail(Frame& frame, const ChromeState& s, const DetailPag
     return text;
 }
 
-template <class A>
-Frame Chrome<A>::frame(const ChromeState& state, const std::function<void(Frame&)>& cards) {
+Frame Chrome::frame(const ChromeState& state, const std::function<void(Frame&)>& cards) {
     Frame frame;
     background(frame, state);
     if (cards) cards(frame);
@@ -332,9 +324,5 @@ Frame Chrome<A>::frame(const ChromeState& state, const std::function<void(Frame&
     return frame;
 }
 
-#ifndef SCENE_NATIVE_ONLY
-template class Chrome<EeArithmetic>;
-#endif
-template class Chrome<NativeArithmetic>;
 
 }

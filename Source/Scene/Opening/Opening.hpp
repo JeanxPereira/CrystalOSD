@@ -3,7 +3,7 @@
 #include <memory>
 #include <vector>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Sound.hpp"
 #include "Scene/Program/ProgramImage.hpp"
@@ -18,9 +18,8 @@
 
 namespace scene::opening {
 
-// facts/opening.md section 2: the intro as the OSD sends it. The timeline's call of a frame runs before the frame is drawn, so the
+// The intro as the OSD sends it. The timeline's call of a frame runs before the frame is drawn, so the
 // call of the next frame has run when frame() returns: ended() and handOff() are known after the last drawn frame.
-template <class A>
 class Opening {
 public:
     Opening(const BootOptions& options, std::shared_ptr<const ProgramImage> program);
@@ -39,9 +38,9 @@ public:
     std::vector<SoundCommand> startCommands() const;
     const HandOff* handOff() const { return m_ended ? &m_handOff : nullptr; }
 
-    const Timeline<A>& timeline() const { return m_timeline; }
-    const Fog<A>& fog() const { return m_fog; }
-    const Lights<A>& lights() const { return m_lights; }
+    const Timeline& timeline() const { return m_timeline; }
+    const Fog& fog() const { return m_fog; }
+    const Lights& lights() const { return m_lights; }
     // What the cubes drew in the last frame.
     const std::vector<CubeWork>& cubeWork() const { return m_work; }
 
@@ -49,11 +48,11 @@ private:
     void advance();
 
     BootOptions m_options;
-    Timeline<A> m_timeline;
-    Towers<A> m_towers;
-    Fog<A> m_fog;
-    Lights<A> m_lights;
-    Cubes<A> m_cubes;
+    Timeline m_timeline;
+    Towers m_towers;
+    Fog m_fog;
+    Lights m_lights;
+    Cubes m_cubes;
     TimelineStep m_step;
     Vec4 m_camera{};
     int32_t m_counter = 1;
@@ -65,7 +64,5 @@ private:
     std::vector<CubeWork> m_work;
 };
 
-extern template class Opening<EeArithmetic>;
-extern template class Opening<NativeArithmetic>;
 
 }

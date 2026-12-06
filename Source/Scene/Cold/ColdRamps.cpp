@@ -43,7 +43,7 @@ int32_t rampScaled(const Ramp& ramp, int32_t scale) {
 ColdLengths coldLengths(bool pal) {
     const int32_t fps = pal ? 50 : 60;
     ColdLengths out;
-    out.menuShort = fps * 40 / 60;  // HDD OSD 1.10U 0x234B88 verify_cold_ramps.mjs
+    out.menuShort = fps * 40 / 60;
     out.menuLong = fps * 80 / 60;
     out.one = 1;
     out.vignetteLength = out.menuLong;

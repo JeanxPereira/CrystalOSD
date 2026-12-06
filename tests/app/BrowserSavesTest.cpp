@@ -152,17 +152,17 @@ int unit() {
         CHECK(!makeRecord(plain, reader).modelled);
     }
     {
-        const PageLayout nine = pageLayout<scene::EeArithmetic>(9);
+        const PageLayout nine = pageLayout(9);
         CHECK(nine.cols == 4 && nine.rows == 3 && nine.f0 == 51.0f && nine.f4 == 38.0f && nine.d8 == 240.0f);
-        CHECK(pageLayout<scene::EeArithmetic>(1).cols == 1 && pageLayout<scene::EeArithmetic>(4).cols == 2);
-        CHECK(pageLayout<scene::EeArithmetic>(5).cols == 3 && pageLayout<scene::EeArithmetic>(15).cols == 4);
-        const PageLayout many = pageLayout<scene::EeArithmetic>(25);
+        CHECK(pageLayout(1).cols == 1 && pageLayout(4).cols == 2);
+        CHECK(pageLayout(5).cols == 3 && pageLayout(15).cols == 4);
+        const PageLayout many = pageLayout(25);
         CHECK(many.cols == 5 && many.rows == 4);
         DeviceSlots slots;
         slots[0].state = CardState::Formatted;
         slots[0].hasSaves = true;
         slots[0].listCount = 9;
-        Devices<scene::EeArithmetic> devices(slots, false);
+        Devices devices(slots, false);
         CHECK(devices.saveItems().empty());
     }
     std::printf("browser saves: unit all equal\n");

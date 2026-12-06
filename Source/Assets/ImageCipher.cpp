@@ -4,10 +4,10 @@ namespace assets {
 
 namespace {
 
-// The program's addresses (HDD OSD 1.10U, References/model/sound_data.mjs CIPHER_TABLES): the expansion, P permutation,
+// The program's addresses: the expansion, P permutation,
 // S-box, PC-1 and PC-2 tables, and the two key words do_load_resources reads (D_002AD970, D_002AD978).
 constexpr uint32_t kExpansion = 0x0036d940, kPermutation = 0x0036da40, kSboxes = 0x0036dac0, kPc1 = 0x0036dcc0, kPc2 = 0x0036dd00, kKeyWords = 0x002ad970;
-// do_load_resources builds the key from its two words with this constant (sound_data.mjs imageKey).
+// do_load_resources builds the key from its two words with this constant.
 constexpr uint64_t kKeyMix = 0x2cbadb31cccb12f6ull;
 constexpr uint64_t kHigh32 = 0xffffffff00000000ull, kLow32 = 0xffffffffull;
 

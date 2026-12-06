@@ -15,7 +15,6 @@ struct ColdTimeOut {
     float framePeriod = 0;
 };
 
-template <class A>
 ColdTimeOut coldTime(const ProgramImage& program, const RtcTime& rtc, int timeZone, bool summer, bool pal);
 
 }

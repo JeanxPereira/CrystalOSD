@@ -9,7 +9,7 @@
 
 namespace assets {
 
-// The resource files do_load_resources reads (facts/hddosd-boot.md), by the names the OSD gives them, and the program.
+// The resource files do_load_resources reads, by the names the OSD gives them, and the program.
 inline constexpr std::array<std::string_view, 6> kResourceNames{"FNTOSD", "JISUCS", "SNDIMAGE", "TEXIMAGE", "ICOIMAGE", "SKBIMAGE"};
 inline constexpr std::string_view kProgramName = "hddosd.elf";
 

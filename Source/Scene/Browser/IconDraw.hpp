@@ -5,7 +5,7 @@
 #include <span>
 
 #include "Scene/Browser/IconSlots.hpp"
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Math/Matrix.hpp"
 
 namespace scene::browser {
@@ -34,7 +34,7 @@ struct IconItem {
 };
 
 struct IconRoot {
-    Mat4 page = Matrix<EeArithmetic>::identity();
+    Mat4 page = Matrix::identity();
     float z = 200.0f;
 };
 
@@ -60,8 +60,8 @@ struct IconLightTables {
 };
 
 struct IconLights {
-    Mat4 colour = Matrix<EeArithmetic>::identity();
-    Mat4 normal = Matrix<EeArithmetic>::identity();
+    Mat4 colour = Matrix::identity();
+    Mat4 normal = Matrix::identity();
 };
 
 struct IconWorld {
@@ -99,7 +99,6 @@ int64_t iconNextFrameCounter(int64_t counter);
 bool iconHeaderSkipped(const IconHeaderGate& gate);
 float iconHeaderY(int32_t mode);
 
-template <class A>
 struct IconDraw {
     static float wrapAngle(float x);
     static Mat4 viewProjection(const IconCamera& camera);
@@ -117,7 +116,5 @@ struct IconDraw {
     static IconKick draw(IconSlots& slots, int32_t slot, const Mat4& world, const Mat4& vp, int32_t counter, int32_t stamp, const IconLights& lights);
 };
 
-extern template struct IconDraw<EeArithmetic>;
-extern template struct IconDraw<NativeArithmetic>;
 
 }

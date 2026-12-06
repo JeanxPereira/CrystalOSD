@@ -6,7 +6,7 @@
 
 namespace scene {
 
-// The program's own data, read from its ELF by EE address (References/model/clock_text.mjs elfImage): the
+// The program's own data, read from its ELF by EE address: the
 // loadable segments as the EE holds them when the program starts.
 class ProgramImage {
 public:

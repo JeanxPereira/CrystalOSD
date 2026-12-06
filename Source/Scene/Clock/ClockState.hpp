@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "Scene/Math/Arithmetic.hpp"
+#include "Scene/Math/Numeric.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Math/Ramp.hpp"
 
@@ -84,7 +84,7 @@ struct Proportions {
     float ay = 0;
 };
 
-// The named state the clock's logic and camera read and write (facts/clock-state.md, facts/clock-camera.md).
+// The named state the clock's logic and camera read and write.
 // time, scene.field and eased.fraction come from outside the logic: the time keeper, the field flag
 // and the orbs.
 struct ClockState {
@@ -122,16 +122,15 @@ struct ClockState {
     float cameraFactor = 0;
 };
 
-// Per-frame state the frame touches outside step(), in the model's order (clock_frame.mjs frame):
-//   1. menuStep (clock_rest.mjs, menus) ticks menuRamp; blurLevel reads menuRamp.counter, so it runs before step.
-//   2. Camera::matrices, then the head: the background draw ticks greyRamp (clock_rest.mjs background()).
+// Per-frame state the frame touches outside step(), in the model's order:
+//   1. menuStep ticks menuRamp; blurLevel reads menuRamp.counter, so it runs before step.
+//   2. Camera::matrices, then the head: the background draw ticks greyRamp.
 //   3. The overlay draw ticks vignetteRamp (tickRamp) before step; overlayStep reads its state.
 //   4. step().
 // between/endOfFrame belong to the menus and are not part of the clock screen.
 // spin (the cubes' angle) is present only when the capture has it; step() advances it by 0x1e.
 // What the frame function does to the state after everything is drawn: logic, scale, blurLevel,
 // the frame counter, overlayStep (HDD build).
-template <class A>
 struct ClockLogic {
     static void step(ClockState& clock);
     static void logic(ClockState& clock);
@@ -144,7 +143,5 @@ struct ClockLogic {
     static void overlayStep(ClockState& clock);
 };
 
-extern template struct ClockLogic<EeArithmetic>;
-extern template struct ClockLogic<NativeArithmetic>;
 
 }

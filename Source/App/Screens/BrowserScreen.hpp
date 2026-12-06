@@ -41,9 +41,9 @@ public:
     const std::vector<scene::SoundCommand>& sounds() const { return m_sounds; }
     bool spdifPushed() const { return m_spdif; }
     int previousModule() const { return m_previousModule; }
-    const scene::browser::Shell<scene::NativeArithmetic>& shell() const { return m_shell; }
+    const scene::browser::Shell& shell() const { return m_shell; }
     const CardPaths& cards() const { return m_cards; }
-    const scene::browser::Devices<scene::NativeArithmetic>& devices() const { return m_devices; }
+    const scene::browser::Devices& devices() const { return m_devices; }
     void setIconDrawer(scene::browser::IconDrawer drawer) { m_iconDrawer = std::move(drawer); }
     std::vector<IconUpload> takeIconUploads() { return m_icons ? m_icons->takeUploads() : std::vector<IconUpload>{}; }
 
@@ -57,14 +57,14 @@ private:
     bool m_pal;
     CardPaths m_cards;
     scene::browser::DeviceSlots m_slots;
-    scene::browser::Shell<scene::NativeArithmetic> m_shell;
-    scene::browser::Devices<scene::NativeArithmetic> m_devices;
+    scene::browser::Shell m_shell;
+    scene::browser::Devices m_devices;
     scene::browser::IconDrawer m_iconDrawer;
     std::optional<BrowserIcons> m_icons;
     std::array<std::optional<assets::MemoryCard>, 8> m_cardImages;
     std::array<bool, 8> m_cardTried{};
-    std::optional<scene::Text<scene::NativeArithmetic>> m_text;
-    std::optional<scene::browser::Chrome<scene::NativeArithmetic>> m_chrome;
+    std::optional<scene::Text> m_text;
+    std::optional<scene::browser::Chrome> m_chrome;
     std::optional<scene::browser::DetailConstants> m_detailConstants;
     scene::PadWords m_pad;
     scene::browser::PadRepeat m_repeat;
