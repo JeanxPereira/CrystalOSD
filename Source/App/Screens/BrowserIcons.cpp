@@ -63,7 +63,7 @@ IconSlotData BrowserIcons::slotData(const assets::Ico& ico) const {
         out.track.offset = static_cast<int32_t>(track.offset);
         for (const assets::IcoKeyTrack& shape : track.shapes) out.track.shapes.push_back({shape.shape, shape.keys});
     }
-    IconMesh mesh;
+    IconMesh& mesh = out.mesh;
     mesh.shapes = ico.shapes;
     mesh.flags = ico.flags;
     mesh.vertexCount = ico.vertexCount;
@@ -71,7 +71,6 @@ IconSlotData BrowserIcons::slotData(const assets::Ico& ico) const {
     mesh.normals = ico.normals;
     mesh.uvs = ico.uvs;
     mesh.colours = ico.colours;
-    out.chunks = iconChunks(mesh);
     return out;
 }
 

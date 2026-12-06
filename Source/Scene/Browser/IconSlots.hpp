@@ -40,7 +40,7 @@ struct IconSlotData {
     float headerFloat = 0;
     IconBox box;
     IconTrack track;
-    std::vector<std::vector<IconQuad>> chunks;
+    IconMesh mesh;
     bool textured = false;
 };
 

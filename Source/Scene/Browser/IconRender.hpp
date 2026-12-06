@@ -4,7 +4,6 @@
 #include "Scene/Browser/IconDraw.hpp"
 #include "Scene/Browser/IconMesh.hpp"
 #include "Scene/Browser/IconSlots.hpp"
-#include "Scene/Browser/IconVu.hpp"
 #include "Scene/Frame.hpp"
 
 namespace scene::browser {
@@ -25,8 +24,6 @@ public:
 
 private:
     IconSlots m_slots;
-    IconVu m_vu;
-    IconGsState m_gs;
 };
 
 

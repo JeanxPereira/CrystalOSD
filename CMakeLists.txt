@@ -144,6 +144,7 @@ add_library(Scene STATIC
     Source/Scene/Browser/IconMesh.cpp
     Source/Scene/Browser/IconRender.cpp
     Source/Scene/Browser/IconSlots.cpp
+    Source/Scene/Browser/IconVertices.cpp
     Source/Scene/Browser/IconVu.cpp
     Source/Scene/Browser/Saves.cpp
     Source/Scene/Browser/Shell.cpp

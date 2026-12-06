@@ -2,30 +2,20 @@
 
 #include <cmath>
 
+#include "Scene/Browser/VuFloat.hpp"
+
 namespace scene::browser {
-
-namespace {
-
-float sat(float value) {
-    if (std::isinf(value)) return value < 0 ? -kMaxFloat : kMaxFloat;
-    return value;
-}
-
-}
 
 IconVu::IconVu() {
     m_vf[0] = {0, 0, 0, 0x3f800000u};
 }
 
-// HDD OSD 0x002A6B10: a denormal operand reads as a signed zero, an infinity or NaN as the largest single of its sign.
 float IconVu::read(uint32_t bits) {
-    if ((bits & 0x7f800000u) == 0x7f800000u) return (bits >> 31) != 0 ? -kMaxFloat : kMaxFloat;
-    if ((bits & 0x7f800000u) == 0) return (bits >> 31) != 0 ? -0.0f : 0.0f;
-    return asFloat(bits);
+    return vuRead(bits);
 }
 
 uint32_t IconVu::result(float value) {
-    return floatBits(sat(value));
+    return floatBits(vuSat(value));
 }
 
 // HDD OSD 0x002A6B10: an FMAC result is the EE's operation, cut toward zero; a multiply-add is the product cut, then the sum cut.
@@ -49,8 +39,8 @@ typename IconVu::Fmac IconVu::fmac(Fn fn, Second second, uint8_t dest, int32_t f
         case Fn::ADD: r = x + y; break;
         case Fn::SUB: r = x - y; break;
         case Fn::MUL: r = x * y; break;
-        case Fn::MADD: r = accumulated + sat(x * y); break;
-        case Fn::MSUB: r = accumulated - sat(x * y); break;
+        case Fn::MADD: r = accumulated + vuSat(x * y); break;
+        case Fn::MSUB: r = accumulated - vuSat(x * y); break;
         case Fn::MAX: r = x > y ? x : y; break;
         case Fn::MINI: r = x < y ? x : y; break;
         }
@@ -65,7 +55,7 @@ typename IconVu::Fmac IconVu::ftoi(uint8_t dest, int32_t fs, int32_t target, flo
     out.dest = dest;
     for (int32_t k = 0; k < 4; ++k) {
         if (((dest >> (3 - k)) & 1) == 0) continue;
-        out.value[static_cast<size_t>(k)] = static_cast<uint32_t>(toInt(sat(read(m_vf[static_cast<size_t>(fs)][static_cast<size_t>(k)]) * scale)));
+        out.value[static_cast<size_t>(k)] = static_cast<uint32_t>(toInt(vuSat(read(m_vf[static_cast<size_t>(fs)][static_cast<size_t>(k)]) * scale)));
     }
     return out;
 }
@@ -76,7 +66,7 @@ typename IconVu::Fmac IconVu::cross(bool subtract, uint8_t dest, int32_t fs, int
     out.dest = dest;
     const auto a = [&](int32_t k) { return read(m_vf[static_cast<size_t>(fs)][static_cast<size_t>(k)]); };
     const auto b = [&](int32_t k) { return read(m_vf[static_cast<size_t>(ft)][static_cast<size_t>(k)]); };
-    const float product[3] = {sat(a(1) * b(2)), sat(a(2) * b(0)), sat(a(0) * b(1))};
+    const float product[3] = {vuSat(a(1) * b(2)), vuSat(a(2) * b(0)), vuSat(a(0) * b(1))};
     for (int32_t k = 0; k < 3; ++k) {
         if (((dest >> (3 - k)) & 1) == 0) continue;
         out.value[static_cast<size_t>(k)] = result(subtract ? read(m_acc[static_cast<size_t>(k)]) - product[k] : product[k]);
