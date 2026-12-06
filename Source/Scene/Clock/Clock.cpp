@@ -10,112 +10,14 @@
 #include <utility>
 
 #include "Scene/Clock/Camera.hpp"
+#include "Scene/DrawList.hpp"
 
 namespace scene {
 
 namespace {
 
-struct Header {
-    std::string name;
-    TargetName target = TargetName::Display;
-    PassTopology topology = PassTopology::Triangles;
-    Material material;
-    bool edgeSmoothing = false;
-    bool halfLine = false;
-    bool primBlend = false;
-};
-
-// Primitives into passes: a pass is a run of primitives under one state, as the GS draws them. A strip becomes
-// its triangles (i, i + 1, i + 2) or lines (i, i + 1); a flat primitive takes its last vertex's colour and a
-// sprite its second corner's colour and depth, as the GS does.
-class Builder {
-public:
-    Builder(Frame& frame, bool names) : m_frame(frame), m_names(names) {}
-    bool names() const { return m_names; }
-    void use(Header header) { m_header = std::move(header); }
-    // What is drawn between (the text) keeps the next primitives out of the last pass.
-    void cut() { m_cut = true; }
-
-    std::vector<Vertex>& scratch() {
-        m_scratch.clear();
-        return m_scratch;
-    }
-    std::vector<Vertex>& held() { return m_held; }
-
-    void triangles(std::span<const Vertex> strip) {
-        for (size_t i = 0; i + 2 < strip.size(); ++i) put(std::array<Vertex, 3>{strip[i], strip[i + 1], strip[i + 2]});
-    }
-    void lines(std::span<const Vertex> strip) {
-        for (size_t i = 0; i + 1 < strip.size(); ++i) put(std::array<Vertex, 2>{strip[i], strip[i + 1]});
-    }
-    // A triangle fan: triangle i is the centre, vertex i and vertex i + 1.
-    void fan(std::span<const Vertex> vertices) {
-        for (size_t i = 1; i + 1 < vertices.size(); ++i) put(std::array<Vertex, 3>{vertices[0], vertices[i], vertices[i + 1]});
-    }
-    void sprite(Vertex first, const Vertex& second) {
-        first.z = second.z;
-        put(std::array<Vertex, 2>{first, second});
-    }
-
-private:
-    template <size_t N>
-    void put(std::array<Vertex, N> primitive) {
-        if (!m_header.material.gouraud || m_header.topology == PassTopology::Sprites)
-            for (Vertex& v : primitive) {
-                v.r = primitive.back().r;
-                v.g = primitive.back().g;
-                v.b = primitive.back().b;
-                v.a = primitive.back().a;
-            }
-        Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
-        if (!last || m_cut || last->target != m_header.target || last->topology != m_header.topology || !(last->material == m_header.material) ||
-            last->edgeSmoothing != m_header.edgeSmoothing || last->halfLine != m_header.halfLine || last->primBlend != m_header.primBlend) {
-            m_frame.passes.push_back({m_header.name, m_header.target, m_header.topology, m_header.material, m_header.edgeSmoothing, m_header.halfLine, m_header.primBlend, {}});
-            last = &m_frame.passes.back();
-            m_cut = false;
-        }
-        last->vertices.insert(last->vertices.end(), primitive.begin(), primitive.end());
-    }
-
-    Frame& m_frame;
-    bool m_names;
-    Header m_header;
-    bool m_cut = false;
-    std::vector<Vertex> m_scratch;
-    std::vector<Vertex> m_held;
-};
-
 uint8_t byteOf(float value, float scale) { return static_cast<uint8_t>(std::lround(value * scale)); }
 uint32_t depthOf(float z) { return static_cast<uint32_t>(static_cast<int64_t>(z * 16.0f)) & 0xffffff; }
-
-Material sampled(SourceKind source, CoordinateKind coordinates, Sampling sampling) {
-    Material m;
-    m.source = source;
-    m.coordinates = coordinates;
-    m.sampling = sampling;
-    m.bilinear = true;
-    return m;
-}
-
-Material fromTarget(TargetName target, bool colourOnly, int32_t width, int32_t height) {
-    Material m = sampled(SourceKind::Target, CoordinateKind::Texel, Sampling::ClampToRegion);
-    m.sourceTarget = target;
-    m.colourOnly = colourOnly;
-    m.region = {0, width - 1, 0, height - 1};
-    return m;
-}
-
-Material fromTexture(int32_t texture, CoordinateKind coordinates, Sampling sampling) {
-    Material m = sampled(SourceKind::Texture, coordinates, sampling);
-    m.texture = texture;
-    return m;
-}
-
-Material withState(Material m, BlendOp blend, DepthTest depth) {
-    m.blend = blend;
-    m.depthTest = depth;
-    return m;
-}
 
 const char* partName(Part part) {
     switch (part) {
@@ -142,7 +44,7 @@ TargetName targetOf(Target target) {
 }
 
 // A head draw's state. Only the background is drawn with the field's half line; the others use offset 0.
-Header headHeader(const HeadDraw& d, int32_t width, int32_t height) {
+DrawState headHeader(const HeadDraw& d, int32_t width, int32_t height) {
     Material m;
     if (d.textured) {
         const CoordinateKind coordinates = d.coordinates == Coordinates::St ? CoordinateKind::Projective : CoordinateKind::Texel;
@@ -177,27 +79,27 @@ Vertex headVertex(const HeadVertex& h, Coordinates coordinates) {
 }
 
 // The vignette's sectors continue one strip: its PRIM is sent once.
-void emitHead(Builder& out, const std::vector<HeadDraw>& draws, int32_t width, int32_t height) {
+void emitHead(DrawList& out, const std::vector<HeadDraw>& draws, int32_t width, int32_t height) {
     std::vector<Vertex>& vignette = out.held();
     vignette.clear();
     const auto endVignette = [&] {
-        if (!vignette.empty()) out.triangles(vignette);
+        if (!vignette.empty()) out.strip(vignette);
         vignette.clear();
     };
     for (const HeadDraw& d : draws) {
         std::vector<Vertex>& vertices = out.scratch();
         for (const HeadVertex& h : d.vertices) vertices.push_back(headVertex(h, d.coordinates));
         if (d.part == Part::Vignette) {
-            if (vignette.empty()) out.use(headHeader(d, width, height));
+            if (vignette.empty()) out.state(headHeader(d, width, height));
             vignette.insert(vignette.end(), vertices.begin(), vertices.end());
             continue;
         }
         endVignette();
-        out.use(headHeader(d, width, height));
+        out.state(headHeader(d, width, height));
         if (d.topology == Topology::Sprite) {
             for (size_t i = 0; i + 1 < vertices.size(); i += 2) out.sprite(vertices[i], vertices[i + 1]);
         } else {
-            out.triangles(vertices);
+            out.strip(vertices);
         }
     }
     endVignette();
@@ -207,7 +109,7 @@ void emitHead(Builder& out, const std::vector<HeadDraw>& draws, int32_t width, i
 // faces have no blending; AA1 blends their edges with the ALPHA register as it stands.
 std::string label(bool names, const std::string& name, const char* suffix) { return names ? name + suffix : std::string(); }
 
-Header rodHeader(const std::string& name, bool names, RodSendKind kind, bool edge, bool split, int32_t grainTexture, int32_t width, int32_t height) {
+DrawState rodHeader(const std::string& name, bool names, RodSendKind kind, bool edge, bool split, int32_t grainTexture, int32_t width, int32_t height) {
     const BlendOp bent = edge ? BlendOp::AlphaOver : BlendOp::Opaque;
     switch (kind) {
     case RodSendKind::RefractedFar:
@@ -239,28 +141,28 @@ Vertex rodVertex(const RodVertex& r) {
     return {r.x, r.y, depthOf(r.z), r.u, r.v, r.q, byteOf(r.r, 128), byteOf(r.g, 128), byteOf(r.b, 128), byteOf(r.a, 128)};
 }
 
-void emitRodSend(Builder& out, const std::string& name, const RodSend& send, bool split, int32_t grainTexture, int32_t width, int32_t height) {
+void emitRodSend(DrawList& out, const std::string& name, const RodSend& send, bool split, int32_t grainTexture, int32_t width, int32_t height) {
     for (const RodFaceDraw& face : send.faces) {
-        out.use(rodHeader(name, out.names(), send.kind, face.edgeSmoothing, split, grainTexture, width, height));
+        out.state(rodHeader(name, out.names(), send.kind, face.edgeSmoothing, split, grainTexture, width, height));
         std::vector<Vertex>& strip = out.scratch();
         for (const RodVertex& r : face.strip) strip.push_back(rodVertex(r));
-        out.triangles(strip);
+        out.strip(strip);
     }
 }
 
 // The trail (an antialiased line strip) and the two sprites, to the frame and to the refraction buffer.
-void emitOrb(Builder& out, const OrbDraw& orb) {
+void emitOrb(DrawList& out, const OrbDraw& orb) {
     const std::string name = out.names() ? "orb " + std::to_string(orb.k) : std::string();
     for (size_t s = 0; s < orb.sends.size(); ++s) {
         const OrbSend& send = orb.sends[s];
         const TargetName target = s == 0 ? TargetName::Display : TargetName::RefractionSource;
-        out.use({label(out.names(), name, " trail"), target, PassTopology::Lines, withState(Material{}, BlendOp::Add, DepthTest::Greater), true, true});
+        out.state({label(out.names(), name, " trail"), target, PassTopology::Lines, withState(Material{}, BlendOp::Add, DepthTest::Greater), true, true});
         std::vector<Vertex>& points = out.scratch();
         for (const OrbVertex& p : send.trail.points)
             points.push_back({p.x, p.y, depthOf(p.z), 0, 0, 1, byteOf(p.r, 255), byteOf(p.g, 255), byteOf(p.b, 255), byteOf(p.a, 128)});
-        out.lines(points);
+        out.lineStrip(points);
         const auto sprite = [&](const char* what, int32_t texture, const OrbSprite& corners) {
-            out.use({out.names() ? name + " " + what : std::string(), target, PassTopology::Sprites, withState(fromTexture(texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::Add, DepthTest::Always), false,
+            out.state({out.names() ? name + " " + what : std::string(), target, PassTopology::Sprites, withState(fromTexture(texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::Add, DepthTest::Always), false,
                      true});
             const auto corner = [](const OrbVertex& c) {
                 return Vertex{c.x, c.y, depthOf(c.z), c.u * 64.0f, c.v * 64.0f, 1, byteOf(c.r, 128), byteOf(c.g, 128), byteOf(c.b, 128), byteOf(c.a, 128)};
@@ -275,7 +177,7 @@ void emitOrb(Builder& out, const OrbDraw& orb) {
 // The state of each send. The far faces
 // sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
 // the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
-Header cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
+DrawState cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
     const BlendOp bent = edge ? BlendOp::AlphaOver : BlendOp::Opaque;
     const Material grain = fromTexture(2, CoordinateKind::Projective, Sampling::Repeat);
     switch (send) {
@@ -311,20 +213,18 @@ Header cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
     throw std::runtime_error("a cube send that is not a face send");
 }
 
-void clearTarget(Builder& out, const std::string& name, TargetName target, const Colour& colour, int32_t width, int32_t height);
-
-void emitCubes(Builder& out, const std::vector<CubeDraw>& draws, int32_t width, int32_t height) {
+void emitCubes(DrawList& out, const std::vector<CubeDraw>& draws, int32_t width, int32_t height) {
     for (const CubeDraw& d : draws) {
         if (d.send == CubeSend::LayerClear) {
-            clearTarget(out, out.names() ? "cubes layer clear" : "", TargetName::Work, d.clear, width, height);
+            out.clear(out.names() ? "cubes layer clear" : "", TargetName::Work, d.clear, width, height);
         } else if (d.rectangle) {
             emitHead(out, {*d.rectangle}, width, height);
         } else {
             for (const RodFaceDraw& face : d.faces) {
-                out.use(cubeHeader(d.send, face.edgeSmoothing, width, height));
+                out.state(cubeHeader(d.send, face.edgeSmoothing, width, height));
                 std::vector<Vertex>& strip = out.scratch();
                 for (const RodVertex& r : face.strip) strip.push_back(rodVertex(r));
-                out.triangles(strip);
+                out.strip(strip);
             }
         }
     }
@@ -334,7 +234,7 @@ void emitCubes(Builder& out, const std::vector<CubeDraw>& draws, int32_t width, 
 // blended fan (PRIM 0x5D) of the glyph cache, ST, region clamp to its cell, bilinear (TEX1 0x60), blend 0x44, depth
 // test always (Font_PutsPackets' TEST 0x30000); the hint's picture is DrawIcon's rectangle (func_00233770) of a clock
 // texture bound with blend 0x44 and depth test always (func_002349E0).
-void emitText(Builder& out, const TextFrame& text) {
+void emitText(DrawList& out, const TextFrame& text) {
     for (const TextDraw& d : text.draws) {
         if (d.kind == TextDraw::Kind::Glyph) {
             if (d.layout != 0) throw std::runtime_error("text: the cache is laid out again after a glyph of this frame was drawn from it");
@@ -342,14 +242,14 @@ void emitText(Builder& out, const TextFrame& text) {
             m.region = d.glyph.region;
             m.blend = BlendOp::AlphaOver;
             m.gouraud = true;
-            out.use({"text", TargetName::Display, PassTopology::Triangles, m, false, true});
+            out.state({"text", TargetName::Display, PassTopology::Triangles, m, false, true});
             std::vector<Vertex>& fan = out.scratch();
             for (const GlyphVertex& g : d.glyph.fan) fan.push_back({g.x, g.y, 0, g.s, g.t, g.q, g.colour[0], g.colour[1], g.colour[2], g.colour[3]});
             out.fan(fan);
             continue;
         }
         const Rect& r = d.icon;
-        out.use({"hint picture", TargetName::Display, PassTopology::Sprites, withState(fromTexture(d.texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::AlphaOver, DepthTest::Always),
+        out.state({"hint picture", TargetName::Display, PassTopology::Sprites, withState(fromTexture(d.texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::AlphaOver, DepthTest::Always),
                  false, true});
         const auto corner = [&](int32_t x, int32_t y, int32_t u, int32_t v) {
             return Vertex{float(x) / 16.0f, float(y) / 16.0f, static_cast<uint32_t>(r.z) & 0xffffff, float(u & 0xffff) / 16.0f, float(v & 0xffff) / 16.0f, 1,
@@ -357,17 +257,6 @@ void emitText(Builder& out, const TextFrame& text) {
         };
         out.sprite(corner(r.x0, r.y0, r.u0, r.v0), corner(r.x1, r.y1, r.u1, r.v1));
     }
-}
-
-// A sprite over the whole target at depth 0.
-void clearTarget(Builder& out, const std::string& name, TargetName target, const Colour& colour, int32_t width, int32_t height) {
-    out.use({name, target, PassTopology::Sprites, Material{}, false, true});
-    const auto byte = [](int32_t c) { return static_cast<uint8_t>(c); };
-    const Vertex first{0, 0, 0, 0, 0, 1, byte(colour[0]), byte(colour[1]), byte(colour[2]), byte(colour[3])};
-    Vertex second = first;
-    second.x = static_cast<float>(width);
-    second.y = static_cast<float>(height);
-    out.sprite(first, second);
 }
 
 }
@@ -396,7 +285,7 @@ Frame Clock::frame(const FrameInputs& in) {
     frame.height = m_height;
     frame.field = in.field;
     frame.displayIndex = in.displayIndex;
-    Builder out(frame, m_passNames);
+    DrawList out(frame, m_passNames);
 
     m_state.time = in.time;
     if (!m_menus) m_state.timeFilled = in.timeFilled.value_or(1);
@@ -433,7 +322,7 @@ Frame Clock::frame(const FrameInputs& in) {
     head.clearColour = m_clearColour;
     head.tube = m_tube;
 
-    clearTarget(out, "clear", TargetName::Display, in.displayIndex == 0 ? m_firstDisplayClear : m_clearColour, m_width, m_height);
+    out.clear("clear", TargetName::Display, in.displayIndex == 0 ? m_firstDisplayClear : m_clearColour, m_width, m_height);
     emitHead(out, m_head.head(head, camera.view, camera.screen), m_width, m_height);
 
     RodsInput rods;
@@ -489,13 +378,13 @@ Frame Clock::frame(const FrameInputs& in) {
     }
     for (size_t pass = 0; pass < rodFrame.extraPasses.size(); ++pass) {
         const std::string name = out.names() ? "extra pass " + std::to_string(pass) : std::string();
-        clearTarget(out, label(out.names(), name, " clear"), TargetName::Work, {0, 0, 0, 0x80}, m_width, m_height);
+        out.clear(label(out.names(), name, " clear"), TargetName::Work, {0, 0, 0, 0x80}, m_width, m_height);
         for (const RodExtraDraw& draw : rodFrame.extraPasses[pass]) {
             const std::string rod = out.names() ? name + " rod " + std::to_string(rodFrame.rods[draw.rod].record.number) : std::string();
             emitRodSend(out, rod, draw.reflection, draw.split, draw.grainTexture, m_width, m_height);
             emitRodSend(out, rod, draw.grain, draw.split, draw.grainTexture, m_width, m_height);
         }
-        out.use({label(out.names(), name, " added to the frame"), TargetName::Display, PassTopology::Sprites,
+        out.state({label(out.names(), name, " added to the frame"), TargetName::Display, PassTopology::Sprites,
                  withState(fromTarget(TargetName::Work, false, m_width, m_height), BlendOp::Add, DepthTest::Always), false, false});
         const float w = static_cast<float>(m_width), h = static_cast<float>(m_height);
         out.sprite({0, 0, 0, 0.5f, 0.5f, 1, 0x80, 0x80, 0x80, 30}, {w, h, 0, w + 0.5f, h + 0.5f, 1, 0x80, 0x80, 0x80, 30});
