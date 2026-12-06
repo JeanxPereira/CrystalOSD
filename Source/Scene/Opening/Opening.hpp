@@ -26,7 +26,7 @@ public:
 
     // One module frame in the OSD's order: scissor, towers, ghost, copy, fog, lights, cubes, blur, fade, logo, bars. The towers stand
     // where the options' history puts them; lights and cubes are drawn while the camera is nearer than 73.
-    Frame frame(int32_t displayIndex, int32_t field);
+    Frame frame();
 
     bool ended() const { return m_ended; }
     uint32_t randCalls() const { return m_randCalls; }

@@ -8,8 +8,6 @@ namespace {
 constexpr int32_t kWidth = 640, kHeight = 224;
 constexpr uint32_t kFarthest = 0xffffff;
 constexpr float kPixel = 0.0625f;
-// The copy reads the page through a 1024 x 512 texture (TEX0 of the dump's draws; the helper that sets it was not read), every other target read is 1024 x 256.
-constexpr int32_t kCopySourceHeight = 512;
 
 // The texture colour at 0x00365118 and the bars' colour at 0x00365128
 constexpr uint8_t kTextureColour = 0x80;
@@ -61,13 +59,12 @@ Material fromTarget(TargetName target, bool colourOnly) {
     return m;
 }
 
-Pass sprites(const char* name, TargetName target, const Material& material, bool halfLine) {
+Pass sprites(const char* name, TargetName target, const Material& material) {
     Pass pass;
     pass.name = name;
     pass.target = target;
     pass.topology = PassTopology::Sprites;
     pass.material = material;
-    pass.halfLine = halfLine;
     return pass;
 }
 
@@ -78,7 +75,7 @@ void Flat::scissor(const FlatInputs& in, std::vector<Pass>& out) {
     Material m;
     m.depthTest = DepthTest::Always;
     m.depthWrite = true;
-    Pass pass = sprites("scissor", TargetName::Display, m, true);
+    Pass pass = sprites("scissor", TargetName::Display, m);
     for (int i = 0; i < in.fillSprites; ++i) {
         pass.vertices.push_back(corner(0, 0, 0, 0, 0, 0, 0, 0, 0));
         pass.vertices.push_back(corner(static_cast<float>(kWidth), static_cast<float>(kHeight), 0, 0, 0, 0, 0, 0, 0));
@@ -95,7 +92,7 @@ void Flat::ghost(const FlatInputs&, std::vector<Pass>& out) {
     m.blend = BlendOp::FixedOver;
     m.blendConstant = 0x50;
     m.depthTest = DepthTest::Always;
-    Pass pass = sprites("ghost", TargetName::Display, m, true);
+    Pass pass = sprites("ghost", TargetName::Display, m);
     pass.scissor = kProcessScissor;
     const int32_t place[4] = {0, 0, kWidth, kHeight}, source[4] = {0, 0, kWidth >> 1, kHeight};
     texturedSprite(pass, place, source, kFarthest, 0x80, 0x80);
@@ -104,8 +101,7 @@ void Flat::ghost(const FlatInputs&, std::vector<Pass>& out) {
 
 void Flat::copyToStore(const FlatInputs&, std::vector<Pass>& out) {
     Material material = fromTarget(TargetName::Display, false);
-    material.sourceHeight = kCopySourceHeight;
-    Pass pass = sprites("copy", TargetName::Store, material, false);
+    Pass pass = sprites("copy", TargetName::Store, material);
     const int32_t place[4] = {0, 0, kWidth >> 1, kHeight}, source[4] = {0, 0, kWidth, kHeight};
     texturedSprite(pass, place, source, kFarthest, kTextureColour, kTextureColour);
     out.push_back(std::move(pass));
@@ -117,10 +113,10 @@ void Flat::blur(const FlatInputs& in, std::vector<Pass>& out) {
     for (int32_t i = 0; i < n; ++i) {
         const int32_t shrink = i * (n - 1);
         const int32_t small[4] = {0, 0, ((kWidth * 7) >> 3) - 1 - shrink, ((kHeight * 7) >> 3) - 1 - shrink};
-        Pass into = sprites("blur into extra", TargetName::Extra, fromTarget(TargetName::Display, false), false);
+        Pass into = sprites("blur into extra", TargetName::Extra, fromTarget(TargetName::Display, false));
         texturedSprite(into, small, full, kFarthest, kTextureColour, kTextureColour);
         out.push_back(std::move(into));
-        Pass back = sprites("blur back", TargetName::Display, fromTarget(TargetName::Extra, false), false);
+        Pass back = sprites("blur back", TargetName::Display, fromTarget(TargetName::Extra, false));
         texturedSprite(back, full, small, kFarthest, kTextureColour, kTextureColour);
         out.push_back(std::move(back));
     }
@@ -131,7 +127,7 @@ void Flat::fade(const FlatInputs& in, std::vector<Pass>& out) {
     m.blend = BlendOp::AlphaOver;
     m.depthTest = DepthTest::Always;
     m.depthWrite = false;
-    Pass pass = sprites("fade", TargetName::Display, m, true);
+    Pass pass = sprites("fade", TargetName::Display, m);
     const uint8_t alpha = static_cast<uint8_t>(in.fadeAlpha >= 0 && in.fadeAlpha < 0x81 ? in.fadeAlpha : 0x80);
     const int32_t rect[4] = {0, 0, kWidth, kHeight};
     const uint8_t colour[4] = {0, 0, 0, alpha};
@@ -150,7 +146,7 @@ void Flat::logo(const FlatInputs& in, std::vector<Pass>& out) {
     m.depthTest = DepthTest::GreaterEqual;
     m.depthWrite = false;
     m.blendConstant = static_cast<uint8_t>(in.logoAlpha);
-    Pass pass = sprites("logo", TargetName::Display, m, true);
+    Pass pass = sprites("logo", TargetName::Display, m);
     const uint8_t alpha = static_cast<uint8_t>(in.logoAlpha);
     texturedSprite(pass, kLogoPlace[0], kLogoSource, 0xfffffe, 0x80, alpha);
     const int32_t lower[4] = {kLogoSource[0], kLogoSource[1] + 0x20, kLogoSource[2], kLogoSource[3]};
@@ -164,7 +160,7 @@ void Flat::bars(const FlatInputs&, std::vector<Pass>& out) {
     m.blendConstant = 0x80;
     m.depthTest = DepthTest::Always;
     m.depthWrite = false;
-    Pass pass = sprites("bars", TargetName::Display, m, true);
+    Pass pass = sprites("bars", TargetName::Display, m);
     const int32_t open = pictureHeight(), bar = barRows();
     const int32_t above[4] = {0, 0, kWidth, bar}, below[4] = {0, bar + open, kWidth, bar};
     flatSprite(pass, above, kBarColour, kFarthest);

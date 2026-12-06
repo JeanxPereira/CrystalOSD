@@ -28,7 +28,6 @@ public:
 private:
     scene::opening::Opening m_opening;
     scene::Frame m_frame;
-    int32_t m_display = 0;
 };
 
 }

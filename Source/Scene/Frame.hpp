@@ -48,20 +48,17 @@ struct Material {
     Sampling sampling = Sampling::Repeat;
     std::array<int32_t, 4> region{};
     bool bilinear = false;
-    int32_t sourceHeight = 0;
     BlendOp blend = BlendOp::Opaque;
     uint8_t blendConstant = 0;
     DepthTest depthTest = DepthTest::Always;
     bool depthWrite = true;
     bool gouraud = false;
     bool perPixelAlpha = false;
-    bool alphaCorrection = false;
     bool operator==(const Material&) const = default;
 };
 
 // Vertices as lists: 3 per triangle, 2 per line, 2 per sprite (opposite corners). `edgeSmoothing` is the
-// OSD's AA1 (the edges' coverage becomes the alpha); `halfLine`: the OSD draws it with the field's half-line offset;
-// `primBlend`: the primitive's own blend enable (PRIM ABE) on top of AA1 (the parity oracle cannot reproduce the pair on triangles).
+// OSD's AA1 (the edges' coverage becomes the alpha).
 // `scissor`: x0, y0, x1, y1 inclusive when the pass is drawn under a scissor other than the whole picture.
 struct Pass {
     std::string name;
@@ -69,8 +66,6 @@ struct Pass {
     PassTopology topology = PassTopology::Triangles;
     Material material;
     bool edgeSmoothing = false;
-    bool halfLine = false;
-    bool primBlend = false;
     std::vector<Vertex> vertices;
     std::optional<std::array<int32_t, 4>> scissor;
 };
@@ -88,15 +83,11 @@ struct GlyphCache {
     bool operator==(const GlyphCache&) const = default;
 };
 
-// `displayIndex`: which of the two display buffers is drawn; `textAt`: the first pass of the date, time and button
-// hint (the passes before it are the bars); `glyphs`: the glyph cache the text's passes sample; `laterGlyphs`: the
+// `glyphs`: the glyph cache the text's passes sample; `laterGlyphs`: the
 // cache laid out again within the frame (a glyph of another font block), layout n sampled as kGlyphTexture + n.
 struct Frame {
     int32_t width = 640, height = 224;
-    int32_t field = 0;
-    int32_t displayIndex = 0;
     std::vector<Pass> passes;
-    size_t textAt = 0;
     GlyphCache glyphs;
     std::vector<GlyphCache> laterGlyphs;
     TextureSet textureSet = TextureSet::Clock;

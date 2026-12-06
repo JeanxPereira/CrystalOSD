@@ -79,7 +79,6 @@ private:
             pass.name = m_name;
             pass.topology = m_topology;
             pass.material = m_material;
-            pass.halfLine = true;
             m_frame.passes.push_back(std::move(pass));
             last = &m_frame.passes.back();
             m_cut = false;
@@ -150,8 +149,6 @@ int32_t Chrome::guideAlpha(int32_t counter) {
 void Chrome::background(Frame& frame, const ChromeState& s) {
     frame.width = s.width;
     frame.height = s.height;
-    frame.field = s.field;
-    frame.displayIndex = s.displayIndex;
     frame.textureSet = TextureSet::Browser;
     m_text.beginFrame(s.width, s.height);
     Emitter out(frame);

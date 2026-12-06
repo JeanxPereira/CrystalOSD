@@ -100,7 +100,7 @@ TargetName targetOf(RodSendKind kind) {
 }
 
 void emitFace(DrawList& out, const std::string& name, RodSendKind kind, const RodFaceDraw& face, bool split, int32_t grainTexture, int32_t width, int32_t height) {
-    out.state({label(out.names(), name, suffixOf(kind)), targetOf(kind), PassTopology::Triangles, rodMaterial(kind, face.edgeSmoothing, split, grainTexture, width, height), face.edgeSmoothing, true});
+    out.state({label(out.names(), name, suffixOf(kind)), targetOf(kind), PassTopology::Triangles, rodMaterial(kind, face.edgeSmoothing, split, grainTexture, width, height), face.edgeSmoothing});
     out.strip(face.strip);
 }
 
@@ -296,7 +296,7 @@ void Rods::drawExtra(DrawList& out, const ClockState& clock, const ClockConstant
         }
     }
     out.state({label(out.names(), name, " added to the frame"), TargetName::Display, PassTopology::Sprites,
-             withState(fromTarget(TargetName::Work, false, k.width, k.height), BlendOp::Add, DepthTest::Always), false, false});
+             withState(fromTarget(TargetName::Work, false, k.width, k.height), BlendOp::Add, DepthTest::Always), false});
     const float w = static_cast<float>(k.width), h = static_cast<float>(k.height);
     out.sprite({0, 0, 0, 0.5f, 0.5f, 1, 0x80, 0x80, 0x80, 30}, {w, h, 0, w + 0.5f, h + 0.5f, 1, 0x80, 0x80, 0x80, 30});
 }

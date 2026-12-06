@@ -68,11 +68,9 @@ std::vector<SoundCommand> Opening::startCommands() const {
     return {};
 }
 
-Frame Opening::frame(int32_t displayIndex, int32_t field) {
+Frame Opening::frame() {
     if (m_ended) throw std::logic_error("the opening has ended");
     Frame out;
-    out.field = field;
-    out.displayIndex = displayIndex;
     out.textureSet = TextureSet::Opening;
     out.depthBits = 24;
 
@@ -80,8 +78,6 @@ Frame Opening::frame(int32_t displayIndex, int32_t field) {
     const int32_t counter = m_counter;
     FlatInputs flat;
     flat.counter = counter;
-    flat.displayIndex = displayIndex;
-    flat.field = field;
     flat.logoAlpha = m_step.logoAlpha;
     flat.fadeAlpha = m_step.fadeAlpha;
     flat.blurLevel = m_step.blurLevel;

@@ -7,11 +7,11 @@
 
 namespace scene::opening {
 
-// The arguments of one module frame's flat draws: the page drawn follows the counter's parity (func_0021CF38: odd is page 0;
-// `displayIndex` is carried for the caller), `field` the video field, `fadeAlpha` the argument func_0021D848 receives (it caps it at
+// The arguments of one module frame's flat draws: the page drawn follows the counter's parity (func_0021CF38: odd is page 0),
+// `fadeAlpha` the argument func_0021D848 receives (it caps it at
 // 0x80), `blurLevel` func_0021D3D0's trip count.
 struct FlatInputs {
-    int32_t counter = 0, displayIndex = 0, field = 0;
+    int32_t counter = 0;
     int32_t logoAlpha = 0, fadeAlpha = 0, blurLevel = 0;
     int32_t fillSprites = 2;
 };

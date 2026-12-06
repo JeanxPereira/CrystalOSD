@@ -34,14 +34,12 @@ bool IconRenderer::draw(Frame& frame, int32_t slot, const IconDrawCall& call) {
         m.depthWrite = true;
         m.gouraud = triangles.gouraud;
         Pass* last = frame.passes.empty() ? nullptr : &frame.passes.back();
-        if (!last || last->name != "browser icon" || !(last->material == m) || last->edgeSmoothing != triangles.antialias || last->primBlend != triangles.blend) {
+        if (!last || last->name != "browser icon" || !(last->material == m) || last->edgeSmoothing != triangles.antialias) {
             Pass pass;
             pass.name = "browser icon";
             pass.topology = PassTopology::Triangles;
             pass.material = m;
-            pass.halfLine = true;
             pass.edgeSmoothing = triangles.antialias;
-            pass.primBlend = triangles.blend;
             frame.passes.push_back(std::move(pass));
             last = &frame.passes.back();
         }

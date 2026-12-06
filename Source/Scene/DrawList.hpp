@@ -22,8 +22,6 @@ struct DrawState {
     PassTopology topology = PassTopology::Triangles;
     Material material;
     bool edgeSmoothing = false;
-    bool halfLine = false;
-    bool primBlend = false;
 };
 
 class DrawList {

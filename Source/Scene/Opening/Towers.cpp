@@ -207,7 +207,6 @@ void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& ca
     pass.target = TargetName::Display;
     pass.topology = PassTopology::Triangles;
     pass.edgeSmoothing = true;
-    pass.halfLine = true;
     Material& m = pass.material;
     m.source = SourceKind::Texture;
     m.texture = kTowerTexture;

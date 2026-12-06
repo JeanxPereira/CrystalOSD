@@ -41,7 +41,7 @@ private:
 
     std::unique_ptr<FrameSource> m_opening, m_clock, m_browser;
     ModuleHooks m_hooks;
-    int m_gap = 0, m_gapLeft = 0, m_display = 0;
+    int m_gap = 0, m_gapLeft = 0;
     uint32_t m_handOffLeft = 0;
     BootPhase m_phase = BootPhase::Opening;
     scene::Frame m_frame;

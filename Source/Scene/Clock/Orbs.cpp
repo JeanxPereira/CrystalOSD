@@ -175,10 +175,10 @@ void Orbs::draw(DrawList& out, const OrbState& state, const ClockConstants& cons
     const auto label = [&](const char* suffix) { return out.names() ? name + suffix : std::string(); };
     for (size_t s = 0; s < 2; ++s) {
         const TargetName target = s == 0 ? TargetName::Display : TargetName::RefractionSource;
-        out.state({label(" trail"), target, PassTopology::Lines, withState(Material{}, BlendOp::Add, DepthTest::Greater), true, true});
+        out.state({label(" trail"), target, PassTopology::Lines, withState(Material{}, BlendOp::Add, DepthTest::Greater), true});
         out.lineStrip(trail);
         const auto sprite = [&](const char* what, int32_t texture, const std::array<int32_t, 4>& colour) {
-            out.state({label(what), target, PassTopology::Sprites, withState(fromTexture(texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::Add, DepthTest::Always), false, true});
+            out.state({label(what), target, PassTopology::Sprites, withState(fromTexture(texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::Add, DepthTest::Always), false});
             const auto corners = rect(texture == 7 ? 30.0f : 4.5f, colour);
             out.sprite(corners.first, corners.second);
         };

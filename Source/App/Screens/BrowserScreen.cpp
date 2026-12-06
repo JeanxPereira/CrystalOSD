@@ -236,7 +236,6 @@ void BrowserScreen::drawDetail(scene::Frame& frame, const scene::browser::Chrome
 void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
     if (m_chrome) {
         scene::browser::ChromeState state;
-        state.displayIndex = m_display;
         state.pal = m_pal;
         state.fadeCounter = fadeCounter;
         state.fadeAlpha = fadeAlpha;
@@ -267,8 +266,6 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
         fade.fadeAlpha = fadeAlpha;
         if (fadeAlpha >= 0) scene::opening::Flat::fade(fade, m_frame.passes);
     }
-    m_frame.displayIndex = m_display;
-    m_display ^= 1;
 }
 
 }

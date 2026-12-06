@@ -275,7 +275,6 @@ void Flare::draw(Frame& frame, const Mat4& viewProjection) const {
         pass.name = "browser flare";
         pass.topology = PassTopology::Sprites;
         pass.material = m;
-        pass.halfLine = true;
         const float x0 = whole(toInt(X - size)), x1 = whole(toInt(X + size));
         const float y0 = whole(toInt(Y - size * 0.5f)), y1 = whole(toInt(Y + size * 0.5f));
         const uint8_t cr = word(m_s.colour[0]), cg = word(m_s.colour[1]), cb = word(m_s.colour[2]), ca = word(m_s.colour[3]);

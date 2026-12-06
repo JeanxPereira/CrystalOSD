@@ -34,7 +34,6 @@ Pass sprite(BlendOp blend, uint8_t r, uint8_t g, uint8_t b, uint8_t a, float x0 
 scene::Frame frameOf(std::vector<Pass> passes) {
     scene::Frame f;
     f.passes = std::move(passes);
-    f.textAt = f.passes.size();
     return f;
 }
 

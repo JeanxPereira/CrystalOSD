@@ -72,7 +72,6 @@ private:
     bool m_leave = false;
     bool m_spdif = false;
     int m_previousModule = 0;
-    int32_t m_display = 0;
     std::vector<scene::SoundCommand> m_sounds;
     scene::Frame m_frame;
 };

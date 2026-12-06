@@ -33,11 +33,9 @@ void BootChain::jumpToClock() {
 void BootChain::blank() {
     m_active = &m_frame;
     m_frame = {};
-    m_frame.displayIndex = m_display;
     m_frame.textureSet = scene::TextureSet::Opening;
     m_frame.depthBits = 24;
     scene::opening::Flat::scissor(m_frame.passes);
-    m_display ^= 1;
 }
 
 void BootChain::step() {

@@ -134,7 +134,7 @@ void strip(DrawList& out, const Mat4& view, const Mat4& screen, int32_t angle0, 
     m.blend = BlendOp::Opaque;
     m.depthTest = DepthTest::GreaterEqual;
     m.gouraud = true;
-    out.state({out.names() ? "background" : "", TargetName::Display, PassTopology::Triangles, m, false, true});
+    out.state({out.names() ? "background" : "", TargetName::Display, PassTopology::Triangles, m, false});
     out.strip(vertices);
 }
 
@@ -168,7 +168,7 @@ void vignette(DrawList& out, const RingRecord& r, const ClockConstants& k) {
     Material m = flat(BlendOp::AlphaOver);
     m.depthTest = DepthTest::GreaterEqual;
     m.gouraud = true;
-    out.state({out.names() ? "vignette" : "", TargetName::Display, PassTopology::Triangles, m, false, false});
+    out.state({out.names() ? "vignette" : "", TargetName::Display, PassTopology::Triangles, m, false});
     out.strip(sectors);
 }
 
@@ -181,7 +181,7 @@ void drawRect(DrawList& out, const RectDraw& d, int32_t width, int32_t height) {
     const bool textured = prim & 0x10, blended = prim & 0x40;
     Material m = textured ? d.material : Material{};
     m.blend = blended ? d.material.blend : BlendOp::Opaque;
-    out.state({out.names() ? d.name : std::string(), d.target, PassTopology::Sprites, m, false, false});
+    out.state({out.names() ? d.name : std::string(), d.target, PassTopology::Sprites, m, false});
     const int32_t ox = (0x800 - (width >> 1)) << 4, oy = (0x800 - (height >> 1)) << 4;
     const Origin origin = originOf(width, height);
     const uint32_t colour = packedColour(r.colour[0], r.colour[1], r.colour[2], r.colour[3]);

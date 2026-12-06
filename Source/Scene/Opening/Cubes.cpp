@@ -159,7 +159,6 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
         clear.name = "cube" + std::to_string(n) + " clear";
         clear.target = TargetName::Extra;
         clear.topology = PassTopology::Sprites;
-        clear.halfLine = true;
         clear.material.depthWrite = false;
         clear.vertices = {Vertex{-1728.0f, -1936.0f, 0, 0, 0, 1, 0, 0, 0, 0}, Vertex{-1088.0f, -1712.0f, 0, 0, 0, 1, 0, 0, 0, 0}};
         out.push_back(clear);
@@ -167,7 +166,6 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
         copy.name = "cube" + std::to_string(n) + " copy";
         copy.target = TargetName::Extra;
         copy.topology = PassTopology::Sprites;
-        copy.halfLine = true;
         copy.material.source = SourceKind::Target;
         copy.material.sourceTarget = TargetName::Display;
         copy.material.colourOnly = true;
@@ -265,7 +263,6 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
                 header.target = setup.away ? TargetName::Extra : TargetName::Display;
                 header.topology = PassTopology::Triangles;
                 header.edgeSmoothing = smooth;
-                header.halfLine = true;
                 Material& m = header.material;
                 m.coordinates = CoordinateKind::Projective;
                 m.sampling = Sampling::Repeat;

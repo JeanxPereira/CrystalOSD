@@ -30,8 +30,6 @@ struct RightSaveTitle {
 
 struct ChromeState {
     int32_t width = 640, height = 224;
-    int32_t field = 0;
-    int32_t displayIndex = 0;
     bool pal = false;
     int32_t fadeCounter = 0;
     int32_t fadeAlpha = -1;

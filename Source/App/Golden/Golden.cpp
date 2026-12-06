@@ -24,9 +24,8 @@ struct Hasher {
 
 void material(Hasher& x, const scene::Material& m) {
     x.value(m.source); x.value(m.texture); x.value(m.sourceTarget); x.value(m.colourOnly); x.value(m.coordinates);
-    x.value(m.sampling); x.value(m.region); x.value(m.bilinear); x.value(m.sourceHeight); x.value(m.blend);
+    x.value(m.sampling); x.value(m.region); x.value(m.bilinear); x.value(m.blend);
     x.value(m.blendConstant); x.value(m.depthTest); x.value(m.depthWrite); x.value(m.gouraud); x.value(m.perPixelAlpha);
-    x.value(m.alphaCorrection);
 }
 
 std::string underscored(std::string text) {
@@ -46,15 +45,15 @@ uint64_t hashBytes(std::span<const uint8_t> bytes, uint64_t seed) {
 
 uint64_t hashFrame(const scene::Frame& f) {
     Hasher x;
-    x.value(f.width); x.value(f.height); x.value(f.field); x.value(f.displayIndex); x.value(f.textAt);
+    x.value(f.width); x.value(f.height);
     x.value(f.textureSet); x.value(f.depthBits);
     x.value(f.glyphs.address); x.value(f.glyphs.cellWidth); x.value(f.glyphs.cellHeight); x.value(f.glyphs.width);
     x.value(f.glyphs.logWidth); x.value(f.glyphs.logHeight);
     x.value(f.glyphs.cells.size()); x.bytes(f.glyphs.cells.data(), f.glyphs.cells.size() * sizeof(int32_t));
     x.value(f.passes.size());
     for (const scene::Pass& p : f.passes) {
-        x.value(p.target); x.value(p.topology); material(x, p.material); x.value(p.edgeSmoothing); x.value(p.halfLine);
-        x.value(p.primBlend); x.value(p.scissor.has_value());
+        x.value(p.target); x.value(p.topology); material(x, p.material); x.value(p.edgeSmoothing);
+        x.value(p.scissor.has_value());
         if (p.scissor) x.value(*p.scissor);
         x.value(p.vertices.size());
         for (const scene::Vertex& v : p.vertices) {

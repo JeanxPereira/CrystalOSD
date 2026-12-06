@@ -60,7 +60,7 @@ void DrawList::sprite(Vertex first, const Vertex& second) {
 }
 
 void DrawList::clear(std::string name, TargetName target, const Colour& colour, int32_t width, int32_t height) {
-    state({std::move(name), target, PassTopology::Sprites, Material{}, false, true});
+    state({std::move(name), target, PassTopology::Sprites, Material{}, false});
     const auto byte = [](int32_t c) { return static_cast<uint8_t>(c); };
     const Vertex first{0, 0, 0, 0, 0, 1, byte(colour[0]), byte(colour[1]), byte(colour[2]), byte(colour[3])};
     Vertex second = first;
@@ -80,8 +80,8 @@ void DrawList::put(std::array<Vertex, N> primitive) {
         }
     Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
     if (!last || m_cut || last->target != m_state.target || last->topology != m_state.topology || !(last->material == m_state.material) ||
-        last->edgeSmoothing != m_state.edgeSmoothing || last->halfLine != m_state.halfLine || last->primBlend != m_state.primBlend) {
-        m_frame.passes.push_back({m_state.name, m_state.target, m_state.topology, m_state.material, m_state.edgeSmoothing, m_state.halfLine, m_state.primBlend, {}});
+        last->edgeSmoothing != m_state.edgeSmoothing) {
+        m_frame.passes.push_back({m_state.name, m_state.target, m_state.topology, m_state.material, m_state.edgeSmoothing, {}});
         last = &m_frame.passes.back();
         m_cut = false;
     }

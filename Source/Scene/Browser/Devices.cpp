@@ -70,7 +70,6 @@ public:
                 pass.name = "browser row text";
                 pass.topology = PassTopology::Triangles;
                 pass.material = m;
-                pass.halfLine = true;
                 m_frame.passes.push_back(std::move(pass));
                 last = &m_frame.passes.back();
             }

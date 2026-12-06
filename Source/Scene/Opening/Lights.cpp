@@ -41,7 +41,6 @@ Pass spritePass() {
     pass.material.depthTest = DepthTest::Always;
     pass.material.depthWrite = false;
     pass.material.gouraud = true;
-    pass.halfLine = true;
     return pass;
 }
 
@@ -55,7 +54,6 @@ Pass trailPass() {
     pass.material.depthTest = DepthTest::Always;
     pass.material.depthWrite = false;
     pass.material.gouraud = true;
-    pass.halfLine = true;
     pass.edgeSmoothing = true;
     return pass;
 }
