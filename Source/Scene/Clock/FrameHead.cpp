@@ -1,7 +1,9 @@
 #include "Scene/Clock/FrameHead.hpp"
 
 #include <cmath>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace scene {
 
@@ -10,7 +12,6 @@ namespace {
 constexpr int32_t kBlurX = 0x13f4, kBlurY = 0x954, kStretchY = 0x95c;
 
 uint64_t wide(int32_t v) { return static_cast<uint64_t>(static_cast<int64_t>(v)); }
-uint64_t pair(uint32_t low, uint32_t high) { return static_cast<uint64_t>(low) | (static_cast<uint64_t>(high) << 32); }
 
 struct Origin {
     float x, y;
@@ -19,79 +20,63 @@ struct Origin {
 Origin originOf(int32_t width, int32_t height) { return {static_cast<float>(0x800 - (width >> 1)), static_cast<float>(0x800 - (height >> 1))}; }
 Origin originOf(const HeadInputs& in) { return originOf(in.width, in.height); }
 
-// One vertex from the registers the OSD wrote: RGBAQ, ST or UV, XYZF2.
-HeadVertex vertexOf(const Origin& origin, uint64_t rgbaq, uint64_t coordinate, Coordinates kind, uint64_t xyz) {
-    HeadVertex v;
-    const uint32_t colour = static_cast<uint32_t>(rgbaq);
-    v.r = static_cast<float>(colour & 0xff) / 128.0f;
-    v.g = static_cast<float>((colour >> 8) & 0xff) / 128.0f;
-    v.b = static_cast<float>((colour >> 16) & 0xff) / 128.0f;
-    v.a = static_cast<float>(colour >> 24) / 128.0f;
-    v.q = asFloat(static_cast<uint32_t>(rgbaq >> 32));
-    if (kind == Coordinates::St) {
-        v.s = asFloat(static_cast<uint32_t>(coordinate));
-        v.t = asFloat(static_cast<uint32_t>(coordinate >> 32));
-    } else if (kind == Coordinates::Uv) {
-        const uint32_t uv = static_cast<uint32_t>(coordinate);
-        v.u = static_cast<float>(uv & 0xffff) / 16.0f;
-        v.v = static_cast<float>(uv >> 16) / 16.0f;
-    }
-    const uint32_t low = static_cast<uint32_t>(xyz), high = static_cast<uint32_t>(xyz >> 32);
-    v.x = static_cast<float>(low & 0xffff) / 16.0f - origin.x;
-    v.y = static_cast<float>(low >> 16) / 16.0f - origin.y;
-    v.z = high & 0xffffff;
-    v.fog = static_cast<uint8_t>(high >> 24);
+// The channels ORed unmasked, as the OSD writes them: a channel over 255 spills into the next one.
+uint32_t packedColour(int32_t r, int32_t g, int32_t b, int32_t a) {
+    return static_cast<uint32_t>(r) | (static_cast<uint32_t>(g) << 8) | (static_cast<uint32_t>(b) << 16) | (static_cast<uint32_t>(a) << 24);
+}
+
+void paint(Vertex& v, uint32_t colour) {
+    v.r = static_cast<uint8_t>(colour & 0xff);
+    v.g = static_cast<uint8_t>((colour >> 8) & 0xff);
+    v.b = static_cast<uint8_t>((colour >> 16) & 0xff);
+    v.a = static_cast<uint8_t>(colour >> 24);
+}
+
+// x, y in 1/16 pixel of the GS space as 16-bit fields and z as the 24-bit field of one XYZ word.
+Vertex fixedVertex(const Origin& origin, int32_t x, int32_t y, int32_t z) {
+    const uint64_t word = wide(x) | (wide(y) << 16) | (wide(z) << 32);
+    Vertex v;
+    v.x = static_cast<float>(word & 0xffff) / 16.0f - origin.x;
+    v.y = static_cast<float>((word >> 16) & 0xffff) / 16.0f - origin.y;
+    v.z = static_cast<uint32_t>(word >> 32) & 0xffffff;
     return v;
 }
 
-void setPrim(HeadDraw& d, uint32_t prim) {
-    d.topology = (prim & 7) == 6 ? Topology::Sprite : Topology::TriangleStrip;
-    d.gouraud = prim & 8;
-    d.textured = prim & 0x10;
-    d.blended = prim & 0x40;
-    d.coordinates = (prim & 0x100) ? Coordinates::Uv : (d.textured ? Coordinates::St : Coordinates::None);
+Material sourced(TargetName source, bool colourOnly, BlendOp blend, int32_t width, int32_t height) {
+    return withState(fromTarget(source, colourOnly, width, height), blend, DepthTest::Always);
 }
 
-void setState(HeadDraw& d, Target target, Source source, AlphaMode alpha, int32_t depthTest) {
-    d.target = target;
-    d.source = source;
-    d.alpha = alpha;
-    d.depthTest = depthTest;
-}
+Material flat(BlendOp blend) { return withState(Material{}, blend, DepthTest::Always); }
 
-HeadDraw rectangle(const Rect& r, const HeadInputs& in, Part part) { return headRectangle(r, in.width, in.height, part); }
+void rectangle(DrawList& out, const Rect& r, const HeadInputs& in, const char* name, TargetName target, const Material& material) {
+    drawRect(out, {r, name, target, material}, in.width, in.height);
+}
 
 // Shrink into work buffer 1, stretch back.
-void blurTrips(HeadState& s, const HeadInputs& in, int64_t trips, Part part, std::vector<HeadDraw>& out) {
+void blurTrips(DrawList& out, HeadState& s, const HeadInputs& in, int64_t trips, const char* name) {
     for (int64_t k = 0; k < trips; ++k) {
         const int32_t x = kBlurX - 0x20 * static_cast<int32_t>(k);
         s.blur.x1 = x;
         s.blur.y1 = kBlurY - 0x10 * static_cast<int32_t>(k);
         s.blur.u1 = (in.width << 4) + 8;
         s.blur.v1 = ((in.height - 1) << 4) + 8;
-        HeadDraw shrink = rectangle(s.blur, in, part);
-        setState(shrink, Target::Work1, Source::Frame, AlphaMode::AlphaOver, 1);
-        out.push_back(std::move(shrink));
+        rectangle(out, s.blur, in, name, TargetName::Work, sourced(TargetName::Display, true, BlendOp::AlphaOver, in.width, in.height));
         s.blur.x1 = in.width << 4;
         s.blur.y1 = (in.height - 1) << 4;
         s.blur.u1 = x + 8;
         s.blur.v1 = kStretchY - 0x10 * static_cast<int32_t>(k);
-        HeadDraw stretch = rectangle(s.blur, in, part);
-        setState(stretch, Target::Display, Source::Work1, AlphaMode::AlphaOver, 1);
-        out.push_back(std::move(stretch));
+        rectangle(out, s.blur, in, name, TargetName::Display, sourced(TargetName::Work, false, BlendOp::AlphaOver, in.width, in.height));
     }
 }
 
 // HDD func_00236230: what is bound, over the whole target.
-void copy(HeadState& s, const HeadInputs& in, Target target, std::vector<HeadDraw>& out) {
+void copy(DrawList& out, HeadState& s, const HeadInputs& in, TargetName target) {
     s.copy.x1 = in.width << 4;
     s.copy.y1 = in.height << 4;
     s.copy.u1 = (in.width << 4) + 8;
     s.copy.v1 = (in.height << 4) + 8;
     s.copy.blend = 0;
-    HeadDraw d = rectangle(s.copy, in, Part::Copy);
-    setState(d, target, Source::Frame, AlphaMode::AlphaOver, 1);
-    out.push_back(std::move(d));
+    rectangle(out, s.copy, in, "copy", target, sourced(TargetName::Display, true, BlendOp::AlphaOver, in.width, in.height));
 }
 
 std::pair<Vec4, float> project(const Mat4& screen, const Vec4& v) {
@@ -101,33 +86,25 @@ std::pair<Vec4, float> project(const Mat4& screen, const Vec4& v) {
     return {p, q};
 }
 
-uint64_t rgbaqOf(int32_t r, int32_t g, int32_t b, float q) {
-    return wide(r) | (static_cast<uint64_t>(floatBits(q)) << 32) | (wide(b) << 16) | (wide(g) << 8) | 0x40000000ull;
-}
-
-uint64_t coordinate(float u, float v, float q) {
-    return pair(floatBits(u * 3.0f * q), floatBits(v * 3.0f * q));
-}
-
-uint64_t xyzOf(const Vec4& v) {
-    const int32_t x = toInt(v[0] * 16.0f), y = toInt(v[1] * 16.0f), z = toInt(v[2] * 16.0f);
-    return wide(x) | (wide(y) << 16) | (wide(z) << 32);
-}
-
 // 33 ring pairs, those in view kept, and the closing pair.
-HeadDraw strip(const Mat4& view, const Mat4& screen, int32_t angle0, int32_t angle1, int32_t counter, const std::array<int32_t, 3>& greys, const TubeConstants& K,
-               const Origin& origin) {
+void strip(DrawList& out, const Mat4& view, const Mat4& screen, int32_t angle0, int32_t angle1, int32_t counter, const std::array<int32_t, 3>& greys, const TubeConstants& K,
+           const Origin& origin) {
     using M = Matrix;
     const int32_t a = s16(angle0), b = s16(angle1);
     const Vec4 P0{K.radius * sin16(a), K.radius * cos16(a), 0, 1};
     const Vec4 P1{K.radius * sin16(b), K.radius * cos16(b), 0, 1};
     const float u0 = static_cast<float>(angle0) / K.turn, u1 = static_cast<float>(angle1) / K.turn;
     const int32_t lightA = toInt((cos16(a) + 1.0f) * 10.0f), lightB = toInt((cos16(b) + 1.0f) * 10.0f);
-    HeadDraw d;
-    d.part = Part::Background;
-    d.vertices.reserve(68);
-    setPrim(d, 0x1c);
-    setState(d, Target::Display, Source::Background, AlphaMode::Add, 2);
+    std::vector<Vertex>& vertices = out.scratch();
+    vertices.reserve(68);
+    const auto put = [&](const Vec4& at, int32_t red, int32_t green, int32_t blue, float s, float t, float q) {
+        Vertex v = fixedVertex(origin, toInt(at[0] * 16.0f), toInt(at[1] * 16.0f), toInt(at[2] * 16.0f));
+        v.u = s;
+        v.v = t;
+        v.q = q;
+        paint(v, packedColour(red, green, blue, 0x40));
+        vertices.push_back(v);
+    };
     const float scrolled = static_cast<float>(counter % 5000);
     auto outside = [](float x) { return std::fabs(x - 2000.0f) > 1000.0f; };
     for (int32_t i = 0; i <= 32; ++i) {
@@ -143,19 +120,24 @@ HeadDraw strip(const Mat4& view, const Mat4& screen, int32_t angle0, int32_t ang
         const auto [S0, q0] = project(screen, V0);
         const auto [S1, q1] = project(screen, V1);
         if (outside(S0[0]) || outside(S1[0]) || outside(S0[1]) || outside(S1[1])) continue;
-        d.vertices.push_back(vertexOf(origin, rgbaqOf(c1 + lightA, c2 + lightA, c3 + lightA, q0), coordinate(u0, v, q0), Coordinates::St, xyzOf(S0)));
-        d.vertices.push_back(vertexOf(origin, rgbaqOf(c1 + lightB, c2 + lightB, c3 + lightB, q1), coordinate(u1, v, q1), Coordinates::St, xyzOf(S1)));
+        put(S0, c1 + lightA, c2 + lightA, c3 + lightA, u0 * 3.0f * q0, v * 3.0f * q0, q0);
+        put(S1, c1 + lightB, c2 + lightB, c3 + lightB, u1 * 3.0f * q1, v * 3.0f * q1, q1);
     }
     const float vEnd = scrolled * K.scrollEnd + 1.0f;
     const auto [E0, e0] = project(screen, M::apply(view, {0, 0, K.far, 1}));
     const auto [E1, e1] = project(screen, M::apply(view, {0, 0, K.far, 1}));
-    d.vertices.push_back(vertexOf(origin, rgbaqOf(greys[0], greys[1], greys[2], e0), coordinate(static_cast<float>(angle0) / K.turnEnd, vEnd, e0), Coordinates::St, xyzOf(E0)));
-    d.vertices.push_back(vertexOf(origin, rgbaqOf(greys[0], greys[1], greys[2], e0), coordinate(static_cast<float>(angle1) / K.turnEnd, vEnd, e1), Coordinates::St, xyzOf(E1)));
-    return d;
+    put(E0, greys[0], greys[1], greys[2], static_cast<float>(angle0) / K.turnEnd * 3.0f * e0, vEnd * 3.0f * e0, e0);
+    put(E1, greys[0], greys[1], greys[2], static_cast<float>(angle1) / K.turnEnd * 3.0f * e1, vEnd * 3.0f * e1, e0);
+    Material m = fromTexture(1, CoordinateKind::Projective, Sampling::Repeat);
+    m.blend = BlendOp::Opaque;
+    m.depthTest = DepthTest::GreaterEqual;
+    m.gouraud = true;
+    out.state({out.names() ? "background" : "", TargetName::Display, PassTopology::Triangles, m, false, true});
+    out.strip(vertices);
 }
 
-// HDD func_00233D00: the vignette's sixteen sector draws (its PRIM packet draws nothing).
-void vignette(const RingRecord& r, const HeadInputs& in, std::vector<HeadDraw>& out) {
+// HDD func_00233D00: the vignette's sixteen sector draws (its PRIM packet draws nothing); the sectors continue one strip.
+void vignette(DrawList& out, const RingRecord& r, const HeadInputs& in) {
     const int32_t left = (0x800 - (in.width >> 1)) << 4, top = (0x800 - (in.height >> 1)) << 4;
     auto X = [&](int32_t angle, float scale) {
         return toInt(static_cast<float>(r.cx) + sin16(angle) * static_cast<float>(r.rx) * scale + static_cast<float>(left));
@@ -164,52 +146,57 @@ void vignette(const RingRecord& r, const HeadInputs& in, std::vector<HeadDraw>& 
         return toInt(static_cast<float>(r.cy) + cos16(angle) * static_cast<float>(r.ry) * scale + static_cast<float>(top));
     };
     auto clamp = [](int32_t value, int32_t low, int32_t high) { return value < low ? low : high < value ? high : value; };
-    auto colour = [](int32_t alpha) { return (wide(alpha) << 24) | (0x3f800000ull << 32); };
-    auto point = [&](int32_t x, int32_t y) { return wide(x) | (wide(y) << 16) | (wide(r.z) << 32); };
     const Origin origin = originOf(in);
+    std::vector<Vertex>& sectors = out.scratch();
+    sectors.reserve(96);
+    auto put = [&](int32_t alpha, int32_t x, int32_t y) {
+        Vertex v = fixedVertex(origin, x, y, r.z);
+        paint(v, packedColour(0, 0, 0, alpha));
+        sectors.push_back(v);
+    };
     for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) {
         const int32_t next = angle + 0x1000;
-        HeadDraw d;
-        d.part = Part::Vignette;
-        d.vertices.reserve(6);
-        setPrim(d, 0x4c);
-        setState(d, Target::Display, Source::None, AlphaMode::AlphaOver, 2);
-        auto put = [&](int32_t alpha, uint64_t xyz) { d.vertices.push_back(vertexOf(origin, colour(alpha), 0, Coordinates::None, xyz)); };
-        put(0, point(X(angle, 1.0f), Y(angle, 1.0f)));
-        put(0, point(X(next, 1.0f), Y(next, 1.0f)));
-        put(r.alpha, point(X(angle, 1.5f), Y(angle, 1.5f)));
-        put(r.alpha, point(X(next, 1.5f), Y(next, 1.5f)));
-        put(r.alpha, point(clamp(X(angle, 10.0f), left, left + (in.width << 4)), clamp(Y(angle, 10.0f), top, top + (in.height << 4))));
-        put(r.alpha, point(clamp(X(next, 10.0f), left, left + (in.width << 4)), clamp(Y(next, 10.0f), top, top + (in.height << 4))));
-        out.push_back(std::move(d));
+        put(0, X(angle, 1.0f), Y(angle, 1.0f));
+        put(0, X(next, 1.0f), Y(next, 1.0f));
+        put(r.alpha, X(angle, 1.5f), Y(angle, 1.5f));
+        put(r.alpha, X(next, 1.5f), Y(next, 1.5f));
+        put(r.alpha, clamp(X(angle, 10.0f), left, left + (in.width << 4)), clamp(Y(angle, 10.0f), top, top + (in.height << 4)));
+        put(r.alpha, clamp(X(next, 10.0f), left, left + (in.width << 4)), clamp(Y(next, 10.0f), top, top + (in.height << 4)));
     }
+    Material m = flat(BlendOp::AlphaOver);
+    m.depthTest = DepthTest::GreaterEqual;
+    m.gouraud = true;
+    out.state({out.names() ? "vignette" : "", TargetName::Display, PassTopology::Triangles, m, false, false});
+    out.strip(sectors);
 }
 
 }
 
 // HDD func_00233770: the two packets of a rectangle record, nothing masked.
-HeadDraw headRectangle(const Rect& r, int32_t width, int32_t height, Part part) {
+void drawRect(DrawList& out, const RectDraw& d, int32_t width, int32_t height) {
+    const Rect& r = d.record;
+    const uint32_t prim = (static_cast<uint32_t>(r.textured) << 4 | 0x100 | static_cast<uint32_t>(r.blend) << 6 | 6) & 0x7ff;
+    const bool textured = prim & 0x10, blended = prim & 0x40;
+    Material m = textured ? d.material : Material{};
+    m.blend = blended ? d.material.blend : BlendOp::Opaque;
+    out.state({out.names() ? d.name : std::string(), d.target, PassTopology::Sprites, m, false, false});
     const int32_t ox = (0x800 - (width >> 1)) << 4, oy = (0x800 - (height >> 1)) << 4;
-    const uint64_t z = wide(r.z) << 32;
-    const uint32_t prim = static_cast<uint32_t>((wide(r.textured) << 4) | 0x100 | (wide(r.blend) << 6) | 6) & 0x7ff;
-    const uint64_t rgbaq = wide(r.colour[0]) | (0x3f800000ull << 32) | (wide(r.colour[2]) << 16) | (wide(r.colour[1]) << 8) | (wide(r.colour[3]) << 24);
-    const uint64_t uv0 = wide(r.u0) | (wide(r.v0) << 16), uv1 = wide(r.u1) | (wide(r.v1) << 16);
-    const uint64_t xyz0 = wide(r.x0 + ox) | (wide(r.y0 + oy) << 16) | z, xyz1 = wide(r.x1 + ox) | (wide(r.y1 + oy) << 16) | z;
-    HeadDraw d;
-    d.part = part;
-    d.vertices.reserve(2);
-    setPrim(d, prim);
     const Origin origin = originOf(width, height);
-    d.vertices.push_back(vertexOf(origin, rgbaq, uv0, Coordinates::Uv, xyz0));
-    d.vertices.push_back(vertexOf(origin, rgbaq, uv1, Coordinates::Uv, xyz1));
-    return d;
+    const uint32_t colour = packedColour(r.colour[0], r.colour[1], r.colour[2], r.colour[3]);
+    const auto corner = [&](int32_t x, int32_t y, int32_t u, int32_t v) {
+        Vertex p = fixedVertex(origin, x + ox, y + oy, r.z);
+        const uint32_t uv = static_cast<uint32_t>(u) | (static_cast<uint32_t>(v) << 16);
+        p.u = static_cast<float>(uv & 0xffff) / 16.0f;
+        p.v = static_cast<float>(uv >> 16) / 16.0f;
+        paint(p, colour);
+        return p;
+    };
+    out.sprite(corner(r.x0, r.y0, r.u0, r.v0), corner(r.x1, r.y1, r.u1, r.v1));
 }
 
 // HDD module_clock_226000 and module_clock_233338.
-std::vector<HeadDraw> FrameHead::head(const HeadInputs& in, const Mat4& view, const Mat4& screen) {
+void FrameHead::head(DrawList& out, const HeadInputs& in, const Mat4& view, const Mat4& screen) {
     HeadState& s = m_state;
-    std::vector<HeadDraw> out;
-    out.reserve(in.mode == 0 ? 16 + 24 : 24);
     s.tint.x1 = in.width << 4;
     s.tint.y1 = in.height << 4;
     s.tint.u1 = (in.width << 4) + 8;
@@ -222,78 +209,58 @@ std::vector<HeadDraw> FrameHead::head(const HeadInputs& in, const Mat4& view, co
     }
     if (in.mode == 0) {
         const Origin origin = originOf(in);
-        for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) out.push_back(strip(view, screen, angle, angle + 0x1000, in.counter, s.greys, in.tube, origin));
+        for (int32_t angle = 0; angle <= 0xffff; angle += 0x1000) strip(out, view, screen, angle, angle + 0x1000, in.counter, s.greys, in.tube, origin);
     }
 
     const int64_t trips = in.level < 6 ? static_cast<int64_t>(in.level) : 10 - static_cast<int64_t>(in.level);
-    blurTrips(s, in, trips, Part::Blur, out);
-    copy(s, in, Target::Work0, out);
-    copy(s, in, Target::Work1, out);
-    HeadDraw tint = rectangle(s.tint, in, Part::Tint);
-    setState(tint, Target::Display, Source::Work0, AlphaMode::Add, 1);
-    out.push_back(std::move(tint));
-    return out;
+    blurTrips(out, s, in, trips, "blur");
+    copy(out, s, in, TargetName::RefractionSource);
+    copy(out, s, in, TargetName::Work);
+    rectangle(out, s.tint, in, "tint", TargetName::Display, sourced(TargetName::RefractionSource, false, BlendOp::Add, in.width, in.height));
 }
 
 // HDD module_clock_234E70: the vignette ramp, the vignette in mode 0, then the fade.
-std::vector<HeadDraw> FrameHead::overlay(const HeadInputs& in) {
+void FrameHead::overlay(DrawList& out, const HeadInputs& in) {
     HeadState& s = m_state;
-    std::vector<HeadDraw> out;
     tickRamp(s.vignetteRamp);
     if (in.mode == 0) {
         s.ring.alpha = s.vignetteRamp.length != 0 ? s.vignetteRamp.counter * 0x80 / s.vignetteRamp.length : 0;
         s.ring.cx = 0x10a0;
         s.ring.cy = (in.height / 2) << 4;
-        if (s.vignetteRamp.state != 0) vignette(s.ring, in, out);
+        if (s.vignetteRamp.state != 0) vignette(out, s.ring, in);
     }
     s.fade.colour[3] = 0x80 - in.overlayLevel;
-    HeadDraw fade = rectangle(s.fade, in, Part::Fade);
-    setState(fade, Target::Display, Source::None, AlphaMode::AlphaOver, 1);
-    out.push_back(std::move(fade));
-    return out;
+    rectangle(out, s.fade, in, "fade", TargetName::Display, flat(BlendOp::AlphaOver));
 }
 
 // HDD module_clock_232438: level - 5 more trips from level 5 up.
-std::vector<HeadDraw> FrameHead::tripsAfter(const HeadInputs& in) {
-    std::vector<HeadDraw> out;
-    if (in.level >= 5) blurTrips(m_state, in, static_cast<int64_t>(in.level) - 5, Part::BlurAfter, out);
-    return out;
+void FrameHead::tripsAfter(DrawList& out, const HeadInputs& in) {
+    if (in.level >= 5) blurTrips(out, m_state, in, static_cast<int64_t>(in.level) - 5, "blur after");
 }
 
 // HDD func_002262C8 / func_00226158: the two letterbox bars when item 0 is 0 or 2.
-std::vector<HeadDraw> FrameHead::bars(const HeadInputs& in) {
+void FrameHead::bars(DrawList& out, const HeadInputs& in) {
     HeadState& s = m_state;
-    std::vector<HeadDraw> out;
-    if (in.item0 != 0 && in.item0 != 2) return out;
+    if (in.item0 != 0 && in.item0 != 2) return;
     s.bars.x1 = in.width << 4;
     const float picture = static_cast<float>(in.width) / in.proportionX * 0.0625f * 9.0f * in.proportionY;
     const float margin = (static_cast<float>(in.height) - picture) * 0.5f;
     s.bars.y0 = 0;
     s.bars.y1 = toInt(margin * 16.0f);
-    HeadDraw top = rectangle(s.bars, in, Part::Bars);
-    setState(top, Target::Display, Source::None, AlphaMode::AlphaOver, 1);
-    out.push_back(std::move(top));
+    rectangle(out, s.bars, in, "bars", TargetName::Display, flat(BlendOp::AlphaOver));
     s.bars.y0 = toInt((static_cast<float>(in.height) - margin) * 16.0f);
     s.bars.y1 = in.height << 4;
-    HeadDraw bottom = rectangle(s.bars, in, Part::Bars);
-    setState(bottom, Target::Display, Source::None, AlphaMode::AlphaOver, 1);
-    out.push_back(std::move(bottom));
-    return out;
+    rectangle(out, s.bars, in, "bars", TargetName::Display, flat(BlendOp::AlphaOver));
 }
 
 // HDD func_00226A88: two pixels at the right edge.
-std::vector<HeadDraw> FrameHead::column(const HeadInputs& in) {
+void FrameHead::column(DrawList& out, const HeadInputs& in) {
     HeadState& s = m_state;
     s.column.x0 = (in.width << 4) - 0x28;
     s.column.y0 = 0;
     s.column.x1 = (in.width << 4) - 8;
     s.column.y1 = in.height << 4;
-    HeadDraw d = rectangle(s.column, in, Part::Column);
-    setState(d, Target::Display, Source::None, AlphaMode::AlphaOver, 1);
-    std::vector<HeadDraw> out;
-    out.push_back(std::move(d));
-    return out;
+    rectangle(out, s.column, in, "column", TargetName::Display, flat(BlendOp::AlphaOver));
 }
-
 
 }

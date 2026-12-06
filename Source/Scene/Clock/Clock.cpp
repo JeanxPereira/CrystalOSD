@@ -16,92 +16,6 @@ namespace scene {
 
 namespace {
 
-const char* partName(Part part) {
-    switch (part) {
-    case Part::Background: return "background";
-    case Part::Blur: return "blur";
-    case Part::Copy: return "copy";
-    case Part::Tint: return "tint";
-    case Part::Vignette: return "vignette";
-    case Part::Fade: return "fade";
-    case Part::BlurAfter: return "blur after";
-    case Part::Bars: return "bars";
-    case Part::Column: return "column";
-    case Part::CubeHalf: return "cube half";
-    case Part::CubeAdded: return "cubes added";
-    case Part::CubeChainShrink: return "cubes chain shrink";
-    case Part::CubeChainStretch: return "cubes chain stretch";
-    case Part::CubeToDisplay: return "cubes to display";
-    }
-    return "?";
-}
-
-TargetName targetOf(Target target) {
-    return target == Target::Display ? TargetName::Display : target == Target::Work0 ? TargetName::RefractionSource : TargetName::Work;
-}
-
-// A head draw's state. Only the background is drawn with the field's half line; the others use offset 0.
-DrawState headHeader(const HeadDraw& d, int32_t width, int32_t height) {
-    Material m;
-    if (d.textured) {
-        const CoordinateKind coordinates = d.coordinates == Coordinates::St ? CoordinateKind::Projective : CoordinateKind::Texel;
-        switch (d.source) {
-        case Source::Background: m = fromTexture(1, coordinates, Sampling::Repeat); break;
-        case Source::Frame: m = fromTarget(TargetName::Display, true, width, height); break;
-        case Source::Work0: m = fromTarget(TargetName::RefractionSource, false, width, height); break;
-        case Source::Work1: m = fromTarget(TargetName::Work, false, width, height); break;
-        case Source::None: throw std::runtime_error("a textured head draw without a source");
-        }
-        m.coordinates = coordinates;
-    }
-    static const BlendOp modes[] = {BlendOp::Add, BlendOp::AlphaOver, BlendOp::Subtract, BlendOp::FixedOver, BlendOp::FixedAdd};
-    m.blend = d.blended ? modes[static_cast<int>(d.alpha)] : BlendOp::Opaque;
-    m.blendConstant = d.blended && d.alpha == AlphaMode::Constant ? 0x28 : 0;
-    m.depthTest = d.depthTest == 2 ? DepthTest::GreaterEqual : d.depthTest == 3 ? DepthTest::Greater : DepthTest::Always;
-    m.gouraud = d.gouraud;
-    return {partName(d.part), targetOf(d.target), d.topology == Topology::Sprite ? PassTopology::Sprites : PassTopology::Triangles, m, false, d.part == Part::Background};
-}
-
-Vertex headVertex(const HeadVertex& h, Coordinates coordinates) {
-    Vertex v{h.x, h.y, h.z, 0, 0, 1, byteOf(h.r, 128), byteOf(h.g, 128), byteOf(h.b, 128), byteOf(h.a, 128)};
-    if (coordinates == Coordinates::St) {
-        v.u = h.s;
-        v.v = h.t;
-        v.q = h.q;
-    } else if (coordinates == Coordinates::Uv) {
-        v.u = h.u;
-        v.v = h.v;
-    }
-    return v;
-}
-
-// The vignette's sectors continue one strip: its PRIM is sent once.
-void emitHead(DrawList& out, const std::vector<HeadDraw>& draws, int32_t width, int32_t height) {
-    std::vector<Vertex>& vignette = out.held();
-    vignette.clear();
-    const auto endVignette = [&] {
-        if (!vignette.empty()) out.strip(vignette);
-        vignette.clear();
-    };
-    for (const HeadDraw& d : draws) {
-        std::vector<Vertex>& vertices = out.scratch();
-        for (const HeadVertex& h : d.vertices) vertices.push_back(headVertex(h, d.coordinates));
-        if (d.part == Part::Vignette) {
-            if (vignette.empty()) out.state(headHeader(d, width, height));
-            vignette.insert(vignette.end(), vertices.begin(), vertices.end());
-            continue;
-        }
-        endVignette();
-        out.state(headHeader(d, width, height));
-        if (d.topology == Topology::Sprite) {
-            for (size_t i = 0; i + 1 < vertices.size(); i += 2) out.sprite(vertices[i], vertices[i + 1]);
-        } else {
-            out.strip(vertices);
-        }
-    }
-    endVignette();
-}
-
 // The state of each send. The far faces
 // sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
 // the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
@@ -146,7 +60,7 @@ void emitCubes(DrawList& out, const std::vector<CubeDraw>& draws, int32_t width,
         if (d.send == CubeSend::LayerClear) {
             out.clear(out.names() ? "cubes layer clear" : "", TargetName::Work, d.clear, width, height);
         } else if (d.rectangle) {
-            emitHead(out, {*d.rectangle}, width, height);
+            drawRect(out, *d.rectangle, width, height);
         } else {
             for (const RodFaceDraw& face : d.faces) {
                 out.state(cubeHeader(d.send, face.edgeSmoothing, width, height));
@@ -249,7 +163,7 @@ Frame Clock::frame(const FrameInputs& in) {
     head.tube = m_tube;
 
     out.clear("clear", TargetName::Display, in.displayIndex == 0 ? m_firstDisplayClear : m_clearColour, m_width, m_height);
-    emitHead(out, m_head.head(head, camera.view, camera.screen), m_width, m_height);
+    m_head.head(out, head, camera.view, camera.screen);
 
     RodsInput rods;
     rods.currentRod = m_state.state.currentRod;
@@ -303,9 +217,9 @@ Frame Clock::frame(const FrameInputs& in) {
     for (int32_t pass = 0; pass < 2; ++pass) m_rods.drawExtra(out, pass);
 
     m_head.state().vignetteRamp = m_state.vignetteRamp;
-    emitHead(out, m_head.overlay(head), m_width, m_height);
+    m_head.overlay(out, head);
     m_state.vignetteRamp = m_head.state().vignetteRamp;
-    emitHead(out, m_head.tripsAfter(head), m_width, m_height);
+    m_head.tripsAfter(out, head);
 
     ClockState atMenus;
     ConfigItems atItems{};
@@ -355,7 +269,7 @@ Frame Clock::frame(const FrameInputs& in) {
             out.cut();
         }
     }
-    emitHead(out, m_head.bars(head), m_width, m_height);
+    m_head.bars(out, head);
     frame.textAt = frame.passes.size();
     out.cut();
     if (m_text) {
@@ -381,7 +295,7 @@ Frame Clock::frame(const FrameInputs& in) {
         m_strings.insert(m_strings.end(), std::make_move_iterator(drawn.strings.begin()), std::make_move_iterator(drawn.strings.end()));
         out.cut();
     }
-    emitHead(out, m_head.column(head), m_width, m_height);
+    m_head.column(out, head);
 
     ClockLogic::step(m_state);
     if (m_menus) {

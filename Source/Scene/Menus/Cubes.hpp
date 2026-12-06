@@ -19,7 +19,7 @@ struct CubeDraw {
     CubeSend send = CubeSend::RefractedFar;
     std::string label;
     std::vector<RodFaceDraw> faces;
-    std::optional<HeadDraw> rectangle;
+    std::optional<RectDraw> rectangle;
     Colour clear{};
 };
 

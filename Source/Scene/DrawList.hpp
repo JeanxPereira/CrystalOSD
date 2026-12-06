@@ -34,7 +34,6 @@ public:
     void cut() { m_cut = true; }
 
     std::vector<Vertex>& scratch();
-    std::vector<Vertex>& held() { return m_held; }
 
     void strip(std::span<const Vertex> vertices);
     void lineStrip(std::span<const Vertex> vertices);
@@ -51,7 +50,6 @@ private:
     DrawState m_state;
     bool m_cut = false;
     std::vector<Vertex> m_scratch;
-    std::vector<Vertex> m_held;
 };
 
 Material fromTarget(TargetName target, bool colourOnly, int32_t width, int32_t height);

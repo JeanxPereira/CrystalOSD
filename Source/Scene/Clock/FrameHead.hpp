@@ -1,8 +1,11 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
+#include "Scene/DrawList.hpp"
+#include "Scene/Frame.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Math/Ramp.hpp"
 
@@ -44,38 +47,15 @@ struct HeadInputs {
     TubeConstants tube;
 };
 
-enum class Part { Background, Blur, Copy, Tint, Vignette, Fade, BlurAfter, Bars, Column, CubeHalf, CubeAdded, CubeChainShrink, CubeChainStretch, CubeToDisplay };
-enum class Target { Display, Work0, Work1 };
-enum class Source { None, Background, Frame, Work0, Work1 };
-enum class AlphaMode { Add, AlphaOver, Subtract, Constant, Keep };
-enum class Topology { TriangleStrip, Sprite };
-enum class Coordinates { None, St, Uv };
-
-// Native units: x, y in framebuffer pixels (the GS offset removed, the field not applied); z the 24-bit
-// depth value, fog its top byte; colour bytes over 128 (1.0 is 0x80; background colours exceed 1);
-// s, t, q as the registers hold them; u, v in texels.
-struct HeadVertex {
-    float x = 0, y = 0;
-    uint32_t z = 0;
-    uint8_t fog = 0;
-    float r = 0, g = 0, b = 0, a = 0;
-    float q = 0, s = 0, t = 0, u = 0, v = 0;
+struct RectDraw {
+    Rect record;
+    std::string name;
+    TargetName target = TargetName::Display;
+    Material material;
 };
 
-struct HeadDraw {
-    Part part = Part::Background;
-    Target target = Target::Display;
-    Source source = Source::None;
-    AlphaMode alpha = AlphaMode::AlphaOver;
-    int32_t depthTest = 1;
-    Topology topology = Topology::Sprite;
-    bool textured = false, blended = false, gouraud = false;
-    Coordinates coordinates = Coordinates::None;
-    std::vector<HeadVertex> vertices;
-};
-
-// The two packets of a rectangle record (HDD func_00233770), as FrameHead draws them.
-HeadDraw headRectangle(const Rect& record, int32_t width, int32_t height, Part part);
+// The two packets of a rectangle record (HDD func_00233770), drawn as one sprite.
+void drawRect(DrawList& out, const RectDraw& draw, int32_t width, int32_t height);
 
 // Head (background, blur trips, copies, tint), overlay, trips after the rods,
 // bars, column. Call order of a frame: head, [rods], overlay, tripsAfter, [pages], bars, column.
@@ -86,11 +66,11 @@ public:
     HeadState& state() { return m_state; }
     const HeadState& state() const { return m_state; }
 
-    std::vector<HeadDraw> head(const HeadInputs& in, const Mat4& view, const Mat4& screen);
-    std::vector<HeadDraw> overlay(const HeadInputs& in);
-    std::vector<HeadDraw> tripsAfter(const HeadInputs& in);
-    std::vector<HeadDraw> bars(const HeadInputs& in);
-    std::vector<HeadDraw> column(const HeadInputs& in);
+    void head(DrawList& out, const HeadInputs& in, const Mat4& view, const Mat4& screen);
+    void overlay(DrawList& out, const HeadInputs& in);
+    void tripsAfter(DrawList& out, const HeadInputs& in);
+    void bars(DrawList& out, const HeadInputs& in);
+    void column(DrawList& out, const HeadInputs& in);
 
 private:
     HeadState m_state;

@@ -123,15 +123,11 @@ struct CubePass {
         return draw;
     }
 
-    CubeDraw rectangle(CubeSend send, const char* label, const Rect& record, Part part, Target target, Source source, AlphaMode mode) const {
+    CubeDraw rectangle(CubeSend send, const char* label, const Rect& record, const char* name, TargetName target, TargetName source, BlendOp blend) const {
         CubeDraw d;
         d.send = send;
         d.label = label;
-        d.rectangle = headRectangle(record, input.width, input.height, part);
-        d.rectangle->target = target;
-        d.rectangle->source = source;
-        d.rectangle->alpha = mode;
-        d.rectangle->depthTest = 1;
+        d.rectangle = RectDraw{record, name, target, withState(fromTarget(source, false, input.width, input.height), blend, DepthTest::Always)};
         return d;
     }
 
@@ -174,7 +170,7 @@ struct CubePass {
         c.half.y1 = h << 4;
         c.half.u1 = ((w + sign) << 3) | 8;
         c.half.v1 = (h << 4) + 8;
-        out.push_back(rectangle(CubeSend::HalfBuffer, "cube: half of buffer 0 added to buffer 1", c.half, Part::CubeHalf, Target::Work1, Source::Work0, AlphaMode::Add));
+        out.push_back(rectangle(CubeSend::HalfBuffer, "cube: half of buffer 0 added to buffer 1", c.half, "cube half", TargetName::Work, TargetName::RefractionSource, BlendOp::Add));
         bent(CubeSend::RefractedNear, near);
         grain(CubeSend::GrainOffsetNear, near, rod.pair[0], rod.pair[1]);
         grain(CubeSend::GrainPlainNear, near, 0.0f, 0.0f);
@@ -246,7 +242,7 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     c.added.y1 = h << 4;
     c.added.u1 = (w << 4) + 8;
     c.added.v1 = (h << 4) + 8;
-    out.push_back(pass.rectangle(CubeSend::Added, "cubes: buffer 1 added to buffer 0", c.added, Part::CubeAdded, Target::Work0, Source::Work1, AlphaMode::Add));
+    out.push_back(pass.rectangle(CubeSend::Added, "cubes: buffer 1 added to buffer 0", c.added, "cubes added", TargetName::RefractionSource, TargetName::Work, BlendOp::Add));
     const uint32_t level = static_cast<uint32_t>(clock.level);
     const uint32_t trips = level < 5 ? 5 - level : 0;
     for (uint32_t k = 0; k < trips; ++k) {
@@ -255,19 +251,19 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
         c.chain.y1 = 0x954 - 0x10 * static_cast<int32_t>(k);
         c.chain.u1 = (w << 4) + 8;
         c.chain.v1 = ((h - 1) << 4) + 8;
-        out.push_back(pass.rectangle(CubeSend::ChainShrink, "cubes: blur chain, shrink", c.chain, Part::CubeChainShrink, Target::Work1, Source::Work0, AlphaMode::AlphaOver));
+        out.push_back(pass.rectangle(CubeSend::ChainShrink, "cubes: blur chain, shrink", c.chain, "cubes chain shrink", TargetName::Work, TargetName::RefractionSource, BlendOp::AlphaOver));
         c.chain.x1 = w << 4;
         c.chain.y1 = (h - 1) << 4;
         c.chain.u1 = x + 8;
         c.chain.v1 = 0x95c - 0x10 * static_cast<int32_t>(k);
-        out.push_back(pass.rectangle(CubeSend::ChainStretch, "cubes: blur chain, stretch", c.chain, Part::CubeChainStretch, Target::Work0, Source::Work1, AlphaMode::AlphaOver));
+        out.push_back(pass.rectangle(CubeSend::ChainStretch, "cubes: blur chain, stretch", c.chain, "cubes chain stretch", TargetName::RefractionSource, TargetName::Work, BlendOp::AlphaOver));
     }
     head.copy.x1 = w << 4;
     head.copy.y1 = h << 4;
     head.copy.u1 = (w << 4) + 8;
     head.copy.v1 = (h << 4) + 8;
     head.copy.blend = 1;
-    out.push_back(pass.rectangle(CubeSend::ToDisplay, "cubes: buffer 0 onto the display", head.copy, Part::CubeToDisplay, Target::Display, Source::Work0, AlphaMode::AlphaOver));
+    out.push_back(pass.rectangle(CubeSend::ToDisplay, "cubes: buffer 0 onto the display", head.copy, "cubes to display", TargetName::Display, TargetName::RefractionSource, BlendOp::AlphaOver));
     return out;
 }
 
