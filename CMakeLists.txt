@@ -128,7 +128,7 @@ set(SCENE_STRICT_SOURCES
     Source/Scene/Opening/Lights.cpp
     Source/Scene/Opening/Opening.cpp
     Source/Scene/Opening/Timeline.cpp
-    Source/Scene/Opening/TowerVu1.cpp
+    Source/Scene/Opening/TowerVertices.cpp
     Source/Scene/Opening/Towers.cpp
 )
 add_library(Scene STATIC

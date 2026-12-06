@@ -6,7 +6,7 @@
 #include "Scene/Frame.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Program/ProgramImage.hpp"
-#include "Scene/Opening/TowerVu1.hpp"
+#include "Scene/Opening/TowerVertices.hpp"
 #include "Scene/Opening/Types.hpp"
 
 namespace scene::opening {
@@ -25,7 +25,7 @@ struct TowerTables {
     std::array<std::array<Vec4, kTowerRows>, kTowerColumns> place{};
 };
 
-// tables and the chain's template (HDD OSD 1.10U).
+// tables and the towers' shape (HDD OSD 1.10U).
 class Towers {
 public:
     // OpeningInitTowersFog 0x00221D30: the cells from the play history, the heights and places, the fade counts;
@@ -37,17 +37,16 @@ public:
     // func_002214F8's sine: sinf(((counter % 360) - 180) x degree).
     float swing(int32_t counter) const;
     // func_002214F8: one pass over the grid, column by column, row by row, no sorting. The towers' triangles are
-    // appended to `out` as one pass; `probe` receives each chain as it is started.
-    void draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out, std::vector<TowerChain>* probe = nullptr) const;
-    // The chain of one cell as func_002214F8 leaves it.
-    TowerChain chain(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const;
+    // appended to `out` as one pass.
+    void draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out) const;
+    // What func_002214F8 sets for one cell.
+    TowerCell cell(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const;
+    const TowerShape& shape() const { return m_shape; }
 
 private:
     TowerTables m_tables;
     std::array<std::array<float, 20>, 20> m_brightness{};
-    TowerChain m_template;
-    std::array<uint32_t, 6> m_faces{};
-    std::array<int32_t, 24> m_signs{};
+    TowerShape m_shape;
     Vec4 m_origin{}, m_rotation{};
     float m_degree = 0, m_quarter = 0, m_side = 0;
 };

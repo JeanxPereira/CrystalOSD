@@ -1,7 +1,7 @@
 #include "Scene/Opening/Towers.hpp"
 
+#include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <stdexcept>
 
 #include "Scene/Math/Numeric.hpp"
@@ -13,16 +13,8 @@ namespace {
 
 constexpr uint32_t kConstants = 0x0036FA74, kStatics = 0x002B1BE0, kFaces = 0x002B1380, kSigns = 0x002B1B80, kCurves = 0x002B1C10;
 constexpr uint32_t kCells = 0x002B0F90, kSource = 0x002B13A0, kEmptyName = 0x003700D0;
-constexpr size_t kLength = 0x840;
+constexpr uint32_t kTowerChainAddress = 0x002A4EE0;
 constexpr int32_t kTowerTexture = 6;
-
-void putWord(TowerChain& chain, uint32_t address, uint32_t value) { std::memcpy(&chain.bytes[address - kTowerChainAddress], &value, 4); }
-void putQword(TowerChain& chain, uint32_t address, uint64_t value) { std::memcpy(&chain.bytes[address - kTowerChainAddress], &value, 8); }
-void putFloat(TowerChain& chain, uint32_t address, float value) { std::memcpy(&chain.bytes[address - kTowerChainAddress], &value, 4); }
-void putMatrix(TowerChain& chain, uint32_t address, const Mat4& m) {
-    for (int r = 0; r < 4; ++r)
-        for (int c = 0; c < 4; ++c) putFloat(chain, address + (r * 4 + c) * 4, m[r][c]);
-}
 
 std::string nameOf(const HistoryEntry& entry) {
     size_t n = 0;
@@ -33,15 +25,27 @@ std::string nameOf(const HistoryEntry& entry) {
 }
 
 Towers::Towers(const History& history, const ProgramImage& program) {
-    for (size_t at = 0; at < kLength; at += 4) {
-        const uint32_t w = program.word(kTowerChainAddress + static_cast<uint32_t>(at));
-        std::memcpy(&m_template.bytes[at], &w, 4);
-    }
-    for (int i = 0; i < 6; ++i) m_faces[i] = program.word(kFaces + i * 4);
-    for (int i = 0; i < 24; ++i) m_signs[i] = program.integer(kSigns + i * 4);
+    std::array<uint32_t, 6> faces;
+    std::array<int32_t, 24> signs;
+    for (int i = 0; i < 6; ++i) faces[i] = program.word(kFaces + i * 4);
+    for (int i = 0; i < 24; ++i) signs[i] = program.integer(kSigns + i * 4);
     for (int i = 0; i < 4; ++i) {
         m_origin[i] = program.single(kStatics + 0x10 + i * 4);
         m_rotation[i] = program.single(kStatics + 0x20 + i * 4);
+    }
+    const auto vec = [&](uint32_t at) { return Vec4{program.single(at), program.single(at + 4), program.single(at + 8), program.single(at + 12)}; };
+    for (int i = 0; i < 4; ++i) m_shape.light[i] = vec(kTowerChainAddress + 0x10 + (8 + i) * 16);
+    m_shape.low = vec(kTowerChainAddress + 0x10 + 16 * 16);
+    m_shape.high = vec(kTowerChainAddress + 0x10 + 17 * 16);
+    std::array<int, 6> order{0, 1, 2, 3, 4, 5};
+    std::ranges::sort(order, {}, [&](int f) { return faces[f]; });
+    for (int n = 0; n < 6; ++n) {
+        m_shape.top[n] = order[n] == 0;
+        for (int v = 0; v < 4; ++v) {
+            m_shape.position[n][v] = vec(faces[order[n]] + 0x10 + v * 16);
+            m_shape.normal[n][v] = vec(faces[order[n]] + 0x50 + v * 16);
+            m_shape.signs[n * 4 + v] = signs[order[n] * 4 + v];
+        }
     }
     const auto k = [&](int i) { return program.single(kConstants + i * 4); };
     m_side = k(6);
@@ -129,7 +133,7 @@ float Towers::swing(int32_t counter) const {
     return std::sin(angle);
 }
 
-TowerChain Towers::chain(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const {
+TowerCell Towers::cell(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const {
     const auto f = [](double x) { return static_cast<float>(x); };
     const int s0 = column + 3, s2 = row + 6, s5 = row + 7, s1 = s0 + s2;
     const int turn = (s1 * s0 / s5) % 4;
@@ -142,65 +146,24 @@ TowerChain Towers::chain(int32_t column, int32_t row, float sine, const TowerMat
     const Vec4& place = m_tables.place[column][row];
     const Vec4 trans{f(static_cast<double>(m_origin[0]) + place[0]), f(static_cast<double>(m_origin[1]) + place[1]), f(static_cast<double>(m_origin[2]) + place[2]),
                      f(static_cast<double>(m_origin[3]) + 0)};
-    const Mat4 local = Vu0::transMatrix(rotated, trans);
-    const Mat4 normals = Vu0::mulMatrix(matrices.light, rotated);
-
-    TowerChain chain = m_template;
-    putQword(chain, 0x2a5010, 0x1000000000008002ull);
-    putQword(chain, 0x2a5018, 0xeull);
-    putQword(chain, 0x2a5020, 0x8000000044ull);
-    putQword(chain, 0x2a5028, 0x42ull);
-    putQword(chain, 0x2a5030, 0ull);
-    putQword(chain, 0x2a5038, 0x49ull);
-    putQword(chain, 0x2a5040, 0ull);
-    putQword(chain, 0x2a5048, 0ull);
-    putWord(chain, kTowerChainAddress + 4, kTowerChainAddress + 0x180);
-    for (uint32_t pointer : m_faces) {
-        putWord(chain, pointer, 0x8004);
-        putWord(chain, pointer + 4, 0x304E4000u);
-        putWord(chain, pointer + 8, 0x412);
-        putWord(chain, pointer + 12, 0);
-    }
+    TowerCell cell;
+    cell.worldToScreen = matrices.worldToScreen;
+    cell.local = Vu0::transMatrix(rotated, trans);
+    cell.normal = Vu0::mulMatrix(matrices.light, rotated);
     const int32_t count = m_tables.fade[column][row];
-    const float h = m_tables.height[column][row];
+    cell.height = m_tables.height[column][row];
     float light = m_brightness[s0][s2];
-    light = count == 0 ? f(static_cast<double>(light) * quotientOrMax(h, 30.0f)) : f(static_cast<double>(light) * f(static_cast<double>(count) * 0.0078125));
-    const float side = f(static_cast<double>(light) * m_side);
-    for (int face = 0; face < 6; ++face) {
-        const uint32_t base = m_faces[face];
-        for (int v = 0; v < 4; ++v) {
-            const float z = m_signs[face * 4 + v] != 0 ? h : f(0.0 - static_cast<double>(h));
-            putFloat(chain, base + 0x10 + v * 16 + 8, z);
-            const uint32_t colour = base + 0x90 + v * 16;
-            if (0 < z) {
-                putWord(chain, colour, 0);
-                putWord(chain, colour + 4, 0);
-                putWord(chain, colour + 8, 0);
-            } else {
-                for (uint32_t o : {0u, 4u, 8u}) putFloat(chain, colour + o, face == 0 ? light : side);
-            }
-            putFloat(chain, colour + 12, 128.0f);
-        }
-    }
+    light = count == 0 ? f(static_cast<double>(light) * quotientOrMax(cell.height, 30.0f)) : f(static_cast<double>(light) * f(static_cast<double>(count) * 0.0078125));
+    cell.light = light;
+    cell.side = f(static_cast<double>(light) * m_side);
     const int picked = (s1 * (s0 + 5)) / (s2 + 1) + (s1 * (s0 + 4)) / (s2 + 3);
     const float v = picked != 0 ? f(static_cast<double>(picked) * 0.00390625) : 0.0f;
-    const float low = f(static_cast<double>(v) + 0), high = f(static_cast<double>(v) + 1);
-    const float corners[4][2] = {{low, low}, {high, low}, {low, high}, {high, high}};
-    for (uint32_t pointer : m_faces)
-        for (int n = 0; n < 4; ++n) {
-            const uint32_t where = pointer + 0xd0 + n * 16;
-            putFloat(chain, where, corners[n][0]);
-            putFloat(chain, where + 4, corners[n][1]);
-            putFloat(chain, where + 8, 1.0f);
-            putWord(chain, where + 12, 0);
-        }
-    putMatrix(chain, 0x2a4ef0, matrices.worldToScreen);
-    putMatrix(chain, 0x2a4f30, local);
-    putMatrix(chain, 0x2a4fb0, normals);
-    return chain;
+    cell.low = f(static_cast<double>(v) + 0);
+    cell.high = f(static_cast<double>(v) + 1);
+    return cell;
 }
 
-void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out, std::vector<TowerChain>* probe) const {
+void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out) const {
     const float sine = swing(counter);
     Pass pass;
     pass.name = "towers";
@@ -223,14 +186,7 @@ void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& ca
             const Vec4 d = Vu0::subVector(m_tables.place[c][r], camera);
             const float key = d[1] < 0 ? static_cast<float>(std::fabs(static_cast<double>(d[0])) - d[1]) : static_cast<float>(std::fabs(static_cast<double>(d[0])) + d[1]);
             if (!(0 < key) || m_tables.flag[c][r] == 0) continue;
-            const TowerChain built = chain(c, r, sine, matrices);
-            if (probe) probe->push_back(built);
-            const TowerVertices v = TowerVu1::run(built);
-            for (int face = 0; face < 6; ++face)
-                for (int i = 2; i < 4; ++i) {
-                    if (!v.kicked[face * 4 + i]) continue;
-                    for (int k = i - 2; k <= i; ++k) pass.vertices.push_back(v.vertices[face * 4 + k]);
-                }
+            towerVertices(m_shape, cell(c, r, sine, matrices), pass.vertices);
         }
     if (!pass.vertices.empty()) out.push_back(std::move(pass));
 }
