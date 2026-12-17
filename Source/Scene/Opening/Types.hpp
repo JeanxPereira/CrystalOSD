@@ -22,7 +22,6 @@ struct DiscSchedule {
 // The intro is a closed system fed by these (the design's input table).
 struct BootOptions {
     DiscSchedule disc;
-    std::optional<uint32_t> lightsPhase;
     std::optional<History> history;
     // Word 0x001F0648: 1 BootOpening, 4 BootIllegal / BootWarning.
     int32_t module = 1;

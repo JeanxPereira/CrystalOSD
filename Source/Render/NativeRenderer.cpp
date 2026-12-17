@@ -399,28 +399,6 @@ void NativeRenderer::loadClockTextures(const std::filesystem::path& directory) {
     }
 }
 
-void NativeRenderer::loadOpeningTextures(const std::filesystem::path& directory) {
-    size_t loaded = 0;
-    for (const auto& entry : std::filesystem::directory_iterator(directory)) {
-        const std::string name = entry.path().filename().string();
-        int number = 0, width = 0, height = 0;
-        if (std::sscanf(name.c_str(), "tex%d-%dx%d.png", &number, &width, &height) != 3 || entry.path().extension() != ".png") continue;
-        int w = 0, h = 0, channels = 0;
-        stbi_uc* pixels = stbi_load(entry.path().string().c_str(), &w, &h, &channels, 4);
-        if (!pixels) throw std::runtime_error("cannot read the opening texture " + entry.path().string());
-        try {
-            if (w != width || h != height) throw std::runtime_error("the opening texture " + name + " is " + std::to_string(w) + "x" + std::to_string(h));
-            setTexture(scene::TextureSet::Opening, number, uint32_t(w), uint32_t(h), std::span<const uint8_t>(pixels, size_t(w) * h * 4));
-        } catch (...) {
-            stbi_image_free(pixels);
-            throw;
-        }
-        stbi_image_free(pixels);
-        ++loaded;
-    }
-    if (loaded == 0) throw std::runtime_error("no opening textures in " + directory.string());
-}
-
 void NativeRenderer::configure(const NativeOutput& output) {
     if (output == m_output) return;
     if (output.width == 0 || output.height == 0) throw std::runtime_error("an empty output");

@@ -72,17 +72,11 @@ using std::chrono::system_clock;
 struct Options {
     bool validation = true;
     bool syncValidation = false;
-    bool smoke = false;
     double soak = 0;
     bool profile = false;
     bool boot = true;
     bool browser = false;
-    bool browserTrip = false;
     std::optional<std::filesystem::path> card1, card2;
-    bool towersDemo = false;
-    std::optional<uint32_t> lightsPhase;
-    std::filesystem::path openingTextures;
-    std::string capture;
     std::filesystem::path shaders = CLOCK_SHADERS;
     std::filesystem::path textures;
     std::filesystem::path settings;
@@ -183,12 +177,7 @@ int main(int argc, char** argv) {
         const std::string arg = argv[i];
         const bool more = i + 1 < argc;
         explicitFlags.insert(arg);
-        if (arg == "--smoke") options.smoke = true;
-        else if (arg == "--skip-boot") options.boot = false;
-        else if (arg == "--towers" && more) options.towersDemo = std::string(argv[++i]) == "demo";
-        else if (arg == "--lights-phase" && more) options.lightsPhase = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 0));
-        else if (arg == "--opening-textures" && more) options.openingTextures = argv[++i];
-        else if (arg == "--capture" && more) options.capture = argv[++i];
+        if (arg == "--skip-boot") options.boot = false;
         else if (arg == "--no-validation") options.validation = false;
         else if (arg == "--validate" && more) {
             const std::string mode = argv[++i];
@@ -205,7 +194,6 @@ int main(int argc, char** argv) {
         else if (arg == "--no-save") options.noSave = true;
         else if (arg == "--clock") options.clockStart = true, options.boot = false;
         else if (arg == "--browser") options.browser = true, options.boot = false;
-        else if (arg == "--browser-trip") options.browserTrip = true;
         else if (arg == "--card1" && more) options.card1 = std::filesystem::path(argv[++i]);
         else if (arg == "--card2" && more) options.card2 = std::filesystem::path(argv[++i]);
         else if (arg == "--pal") options.pal = true;
@@ -230,7 +218,7 @@ int main(int argc, char** argv) {
         else if (arg == "--golden-tolerance" && more && app::parseTolerance(argv[i + 1])) options.goldenTolerance = *app::parseTolerance(argv[++i]);
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--smoke] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--towers none|demo] [--lights-phase N] [--opening-textures dir] [--capture all|n,n,...] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--no-validation] [--validate sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--no-validation] [--validate sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return 1;
         }
@@ -248,7 +236,7 @@ int main(int argc, char** argv) {
         options.card2.reset();
     }
     if (options.settings.empty())
-        options.settings = options.soak > 0 || options.smoke ? std::filesystem::path("out") / "golden" / "no-settings.json" : assets::userDataDirectory() / "settings.json";
+        options.settings = options.soak > 0 ? std::filesystem::path("out") / "golden" / "no-settings.json" : assets::userDataDirectory() / "settings.json";
     app::StoredSettings storedAtStart;
     try {
         storedAtStart = app::readStored(options.settings);
@@ -330,7 +318,7 @@ int main(int argc, char** argv) {
     if (!meshAsset && options.mesh.empty()) missing.push_back("the rod mesh");
     if (!cubeAsset && options.cubeMesh.empty()) missing.push_back("the cube mesh");
     if (programFile.empty()) missing.push_back("the program hddosd.elf (HDD OSD 1.10U)");
-    if (options.openingTextures.empty() && !(decoded && decoded->find(assets::kOpeningTextures[0].name))) missing.push_back("the opening textures");
+    if (!(decoded && decoded->find(assets::kOpeningTextures[0].name))) missing.push_back("the opening textures");
     if (!missing.empty()) {
         std::string list;
         for (const std::string& what : missing) list += (list.empty() ? "" : ", ") + what;
@@ -353,13 +341,8 @@ int main(int argc, char** argv) {
         render::NativeRenderer renderer(device, options.shaders);
         if (useTextureFiles) renderer.loadClockTextures(options.textures);
         else app::uploadClockTextures(renderer, *decoded);
-        {
-            const bool openingFiles = !options.openingTextures.empty();
-            const std::filesystem::path openingDirectory = options.openingTextures;
-            if (openingFiles) renderer.loadOpeningTextures(openingDirectory);
-            else app::uploadOpeningTextures(renderer, *decoded);
-            std::printf("opening textures: %s\n", openingFiles ? ("PNG files in " + openingDirectory.string()).c_str() : sourceOf(*decoded->find(assets::kOpeningTextures[0].name)).c_str());
-        }
+        app::uploadOpeningTextures(renderer, *decoded);
+        std::printf("opening textures: %s\n", sourceOf(*decoded->find(assets::kOpeningTextures[0].name)).c_str());
 
         const bool browserTextures = app::uploadBrowserTextures(renderer, *decoded);
         std::printf("browser textures: %s\n", browserTextures ? "decoded" : "missing: the Browser draws no chrome");
@@ -383,16 +366,6 @@ int main(int argc, char** argv) {
         scene::ClockInputs clockInputs;
         std::unique_ptr<Clock> clockPtr;
         scene::FrameInputs inputs;
-
-        const bool captureAll = options.capture == "all";
-        std::set<uint64_t> captureAt;
-        for (size_t at = 0; at < options.capture.size() && !captureAll;) {
-            captureAt.insert(std::strtoull(options.capture.c_str() + at, nullptr, 10));
-            const size_t comma = options.capture.find(',', at);
-            if (comma == std::string::npos) break;
-            at = comma + 1;
-        }
-        const bool capturing = options.boot && !options.capture.empty();
 
         static const VkFormat swapchainFormat = device.swapchainFormat();
         if (!golden) {
@@ -418,7 +391,7 @@ int main(int argc, char** argv) {
         }
 
         app::PanelState panel;
-        const std::filesystem::path panelConfig = !golden && !options.noSave && options.soak == 0 && !options.smoke ? panelConfigPath() : std::filesystem::path{};
+        const std::filesystem::path panelConfig = !golden && !options.noSave && options.soak == 0 ? panelConfigPath() : std::filesystem::path{};
         if (!panelConfig.empty()) {
             try {
                 app::restore(panel, app::readPanelConfig(panelConfig), device.sampleCounts());
@@ -491,8 +464,6 @@ int main(int argc, char** argv) {
         };
         bool clockThreadDone = false;
         bool clockEnded = false, clockStarted = false;
-        const bool browserExpected = options.browserTrip;
-        int browserTrips = 0;
         std::optional<uint32_t> nextRand;
         uint32_t setUpIn = 0;
         const auto clockThreadStarts = [&] {
@@ -568,7 +539,7 @@ int main(int argc, char** argv) {
                 items = clockPtr->items();
                 const app::Screen screen = app::screenOf(*menus, clockPtr->state().menuRamp);
                 if (visited.empty() || visited.back() != app::screenName(screen)) visited.push_back(app::screenName(screen));
-                if ((clockPtr->state().mode == 3 || clockPtr->state().scene.leaving != 0 || menus->screenCode == 9999) && !browserExpected) soakFailed = true;
+                if (clockPtr->state().mode == 3 || clockPtr->state().scene.leaving != 0 || menus->screenCode == 9999) soakFailed = true;
             }
             if (clockPtr->state().mode == 3 && clockPtr->state().overlayLevel == 0) clockEnded = true;
             scene::fillTime(inputs);
@@ -633,24 +604,11 @@ int main(int argc, char** argv) {
             hooks.clockRestarts = [&] {
                 clockPtr.reset();
                 clockEnded = false;
-                ++browserTrips;
             };
             chain->setModules(std::move(hooks));
         };
         const auto buildBoot = [&] {
             scene::opening::BootOptions boot;
-            boot.lightsPhase = options.lightsPhase;
-            if (options.towersDemo) {
-                scene::opening::History history{};
-                const char* names[] = {"DEMO A", "DEMO B", "DEMO C", "DEMO D", "DEMO E"};
-                for (size_t i = 0; i < 5; ++i) {
-                    for (size_t c = 0; names[i][c]; ++c) history[i].name[c] = names[i][c];
-                    history[i].count = static_cast<uint8_t>(3 + 4 * i);
-                    history[i].mask = static_cast<uint8_t>(0x0F << i);
-                    history[i].mainCell = static_cast<uint8_t>(i);
-                }
-                boot.history = history;
-            }
             auto opening = std::make_unique<app::OpeningScreen>(boot, program);
             bootOpening = opening.get();
             bootClockForced = boot.clockForced;
@@ -795,11 +753,7 @@ int main(int argc, char** argv) {
         const auto resize = [&](int w, int h) { return [=] { SDL_SetWindowSize(window, w, h); }; };
         const auto set = [&](app::Resolution r, uint32_t samples) { return [&panel, r, samples] { panel.resolution = r; panel.samples = samples; }; };
         const auto shot = [&](std::string name) { return [&screenshotName, name] { screenshotName = name; }; };
-        if (options.smoke) {
-            script = {{1.0, resize(800, 600)}, {2.0, resize(1024, 700)}, {2.5, [&] { SDL_MinimizeWindow(window); }}, {3.5, [&] { SDL_RestoreWindow(window); }},
-                      {4.5, resize(1280, 896)}};
-            options.soak = 5.5;
-        } else if (options.soak > 0 && options.boot) {
+        if (options.soak > 0 && options.boot) {
             const auto press = [&](double at, app::PadButton button) {
                 const uint32_t bit = app::bitOf(button);
                 script.push_back({at, [&reader, bit] { reader.down(0, bit); }});
@@ -838,17 +792,6 @@ int main(int argc, char** argv) {
             } else {
                 press(4.0, app::PadButton::Circle);
             }
-        } else if (options.soak > 0 && options.browserTrip) {
-            const auto press = [&](double at, app::PadButton button) {
-                const uint32_t bit = app::bitOf(button);
-                script.push_back({at, [&reader, bit] { reader.down(0, bit); }});
-                script.push_back({at + 0.1, [&reader, bit] { reader.up(0, bit); }});
-            };
-            press(1.0, app::PadButton::Cross);
-            script.push_back({4.5, shot("trip-browser")});
-            press(5.5, app::PadButton::Circle);
-            press(8.0, app::PadButton::Circle);
-            script.push_back({12.0, shot("trip-back")});
         } else if (options.soak > 0 && !options.clockStart) {
             const auto press = [&](double at, app::PadButton button) {
                 const uint32_t bit = app::bitOf(button);
@@ -1080,8 +1023,6 @@ int main(int argc, char** argv) {
             if (panel.paused) {
                 owed = 0;
                 if (panel.step) produce();
-            } else if (capturing) {
-                if (!fresh) produce();
             } else {
                 owed += std::min(delta, 0.25);
                 for (int n = 0; owed >= step; ++n) {
@@ -1091,7 +1032,7 @@ int main(int argc, char** argv) {
             }
             panel.step = false;
             const double sincePresent = double(now - lastPresent) * 1e-9;
-            if (!capturing && (panel.paused ? sincePresent < step : !fresh)) {
+            if ((panel.paused ? sincePresent < step : !fresh)) {
                 const double wait = panel.paused ? step - sincePresent : step - owed;
                 SDL_DelayPrecise(static_cast<Uint64>(std::max(0.0, wait) * 1e9));
                 continue;
@@ -1192,14 +1133,6 @@ int main(int argc, char** argv) {
             }
             lastPresent = shown;
 
-            if (capturing) {
-                if (captureAll || captureAt.count(logicFrames)) {
-                    char name[32];
-                    std::snprintf(name, sizeof name, "boot-%03llu", static_cast<unsigned long long>(logicFrames));
-                    shoot(name);
-                }
-                if (logicFrames >= 246 + (captureAll ? 40 : 0)) running = false;
-            }
             if (panel.skipOpening && chain && bootOpening && (chain->phase() == app::BootPhase::Opening || chain->phase() == app::BootPhase::Gap)) {
                 panel.skipOpening = false;
                 bootOpening = nullptr;
@@ -1231,7 +1164,7 @@ int main(int argc, char** argv) {
             ImGui::DestroyContext();
         }
         if (options.soak > 0)
-            std::printf("%s: %.1f s, %llu frames presented, %llu logic frames, %u validation errors\n", options.smoke ? "smoke" : "soak", options.soak,
+            std::printf("soak: %.1f s, %llu frames presented, %llu logic frames, %u validation errors\n", options.soak,
                         static_cast<unsigned long long>(presented), static_cast<unsigned long long>(logicFrames), device.validationErrors());
         if (options.soak > 0)
             std::printf("display %.2f Hz; %llu present intervals, mean %.3f ms (step %.3f ms), %llu off by more than 2 ms, worst off by %.3f ms\n", refreshRate(),

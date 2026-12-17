@@ -45,7 +45,6 @@ public:
     void setTexture(scene::TextureSet set, int32_t number, uint32_t width, uint32_t height, std::span<const uint8_t> rgba);
     // The opening's textures:
     // tex<number>-<width>x<height>.png, RGBA8 with TEXA's alpha, drawn by frames of scene::TextureSet::Opening.
-    void loadOpeningTextures(const std::filesystem::path& directory);
     // The ten clock textures as PNG files, texture n at its 640 x 224 address.
     void loadClockTextures(const std::filesystem::path& directory);
     // The glyph cache layouts (scene::kGlyphTexture + n) a frame's text samples; made again only when their cells change.

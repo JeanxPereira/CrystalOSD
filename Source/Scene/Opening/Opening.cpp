@@ -33,7 +33,7 @@ Opening::Opening(const BootOptions& options, std::shared_ptr<const ProgramImage>
     : m_options(options),
       m_timeline(options, Timeline::initialState(1)),
       m_towers(options.history.value_or(History{}), *program),
-      m_lights(options.lightsPhase.value_or(drawnPhase())),
+      m_lights(drawnPhase()),
       m_cubes(*program) {
     m_randCalls = kSetUpRandCalls;
     m_step = m_timeline.step(options.disc.first);
