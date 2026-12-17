@@ -3,7 +3,7 @@
 
 #include "Scene/Clock/ClockState.hpp"
 #include "Scene/Clock/FrameHead.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Cold/ColdData.hpp"
 
 namespace scene {
 
@@ -17,6 +17,6 @@ struct ColdCameraOut {
     int32_t field = 0;
 };
 
-ColdCameraOut coldCamera(const ProgramImage& program, bool pal, uint32_t screenWidth, uint32_t screenHeight, uint32_t evenOddField);
+ColdCameraOut coldCamera(const cold::CameraData& data, bool pal, uint32_t screenWidth, uint32_t screenHeight, uint32_t evenOddField);
 
 }

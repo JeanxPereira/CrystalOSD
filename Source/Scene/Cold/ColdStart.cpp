@@ -10,54 +10,11 @@
 #include "Scene/Cold/ColdRamps.hpp"
 #include "Scene/Cold/ColdState.hpp"
 #include "Scene/Cold/ColdTime.hpp"
-#include "Scene/Program/ElfRecords.hpp"
 
 namespace scene {
 
 namespace {
 
-constexpr uint32_t kScaleTarget = 0x370294;
-constexpr uint32_t kScaleFactor = 0x36FC10;
-constexpr uint32_t kPosition = 0x2B2190;
-constexpr uint32_t kDirection = 0x2B21A0;
-constexpr uint32_t kUp = 0x2B21B0;
-constexpr uint32_t kRotation = 0x2B21C0;
-constexpr uint32_t kZmax = 0x36FB8C;
-constexpr uint32_t kCameraFactor = 0x36FB90;
-constexpr uint32_t kGreys = 0x370AA8;
-constexpr uint32_t kRingRecord = 0x2B5F70;
-constexpr uint32_t kTint = 0x2B21E0;
-constexpr uint32_t kBlur = 0x2B6120;
-constexpr uint32_t kCopy = 0x2B6060;
-constexpr uint32_t kBars = 0x2B2220;
-constexpr uint32_t kColumn = 0x2B2500;
-constexpr uint32_t kTemplate = 0x2B5490;
-constexpr uint32_t kClearColour = 0x2B21D0;
-constexpr uint32_t kTube = 0x36FC14;
-constexpr uint32_t kOrbConstants = 0x36FBDC;
-constexpr uint32_t kOrbColour = 0x2B5670;
-constexpr uint32_t kOrbColours = 0x2B5680;
-constexpr uint32_t kDialogClosing = 0x2B46B8;
-constexpr uint32_t kFirstRun = 0x2B46D0;
-constexpr uint32_t kPanel7 = 0x2B2E00;
-constexpr uint32_t kPanel8On = 0x370140;
-constexpr uint32_t kVersionRecord = 0x2B2FE8, kBrowserVersion = 0x370680;
-constexpr uint32_t kPanel8 = 0x37013C;
-constexpr uint32_t kEntryActive = 0x3702C8;
-constexpr uint32_t kListConstants = 0x36FC00;
-constexpr uint32_t kAdjustFields = 0x2B2580;
-constexpr uint32_t kConfigGate = 0x370300;
-constexpr uint32_t kListFade = 0x37029C;
-constexpr uint32_t kCubeList = 0x3702A8;
-constexpr uint32_t kCubeColours = 0x2B5750;
-constexpr uint32_t kCubeRecord = 0x2B5AF0;
-constexpr uint32_t kCubeConstants = 0x36FBE8;
-constexpr uint32_t kCentreFactors = 0x36FC50;
-constexpr uint32_t kLayerClear = 0x2B5CC0;
-constexpr uint32_t kAddRecord = 0x2B5FE0;
-constexpr uint32_t kHalfRecord = 0x2B6020;
-constexpr uint32_t kChainRecord = 0x2B60E0;
-constexpr uint32_t kZmaxScreen = 0x36FC0C;
 constexpr int32_t kHandoffCode = 0x64;
 constexpr float kScreenDistance = 512.0f;
 constexpr float kScreenCentre = 2048.0f;
@@ -65,23 +22,20 @@ constexpr float kScreenMinZ = 1.0f;
 constexpr float kScreenNear = 1.0f;
 constexpr float kScreenFar = 65536.0f;
 
-TubeConstants tubeAt(const ProgramImage& p, uint32_t a) {
-    return {p.single(a), p.single(a + 4), p.single(a + 8), p.single(a + 12), p.single(a + 16), p.single(a + 20), p.single(a + 24), p.single(a + 28)};
-}
-
 }
 
 // HDD OSD 1.10U 0x225DB0 module_clock_init_resources and the thread set-up, in the order of its calls
 ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     const RoundTowardZero truncating;
     const ProgramImage& p = *assets.program;
-    const ColdCameraOut camera = coldCamera(p, in.pal, in.screenWidth, in.screenHeight, in.field);
-    const ColdTimeOut time = coldTime(p, in.rtc, in.timeZone, in.summerTime, in.pal);
+    const cold::ColdData& d = *assets.data;
+    const ColdCameraOut camera = coldCamera(d.camera, in.pal, in.screenWidth, in.screenHeight, in.field);
+    const ColdTimeOut time = coldTime(d.time, in.rtc, in.timeZone, in.summerTime, in.pal);
     const ColdLengths lengths = coldLengths(in.pal);
     const ColdSettingsWords words = coldSettingsWords(p, in);
     const int32_t videoMode = in.pal ? 2 : 1;
     const ColdConfigOut config = coldConfig(p, words, videoMode, lengths, time);
-    const ColdStateOut state = coldState(p, lengths, time.time, in.randState);
+    const ColdStateOut state = coldState(d.state, lengths, time.time, in.randState);
 
     ColdStartOut out;
     ClockInputs& c = out.clock;
@@ -95,8 +49,8 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     s.cycleTables = state.cycleTables;
     s.logicConstants = state.logicConstants;
     s.scene = {camera.scale, camera.leaving ? 1 : 0, camera.field};
-    s.scaleTarget = p.single(kScaleTarget);
-    s.scaleFactor = p.single(kScaleFactor);
+    s.scaleTarget = d.start.scaleTarget;
+    s.scaleFactor = d.start.scaleFactor;
     s.timeFilled = time.timeFilled ? 1 : 0;
     s.spin = 0;
     s.mode = camera.mode;
@@ -108,40 +62,40 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     s.tail = lengths.tail;
     s.counter = 0;
     s.proportions = camera.proportions;
-    s.position = vec4At(p, kPosition);
-    s.direction = vec4At(p, kDirection);
-    s.up = vec4At(p, kUp);
-    s.rotation = vec4At(p, kRotation);
+    s.position = d.start.position;
+    s.direction = d.start.direction;
+    s.up = d.start.up;
+    s.rotation = d.start.rotation;
     s.cameraOffset = camera.cameraOffset;
-    s.zmax = p.single(kZmax);
-    s.cameraFactor = p.single(kCameraFactor);
+    s.zmax = d.start.zmax;
+    s.cameraFactor = d.start.cameraFactor;
 
     HeadState& h = c.head;
     h.greyRamp = lengths.grey;
-    for (uint32_t i = 0; i < 3; ++i) h.greys[i] = p.integer(kGreys + 4 * i);
+    h.greys = d.start.greys;
     h.vignetteRamp = lengths.vignette;
-    h.ring = {p.integer(kRingRecord), p.integer(kRingRecord + 4), p.integer(kRingRecord + 8), p.integer(kRingRecord + 12), p.integer(kRingRecord + 16), p.integer(kRingRecord + 20)};
-    h.tint = rectAt(p, kTint);
-    h.blur = rectAt(p, kBlur);
-    h.copy = rectAt(p, kCopy);
+    h.ring = d.start.ring;
+    h.tint = d.start.tint;
+    h.blur = d.start.blur;
+    h.copy = d.start.copy;
     h.fade = camera.fade;
-    h.bars = rectAt(p, kBars);
-    h.column = rectAt(p, kColumn);
+    h.bars = d.start.bars;
+    h.column = d.start.column;
 
-    c.rodTemplate = rodRecordAt(p, kTemplate);
+    c.rodTemplate = d.start.rodTemplate;
     c.orbs.rings = state.rings;
     c.orbs.spriteFade = state.spriteFade;
     c.mesh = assets.mesh;
-    c.constants.clearColour = colourAt(p, kClearColour);
+    c.constants.clearColour = d.start.clearColour;
     c.constants.firstDisplayClear = {0, 0, 0, 0};
-    c.constants.tube = tubeAt(p, kTube);
-    c.constants.minuteFactor = p.single(kOrbConstants);
-    c.constants.fractionEasing = p.single(kOrbConstants + 4);
-    c.constants.orbColour = colourAt(p, kOrbColour);
+    c.constants.tube = d.start.tube;
+    c.constants.minuteFactor = d.start.orbConstants[0];
+    c.constants.fractionEasing = d.start.orbConstants[1];
+    c.constants.orbColour = d.start.orbColour;
     c.constants.hasEntryData = true;
     c.constants.wide = in.wide ? 1 : 0;
     c.constants.orbRandom = state.orbRandom;
-    for (uint32_t k = 0; k < kOrbCount; ++k) c.constants.orbColours[k] = colourAt(p, kOrbColours + 16 * k);
+    c.constants.orbColours = d.start.orbColours;
     c.constants.width = static_cast<int32_t>(in.screenWidth);
     c.constants.height = static_cast<int32_t>(in.screenHeight);
 
@@ -150,14 +104,14 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     ramps.config = lengths.config;
     ramps.mainMenu = lengths.mainMenu;
     ramps.version = lengths.version;
-    ramps.dialogClosing = rampAt(p, kDialogClosing);
-    ramps.firstRun = rampAt(p, kFirstRun);
+    ramps.dialogClosing = d.start.dialogClosing;
+    ramps.firstRun = d.start.firstRun;
     ramps.dialog = rampSet({}, lengths.tail);
     ramps.lead = lengths.menuShort;
     ramps.body = lengths.body;
-    ramps.panel7 = p.integer(kPanel7);
-    ramps.panel8On = p.integer(kPanel8On);
-    ramps.panel8 = p.integer(kPanel8);
+    ramps.panel7 = d.start.panel7;
+    ramps.panel8On = d.start.panel8On;
+    ramps.panel8 = d.start.panel8;
     ramps.adjustRow = 0;
     c.text.settings = {config.items[13], config.items[14], config.param, videoMode};
 
@@ -176,36 +130,36 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     m.entries = config.entries;
     m.mainMenu = config.menu;
     m.versionRamp = lengths.version;
-    m.version.title = p.integer(kVersionRecord);
-    m.version.count = p.integer(kVersionRecord + 8);
-    m.version.shown = p.integer(kVersionRecord + 12);
-    m.versionList = {{0x62, "Unknown", 1, 0}, {0x5a, p.string(kBrowserVersion), 0, 3}, {0x66, "1.30", 0, 5}};
-    m.dialogRamp = rampAt(p, kDialogClosing);
-    m.firstRunRamp = rampAt(p, kFirstRun);
+    m.version.title = d.start.versionRecord.title;
+    m.version.count = d.start.versionRecord.count;
+    m.version.shown = d.start.versionRecord.shown;
+    m.versionList = {{0x62, "Unknown", 1, 0}, {0x5a, d.start.browserVersion, 0, 3}, {0x66, "1.30", 0, 5}};
+    m.dialogRamp = d.start.dialogClosing;
+    m.firstRunRamp = d.start.firstRun;
     m.pagePointers = config.pages;
-    m.entryActive = p.integer(kEntryActive);
+    m.entryActive = d.start.entryActive;
     m.menuLengths = {lengths.menuShort, lengths.menuLong, lengths.one};
-    m.listConstants = {p.single(kListConstants), p.single(kListConstants + 4), p.single(kListConstants + 8), p.single(kListConstants + 12)};
+    m.listConstants = {d.start.listConstants[0], d.start.listConstants[1], d.start.listConstants[2], d.start.listConstants[3]};
     m.screenCode = screenCode;
-    for (uint32_t i = 0; i < 6; ++i) m.adjustFields[i] = {p.integer(kAdjustFields + 12 * i), p.integer(kAdjustFields + 12 * i + 4), p.integer(kAdjustFields + 12 * i + 8)};
-    m.configGate = p.integer(kConfigGate);
-    m.listFade = {p.integer(kListFade), p.integer(kListFade + 4), p.integer(kListFade + 8)};
+    for (uint32_t i = 0; i < 6; ++i) m.adjustFields[i] = {d.start.adjustFields[i].item, d.start.adjustFields[i].lowest, d.start.adjustFields[i].highest};
+    m.configGate = d.start.configGate;
+    m.listFade = {d.start.listFade[0], d.start.listFade[1], d.start.listFade[2]};
     m.body = lengths.body;
     m.videoMode = videoMode;
 
     CubeState& cube = menus.cubes;
     cube.ramp = lengths.cube;
-    cube.list = {p.single(kCubeList), p.integer(kCubeList + 4), p.integer(kCubeList + 8), p.integer(kCubeList + 12), p.integer(kCubeList + 16), p.integer(kCubeList + 20)};
-    cube.colours = {colourAt(p, kCubeColours), colourAt(p, kCubeColours + 16), colourAt(p, kCubeColours + 32)};
-    cube.record = rodRecordAt(p, kCubeRecord);
-    for (uint32_t i = 0; i < 6; ++i) cube.constants[i] = p.single(kCubeConstants + 4 * i);
-    cube.centreFactors = {p.single(kCentreFactors), p.single(kCentreFactors + 4)};
+    cube.list = {d.start.cubeList.pulse, d.start.cubeList.words[0], d.start.cubeList.words[1], d.start.cubeList.words[2], d.start.cubeList.words[3], d.start.cubeList.words[4]};
+    cube.colours = {d.start.cubeColours[0], d.start.cubeColours[1], d.start.cubeColours[2]};
+    cube.record = d.start.cubeRecord;
+    cube.constants = d.start.cubeConstants;
+    cube.centreFactors = {d.start.centreFactors[0], d.start.centreFactors[1]};
     cube.view = Matrix::identity();
-    cube.screen = Matrix::viewScreen(kScreenDistance, camera.proportions.ax, camera.proportions.ay, kScreenCentre, kScreenCentre, kScreenMinZ, p.single(kZmaxScreen), kScreenNear, kScreenFar);
-    cube.layerClear = colourAt(p, kLayerClear);
-    cube.added = rectAt(p, kAddRecord);
-    cube.half = rectAt(p, kHalfRecord);
-    cube.chain = rectAt(p, kChainRecord);
+    cube.screen = Matrix::viewScreen(kScreenDistance, camera.proportions.ax, camera.proportions.ay, kScreenCentre, kScreenCentre, kScreenMinZ, d.start.zmaxScreen, kScreenNear, kScreenFar);
+    cube.layerClear = d.start.layerClear;
+    cube.added = d.start.added;
+    cube.half = d.start.half;
+    cube.chain = d.start.chain;
     menus.cubeMesh = assets.cubeMesh;
     menus.items = config.items;
     c.menus = std::move(menus);

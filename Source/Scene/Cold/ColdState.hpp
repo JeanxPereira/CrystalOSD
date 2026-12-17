@@ -5,7 +5,7 @@
 #include "Scene/Clock/ClockState.hpp"
 #include "Scene/Cold/ColdRamps.hpp"
 #include "Scene/Clock/Orbs.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Cold/ColdData.hpp"
 
 namespace scene {
 
@@ -26,6 +26,6 @@ struct ColdStateOut {
 std::array<int32_t, kOrbCount> randAngles(uint32_t& state);
 uint32_t advanceRand(uint32_t state, uint32_t calls);
 
-ColdStateOut coldState(const ProgramImage& program, const ColdLengths& lengths, const ClockTime& time, uint32_t randState);
+ColdStateOut coldState(const cold::StateData& data, const ColdLengths& lengths, const ClockTime& time, uint32_t randState);
 
 }

@@ -6,26 +6,7 @@ namespace scene {
 
 namespace {
 
-constexpr uint32_t kState = 0x404F70;
-constexpr uint32_t kEased = 0x370A98;
-constexpr uint32_t kAppearance = 0x2B5640;
-constexpr uint32_t kColours = 0x2B5600;
-constexpr uint32_t kCounters = 0x370268;
-constexpr uint32_t kTables = 0x2B5570;
-constexpr uint32_t kConstants = 0x36FBCC;
-constexpr uint32_t kColourOthers = 0x2B5650;
-constexpr uint32_t kColourCurrent = 0x2B5660;
-constexpr uint32_t kRodStride = 0x30;
-constexpr uint32_t kAccent = 0x250;
-constexpr uint32_t kFourth = 0x260;
-constexpr uint32_t kProgressTarget = 0x270;
-constexpr uint32_t kAccentFrame = 0x280;
-constexpr uint32_t kCurrentTarget = 0x290;
 constexpr int32_t kRods = 12;
-
-Colour colourAt(const ProgramImage& program, uint32_t address) {
-    return {program.integer(address), program.integer(address + 4), program.integer(address + 8), program.integer(address + 12)};
-}
 
 }
 
@@ -43,29 +24,24 @@ std::array<int32_t, kOrbCount> randAngles(uint32_t& state) {
     return out;
 }
 
-ColdStateOut coldState(const ProgramImage& program, const ColdLengths& lengths, const ClockTime& time, uint32_t randState) {
+ColdStateOut coldState(const cold::StateData& data, const ColdLengths& lengths, const ClockTime& time, uint32_t randState) {
     ClockState clock;
     clock.time = time;
-    clock.logicConstants = {program.single(kConstants), program.single(kConstants + 4), program.single(kConstants + 8)};
-    for (uint32_t i = 0; i < 6; ++i) clock.cycleTables.base[i] = colourAt(program, kTables + 16 * i);
-    for (uint32_t i = 0; i < 3; ++i) clock.cycleTables.accent[i] = colourAt(program, kTables + 0x60 + 16 * i);
-    clock.colours = {colourAt(program, kColours), colourAt(program, kColours + 0x10), colourAt(program, kColours + 0x20), colourAt(program, kColours + 0x30)};
-    clock.cycleCounters = {{program.integer(kCounters), program.integer(kCounters + 4)}, {program.integer(kCounters + 8), program.integer(kCounters + 12)}, program.integer(kCounters + 16)};
-    clock.eased.progress = program.single(kEased + 4);
-    clock.eased.fraction = program.single(kEased + 8);
-    for (int32_t i = 0; i < kRods; ++i) {
-        const uint32_t at = kState + 0x10 + kRodStride * static_cast<uint32_t>(i);
-        clock.state.rods[i] = {program.single(at), program.single(at + 4), colourAt(program, at + 0x10), colourAt(program, at + 0x20)};
-    }
-    clock.state.accent = colourAt(program, kState + kAccent);
-    clock.state.fourth = colourAt(program, kState + kFourth);
-    clock.state.progressTarget = program.single(kState + kProgressTarget);
-    clock.state.accentFrame = colourAt(program, kState + kAccentFrame);
-    clock.state.currentTarget = colourAt(program, kState + kCurrentTarget);
-    clock.appearance = {lengths.one, program.integer(kAppearance + 4), program.integer(kAppearance + 8), program.integer(kAppearance + 12)};
+    clock.logicConstants = {data.logicConstants[0], data.logicConstants[1], data.logicConstants[2]};
+    clock.cycleTables.base = data.cycleBase;
+    clock.cycleTables.accent = data.cycleAccent;
+    clock.colours = {data.colours[0], data.colours[1], data.colours[2], data.colours[3]};
+    clock.cycleCounters = {{data.counters[0], data.counters[1]}, {data.counters[2], data.counters[3]}, data.counters[4]};
+    clock.eased.progress = data.easedProgress;
+    clock.eased.fraction = data.easedFraction;
+    clock.state.rods = data.rods;
+    clock.state.progressTarget = data.progressTarget;
+    clock.state.accentFrame = data.accentFrame;
+    clock.state.currentTarget = data.currentTarget;
+    clock.appearance = {lengths.one, data.appearance[0], data.appearance[1], data.appearance[2]};
 
-    clock.state.accent = colourAt(program, kColourCurrent);
-    clock.state.fourth = colourAt(program, kColourCurrent);
+    clock.state.accent = data.colourCurrent;
+    clock.state.fourth = data.colourCurrent;
     const float hours = ClockLogic::hours(time), seconds = ClockLogic::seconds(time);
     const int32_t current = toInt(hours) % kRods;
     const uint32_t turn = (static_cast<uint32_t>(current) << 16) / kRods;
@@ -81,7 +57,7 @@ ColdStateOut coldState(const ProgramImage& program, const ColdLengths& lengths, 
     for (int32_t i = 0; i < kRods; ++i) {
         clock.state.rods[i].appearance = 0;
         clock.state.rods[i].progress = 0;
-        clock.state.rods[i].base = colourAt(program, i == current ? kColourCurrent : kColourOthers);
+        clock.state.rods[i].base = i == current ? data.colourCurrent : data.colourOthers;
     }
 
     ColdStateOut out;

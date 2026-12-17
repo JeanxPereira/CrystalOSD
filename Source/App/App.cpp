@@ -138,7 +138,7 @@ void App::createColdAssets() {
     m_programData = scene::loadProgramData(*m_program);
     if (!m_assets.fontFile.empty()) m_font = std::make_shared<const scene::Font>(std::move(m_assets.fontFile));
     else std::printf("no FNTOSD: the clock runs without text\n");
-    m_coldAssets = scene::ColdAssets{m_program, m_font, m_assets.meshAsset ? rodMeshOf(*m_assets.meshAsset) : scene::loadRodMesh(m_options.mesh), cubeMesh};
+    m_coldAssets = scene::ColdAssets{m_program, std::shared_ptr<const scene::cold::ColdData>(m_programData, &m_programData->cold), m_font, m_assets.meshAsset ? rodMeshOf(*m_assets.meshAsset) : scene::loadRodMesh(m_options.mesh), cubeMesh};
 }
 
 void App::initImGui() {

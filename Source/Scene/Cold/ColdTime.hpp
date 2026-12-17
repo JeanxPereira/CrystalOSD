@@ -3,7 +3,7 @@
 
 #include "Scene/Clock/ClockState.hpp"
 #include "Scene/Cold/ColdTypes.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Cold/ColdData.hpp"
 
 namespace scene {
 
@@ -15,6 +15,6 @@ struct ColdTimeOut {
     float framePeriod = 0;
 };
 
-ColdTimeOut coldTime(const ProgramImage& program, const RtcTime& rtc, int timeZone, bool summer, bool pal);
+ColdTimeOut coldTime(const cold::TimeData& data, const RtcTime& rtc, int timeZone, bool summer, bool pal);
 
 }
