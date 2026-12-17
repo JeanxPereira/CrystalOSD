@@ -60,13 +60,6 @@ public:
     // (width / height of the shown picture) with black around it.
     void present(VkCommandBuffer cmd, VkImage image, VkExtent2D extent, scene::TargetName shown, float aspect);
 
-    // The largest alpha byte a pass writes (its As): 0x80 with edge smoothing, else the vertex alpha times, when
-    // textured, the texture's largest alpha / 128 or the source target's bound / 128 (0x7f when colour only).
-    // Each target's bound is the largest alpha drawn into it since configure().
-    uint32_t writtenAlpha(const scene::Pass& pass, scene::TextureSet set = scene::TextureSet::Clock) const;
-    // The largest blend factor of a pass, in bytes: 0 when opaque, the constant for the fixed modes, the target's
-    // bound for AddDestinationAlpha, else As.
-    uint32_t blendAlpha(const scene::Pass& pass, scene::TextureSet set = scene::TextureSet::Clock) const;
 
 private:
     struct Image {

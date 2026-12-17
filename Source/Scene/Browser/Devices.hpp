@@ -140,9 +140,6 @@ public:
     void setDetailHintPhase(float phase) { m_detail.setHintPhase(phase); }
     int32_t cardSlot() const { return m_cardSlot; }
     const SaveRecord* selectedSave() const;
-    int32_t saveCursor() const { return m_saveCursor; }
-    int32_t saveFirst() const { return m_first; }
-    bool saveFocus() const { return m_flare.mode() != kFlareGrid; }
     std::optional<RightSaveTitle> saveTitle() const;
     void drawText(Text& text, Frame& frame, int32_t width) const;
     void setFlare(const FlareConstants& constants, const Mat4& viewProjection);

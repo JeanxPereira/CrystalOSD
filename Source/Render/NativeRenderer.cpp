@@ -573,19 +573,6 @@ uint32_t NativeRenderer::writtenAlphaWith(const scene::Pass& pass, scene::Textur
     return vertex;
 }
 
-uint32_t NativeRenderer::writtenAlpha(const scene::Pass& pass, scene::TextureSet set) const { return writtenAlphaWith(pass, set, m_alphaBound); }
-
-uint32_t NativeRenderer::blendAlpha(const scene::Pass& pass, scene::TextureSet set) const {
-    switch (pass.material.blend) {
-    case scene::BlendOp::Opaque: return 0;
-    case scene::BlendOp::FixedOver:
-    case scene::BlendOp::FixedAdd:
-    case scene::BlendOp::SubtractFixed: return pass.material.blendConstant;
-    case scene::BlendOp::AddDestinationAlpha: return m_alphaBound[static_cast<size_t>(pass.target)];
-    default: return writtenAlpha(pass, set);
-    }
-}
-
 // Targets store alpha / 128 in UNORM, so a byte above 0x80 would saturate. The frame's passes are walked first:
 // each target's bound grows with what is written to it, and in Debug a frame that would write or multiply by more
 // than 0x80 is refused before anything is recorded.
