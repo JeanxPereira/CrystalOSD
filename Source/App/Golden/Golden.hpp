@@ -32,7 +32,7 @@ private:
     std::ofstream m_out;
 };
 
-enum class GoldenCompare { All, Pixels, Sound };
+enum class GoldenCompare { All, Pixels, Pictures };
 
 class GoldenChecker {
 public:

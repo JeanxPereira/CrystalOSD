@@ -21,7 +21,7 @@ void App::runGolden() {
     std::optional<GoldenChecker> checker;
     const bool pictures = !m_options.goldenPictures.empty();
     if (m_options.golden == "record") writer.emplace(m_options.goldenFile);
-    else checker.emplace(m_options.goldenFile, pictures ? GoldenCompare::Sound : m_options.goldenCompare);
+    else checker.emplace(m_options.goldenFile, pictures ? GoldenCompare::Pictures : m_options.goldenCompare);
     std::optional<PictureWriter> pictureWriter;
     std::optional<PictureReader> pictureReader;
     if (pictures && writer) pictureWriter.emplace(m_options.goldenPictures, m_renderer->output().width, m_renderer->output().height);

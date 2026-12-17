@@ -104,8 +104,8 @@ bool GoldenChecker::check(const GoldenLine& line) {
     const GoldenLine& want = m_lines[m_compared];
     std::string what;
     if (m_compare == GoldenCompare::All && want.scene != line.scene) what += " scene";
-    if (m_compare != GoldenCompare::Sound && want.pixels != line.pixels) what += " pixels";
-    if (want.sound != line.sound) what += " sound";
+    if (m_compare != GoldenCompare::Pictures && want.pixels != line.pixels) what += " pixels";
+    if (m_compare != GoldenCompare::Pictures && want.sound != line.sound) what += " sound";
     if (want.frame != line.frame) what += " frame-number";
     if (!what.empty()) {
         m_report = "frame " + std::to_string(line.frame) + " (" + line.screen + "): differs in" + what + "\n  golden " + formatLine(want) + "\n  now    " + formatLine(line);
