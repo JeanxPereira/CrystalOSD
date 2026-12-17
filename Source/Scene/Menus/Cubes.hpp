@@ -16,7 +16,8 @@ enum class CubeSend { RefractedFar, GrainOffsetFar, GrainPlainFar, EdgeColour, D
 
 struct CubeDraw {
     CubeSend send = CubeSend::RefractedFar;
-    std::vector<RodFaceDraw> faces;
+    std::optional<MeshDraw> mesh;
+    bool edge = false;
     std::optional<RectDraw> rectangle;
     Colour clear{};
 };
@@ -27,13 +28,8 @@ struct CubeFrameInputs {
 
 class Cubes {
 public:
-    explicit Cubes(RodMesh mesh);
-
     std::vector<CubeDraw> frame(CubeState& cubes, HeadState& head, const ClockState& clock, const CubeFrameInputs& in);
     void draw(DrawList& out, CubeState& cubes, HeadState& head, const ClockState& clock, const CubeFrameInputs& in);
-
-private:
-    RodMesh m_mesh;
 };
 
 }

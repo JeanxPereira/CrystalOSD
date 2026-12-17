@@ -61,6 +61,8 @@ uint64_t hashFrame(const scene::Frame& f) {
             x.value(std::bit_cast<uint32_t>(v.u)); x.value(std::bit_cast<uint32_t>(v.v)); x.value(std::bit_cast<uint32_t>(v.q));
             x.value(v.r); x.value(v.g); x.value(v.b); x.value(v.a);
         }
+        x.value(p.mesh.has_value());
+        if (p.mesh) x.value(*p.mesh);
     }
     return x.h;
 }

@@ -184,6 +184,7 @@ NativeRenderer::NativeRenderer(Device& device, const std::filesystem::path& shad
         return m;
     };
     m_vertex = module("Native.vert.spv");
+    m_meshVertex = module("Mesh.vert.spv");
     m_fragment = module("Native.frag.spv");
 
     VkDescriptorSetLayoutBinding binding{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
@@ -192,10 +193,16 @@ NativeRenderer::NativeRenderer(Device& device, const std::filesystem::path& shad
     set.bindingCount = 1;
     set.pBindings = &binding;
     check(vkCreateDescriptorSetLayout(d, &set, nullptr, &m_setLayout), "set layout");
+    const VkDescriptorSetLayoutBinding meshBindings[2] = {{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr}, {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr}};
+    VkDescriptorSetLayoutCreateInfo meshSet{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    meshSet.bindingCount = 2;
+    meshSet.pBindings = meshBindings;
+    check(vkCreateDescriptorSetLayout(d, &meshSet, nullptr, &m_meshSetLayout), "mesh set layout");
+    const VkDescriptorSetLayout setLayouts[2] = {m_setLayout, m_meshSetLayout};
     VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PushState)};
     VkPipelineLayoutCreateInfo layout{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
-    layout.setLayoutCount = 1;
-    layout.pSetLayouts = &m_setLayout;
+    layout.setLayoutCount = 2;
+    layout.pSetLayouts = setLayouts;
     layout.pushConstantRangeCount = 1;
     layout.pPushConstantRanges = &push;
     check(vkCreatePipelineLayout(d, &layout, nullptr, &m_layout), "pipeline layout");
@@ -219,6 +226,24 @@ NativeRenderer::NativeRenderer(Device& device, const std::filesystem::path& shad
     alloc.commandBufferCount = 1;
     check(vkAllocateCommandBuffers(d, &alloc, &m_commands), "command buffer");
 
+    const VkDescriptorPoolSize poolSize{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, static_cast<uint32_t>(2 * m_meshSets.size())};
+    VkDescriptorPoolCreateInfo meshPool{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+    meshPool.maxSets = static_cast<uint32_t>(m_meshSets.size());
+    meshPool.poolSizeCount = 1;
+    meshPool.pPoolSizes = &poolSize;
+    check(vkCreateDescriptorPool(d, &meshPool, nullptr, &m_meshPool), "mesh descriptor pool");
+    const std::array<VkDescriptorSetLayout, 3> meshLayouts{m_meshSetLayout, m_meshSetLayout, m_meshSetLayout};
+    VkDescriptorSetAllocateInfo meshAlloc{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    meshAlloc.descriptorPool = m_meshPool;
+    meshAlloc.descriptorSetCount = static_cast<uint32_t>(m_meshSets.size());
+    meshAlloc.pSetLayouts = meshLayouts.data();
+    check(vkAllocateDescriptorSets(d, &meshAlloc, m_meshSets.data()), "mesh descriptor sets");
+    for (Buffer& b : m_drawBuffers) b = createBuffer(kMeshDraws * sizeof(scene::MeshDraw), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    m_meshBuffer = createBuffer(256, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    std::memset(m_meshBuffer.mapped, 0, 256);
+    check(vmaFlushAllocation(m_device.allocator(), m_meshBuffer.allocation, 0, VK_WHOLE_SIZE), "flush");
+    writeMeshSets();
+
     m_blank = createImage(1, 1, kColourFormat, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     submit([&](VkCommandBuffer cmd) {
         transition(cmd, m_blank, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
@@ -234,6 +259,9 @@ NativeRenderer::~NativeRenderer() {
     vkDeviceWaitIdle(d);
     destroyTargets();
     for (Buffer& b : m_vertices) destroyBuffer(b);
+    for (Buffer& b : m_drawBuffers) destroyBuffer(b);
+    destroyBuffer(m_meshBuffer);
+    vkDestroyDescriptorPool(d, m_meshPool, nullptr);
     for (auto& [key, t] : m_textures) destroyImage(t.image);
     destroyImage(m_blank);
     for (auto& [key, p] : m_pipelines) vkDestroyPipeline(d, p, nullptr);
@@ -241,7 +269,9 @@ NativeRenderer::~NativeRenderer() {
     vkDestroyCommandPool(d, m_pool, nullptr);
     vkDestroyPipelineLayout(d, m_layout, nullptr);
     vkDestroyDescriptorSetLayout(d, m_setLayout, nullptr);
+    vkDestroyDescriptorSetLayout(d, m_meshSetLayout, nullptr);
     vkDestroyShaderModule(d, m_vertex, nullptr);
+    vkDestroyShaderModule(d, m_meshVertex, nullptr);
     vkDestroyShaderModule(d, m_fragment, nullptr);
 }
 
@@ -361,6 +391,52 @@ void NativeRenderer::setTexture(scene::TextureSet set, int32_t number, uint32_t 
     m_textures.emplace(key, texture);
 }
 
+void NativeRenderer::writeMeshSets() {
+    for (size_t i = 0; i < m_meshSets.size(); ++i) {
+        const VkDescriptorBufferInfo infos[2] = {{m_drawBuffers[i].buffer, 0, VK_WHOLE_SIZE}, {m_meshBuffer.buffer, 0, VK_WHOLE_SIZE}};
+        VkWriteDescriptorSet writes[2]{};
+        for (uint32_t binding = 0; binding < 2; ++binding) {
+            writes[binding] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[binding].dstSet = m_meshSets[i];
+            writes[binding].dstBinding = binding;
+            writes[binding].descriptorCount = 1;
+            writes[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            writes[binding].pBufferInfo = &infos[binding];
+        }
+        vkUpdateDescriptorSets(m_device.device(), 2, writes, 0, nullptr);
+    }
+}
+
+// Each face as nine vectors: its four positions, its four texture coordinates and its normal.
+void NativeRenderer::setMesh(scene::MeshId id, const scene::RodMesh& mesh) {
+    const size_t faces = std::min({mesh.normals.size(), mesh.positions.size() / 4, mesh.coordinates.size() / 4});
+    std::vector<float>& data = m_meshData[static_cast<size_t>(id)];
+    data.clear();
+    data.reserve(faces * 9 * 4);
+    for (size_t face = 0; face < faces; ++face) {
+        for (size_t k = 0; k < 4; ++k) data.insert(data.end(), mesh.positions[face * 4 + k].begin(), mesh.positions[face * 4 + k].end());
+        for (size_t k = 0; k < 4; ++k) data.insert(data.end(), mesh.coordinates[face * 4 + k].begin(), mesh.coordinates[face * 4 + k].end());
+        data.insert(data.end(), mesh.normals[face].begin(), mesh.normals[face].end());
+    }
+    m_meshFaces[static_cast<size_t>(id)] = static_cast<uint32_t>(faces);
+    size_t total = 0;
+    for (size_t i = 0; i < kMeshes; ++i) {
+        m_meshBase[i] = static_cast<uint32_t>(total / 4);
+        total += m_meshData[i].size();
+    }
+    vkDeviceWaitIdle(m_device.device());
+    destroyBuffer(m_meshBuffer);
+    m_meshBuffer = createBuffer(std::max<size_t>(total * sizeof(float), 256), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    std::memset(m_meshBuffer.mapped, 0, m_meshBuffer.size);
+    size_t at = 0;
+    for (const std::vector<float>& part : m_meshData) {
+        std::memcpy(static_cast<char*>(m_meshBuffer.mapped) + at * sizeof(float), part.data(), part.size() * sizeof(float));
+        at += part.size();
+    }
+    check(vmaFlushAllocation(m_device.allocator(), m_meshBuffer.allocation, 0, VK_WHOLE_SIZE), "flush");
+    writeMeshSets();
+}
+
 // 4-bit pictures through the block's colour table. The GS looks a texel's colour up
 // before it filters, so the table is applied here, once, and the pass samples the colours.
 void NativeRenderer::setGlyphCache(const scene::Font& font, const scene::Frame& frame) {
@@ -450,7 +526,7 @@ void NativeRenderer::ensureTargets(VkCommandBuffer cmd, const scene::Frame& fram
         }
     };
     for (const scene::Pass& pass : frame.passes) {
-        if (pass.vertices.empty()) continue;
+        if (pass.vertices.empty() && !pass.mesh) continue;
         ensure(pass.target);
         if (pass.material.source == scene::SourceKind::Target) ensure(pass.material.sourceTarget);
     }
@@ -460,11 +536,12 @@ VkPipeline NativeRenderer::pipeline(const scene::Pass& pass, scene::BlendOp blen
     const scene::Material& m = pass.material;
     // AA1 writes no depth on an edge pixel, and every pixel of an AA1 line is an edge pixel.
     const bool depthWrite = m.depthWrite && !(pass.topology == scene::PassTopology::Lines && pass.edgeSmoothing);
-    const PipelineKey key{static_cast<int>(blendOp), static_cast<int>(m.depthTest), depthWrite, m_output.samples};
+    const bool mesh = pass.mesh.has_value();
+    const PipelineKey key{static_cast<int>(blendOp), static_cast<int>(m.depthTest), depthWrite, m_output.samples, mesh};
     if (auto found = m_pipelines.find(key); found != m_pipelines.end()) return found->second;
 
     VkPipelineShaderStageCreateInfo stages[2]{};
-    stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, m_vertex, "main", nullptr};
+    stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, mesh ? m_meshVertex : m_vertex, "main", nullptr};
     stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT, m_fragment, "main", nullptr};
     const VkVertexInputBindingDescription binding{0, sizeof(GpuVertex), VK_VERTEX_INPUT_RATE_VERTEX};
     const VkVertexInputAttributeDescription attributes[3] = {
@@ -473,9 +550,9 @@ VkPipeline NativeRenderer::pipeline(const scene::Pass& pass, scene::BlendOp blen
         {2, 0, VK_FORMAT_R8G8B8A8_UINT, offsetof(GpuVertex, r)},
     };
     VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-    input.vertexBindingDescriptionCount = 1;
+    input.vertexBindingDescriptionCount = mesh ? 0 : 1;
     input.pVertexBindingDescriptions = &binding;
-    input.vertexAttributeDescriptionCount = 3;
+    input.vertexAttributeDescriptionCount = mesh ? 0 : 3;
     input.pVertexAttributeDescriptions = attributes;
     VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
     assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
@@ -565,6 +642,10 @@ uint32_t NativeRenderer::writtenAlphaWith(const scene::Pass& pass, scene::Textur
     const scene::Material& m = pass.material;
     uint32_t vertex = 0;
     for (const scene::Vertex& v : pass.vertices) vertex = std::max<uint32_t>(vertex, v.a);
+    if (pass.mesh) {
+        if (pass.mesh->emitter == static_cast<int32_t>(scene::MeshEmitter::Refracted)) return 0x80;
+        vertex = static_cast<uint32_t>(pass.mesh->a);
+    }
     if (m.source == scene::SourceKind::Texture) {
         const auto found = m_textures.find(textureKey(set, m.texture));
         return found == m_textures.end() ? vertex : vertex * found->second.largestAlpha / 128;
@@ -579,7 +660,7 @@ uint32_t NativeRenderer::writtenAlphaWith(const scene::Pass& pass, scene::Textur
 void NativeRenderer::checkAlpha(const scene::Frame& frame) {
     std::array<uint32_t, kTargets> bounds = m_alphaBound;
     for (const scene::Pass& pass : frame.passes) {
-        if (pass.vertices.empty()) continue;
+        if (pass.vertices.empty() && !pass.mesh) continue;
         if (pass.material.perPixelAlpha && pass.material.blend != scene::BlendOp::Opaque)
             throw std::logic_error("pass " + pass.name + ": per-pixel alpha with blending is not drawn (every opening pass that sets it has blending off)");
         const uint32_t written = writtenAlphaWith(pass, frame.textureSet, bounds);
@@ -607,26 +688,53 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
     ensureTargets(cmd, frame);
     std::vector<GpuVertex>& vertices = m_staging;
     std::vector<std::pair<uint32_t, uint32_t>>& ranges = m_ranges;
+    std::vector<int32_t>& meshIndex = m_meshIndex;
     vertices.clear();
     ranges.clear();
+    meshIndex.clear();
+    int32_t meshDraws = 0;
     for (const scene::Pass& pass : frame.passes) {
+        if (pass.mesh) {
+            const scene::MeshDraw& draw = *pass.mesh;
+            if (draw.mesh < 0 || static_cast<size_t>(draw.mesh) >= kMeshes || draw.faces < 0 || static_cast<uint32_t>(draw.faces) > m_meshFaces[static_cast<size_t>(draw.mesh)])
+                throw std::runtime_error("pass " + pass.name + ": a mesh draw of a mesh that is not registered or has fewer faces");
+            ranges.emplace_back(0, static_cast<uint32_t>(draw.faces) * 6);
+            meshIndex.push_back(meshDraws++);
+            continue;
+        }
         const size_t first = vertices.size();
         appendVertices(vertices, pass, frame.depthBits);
         ranges.emplace_back(static_cast<uint32_t>(first), static_cast<uint32_t>(vertices.size() - first));
+        meshIndex.push_back(-1);
     }
-    if (vertices.empty()) return;
+    if (vertices.empty() && meshDraws == 0) return;
+    if (static_cast<size_t>(meshDraws) > kMeshDraws) throw std::runtime_error("a frame with more mesh draws than the renderer holds");
 
-    Buffer& buffer = m_vertices[m_slot];
+    const uint32_t slot = m_slot;
     m_slot = (m_slot + 1) % m_vertices.size();
-    const VkDeviceSize bytes = vertices.size() * sizeof(GpuVertex);
-    if (buffer.size < bytes) {
-        destroyBuffer(buffer);
-        buffer = createBuffer(std::max<VkDeviceSize>(bytes * 2, 1 << 20), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    if (!vertices.empty()) {
+        Buffer& buffer = m_vertices[slot];
+        const VkDeviceSize bytes = vertices.size() * sizeof(GpuVertex);
+        if (buffer.size < bytes) {
+            destroyBuffer(buffer);
+            buffer = createBuffer(std::max<VkDeviceSize>(bytes * 2, 1 << 20), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        }
+        std::memcpy(buffer.mapped, vertices.data(), bytes);
+        check(vmaFlushAllocation(m_device.allocator(), buffer.allocation, 0, VK_WHOLE_SIZE), "flush");
+        const VkDeviceSize offset = 0;
+        vkCmdBindVertexBuffers(cmd, 0, 1, &buffer.buffer, &offset);
     }
-    std::memcpy(buffer.mapped, vertices.data(), bytes);
-    check(vmaFlushAllocation(m_device.allocator(), buffer.allocation, 0, VK_WHOLE_SIZE), "flush");
-    const VkDeviceSize offset = 0;
-    vkCmdBindVertexBuffers(cmd, 0, 1, &buffer.buffer, &offset);
+    if (meshDraws > 0) {
+        Buffer& records = m_drawBuffers[slot];
+        for (size_t i = 0; i < frame.passes.size(); ++i) {
+            if (meshIndex[i] < 0) continue;
+            scene::MeshDraw draw = *frame.passes[i].mesh;
+            draw.mesh = static_cast<int32_t>(m_meshBase[static_cast<size_t>(draw.mesh)]);
+            std::memcpy(static_cast<char*>(records.mapped) + static_cast<size_t>(meshIndex[i]) * sizeof(scene::MeshDraw), &draw, sizeof draw);
+        }
+        check(vmaFlushAllocation(m_device.allocator(), records.allocation, 0, static_cast<VkDeviceSize>(meshDraws) * sizeof(scene::MeshDraw)), "flush");
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_layout, 1, 1, &m_meshSets[slot], 0, nullptr);
+    }
 
     Target* open = nullptr;
     VkPipeline bound = VK_NULL_HANDLE;
@@ -723,7 +831,7 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
             lastPush = push;
             pushValid = true;
         }
-        vkCmdDraw(cmd, ranges[i].second, 1, ranges[i].first, 0);
+        vkCmdDraw(cmd, ranges[i].second, 1, ranges[i].first, meshIndex[i] < 0 ? 0u : static_cast<uint32_t>(meshIndex[i]));
         m_device.endLabel(cmd);
     }
     if (open) vkCmdEndRendering(cmd);

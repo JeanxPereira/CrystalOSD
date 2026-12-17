@@ -16,8 +16,6 @@ struct ColdAssets {
     std::shared_ptr<const cold::ColdData> data;
     std::shared_ptr<const TextData> text;
     std::shared_ptr<const Font> font;
-    RodMesh mesh;
-    RodMesh cubeMesh;
 };
 
 struct ColdStartOut {

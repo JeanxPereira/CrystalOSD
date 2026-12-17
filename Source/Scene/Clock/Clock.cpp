@@ -25,11 +25,11 @@ void emitClockText(DrawList& out, const TextFrame& text) {
 }
 
 Clock::Clock(const ClockInputs& in)
-    : m_state(in.state), m_head(in.head), m_rods(in.mesh, in.rodTemplate), m_orbs(in.orbs), m_constants(in.constants), m_textRamps(in.text.ramps), m_passNames(in.passNames) {
+    : m_state(in.state), m_head(in.head), m_rods(in.rodTemplate), m_orbs(in.orbs), m_constants(in.constants), m_textRamps(in.text.ramps), m_passNames(in.passNames) {
     if (in.font && in.textData && in.menuData) m_text.emplace(in.font, in.textData, in.menuData, in.text);
     if (in.menus) {
         m_menus.emplace(in.menus->options);
-        m_cubes.emplace(in.menus->cubeMesh);
+        m_cubes.emplace();
         m_menusState = in.menus->menus;
         m_cubeState = in.menus->cubes;
         m_items = in.menus->items;
@@ -87,7 +87,7 @@ Frame Clock::frame(const FrameInputs& in) {
         }
         m_rods.draw(out, m_state, m_constants, node.index, camera.view, camera.screen);
     }
-    for (int32_t pass = 0; pass < 2; ++pass) m_rods.drawExtra(out, m_state, m_constants, pass);
+    for (int32_t pass = 0; pass < 2; ++pass) m_rods.drawExtra(out, m_state, m_constants, pass, camera.view, camera.screen);
 
     m_head.state().vignetteRamp = m_state.vignetteRamp;
     m_head.overlay(out, m_state, m_constants);

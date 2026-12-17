@@ -84,7 +84,6 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     c.rodTemplate = d.start.rodTemplate;
     c.orbs.rings = state.rings;
     c.orbs.spriteFade = state.spriteFade;
-    c.mesh = assets.mesh;
     c.constants.clearColour = d.start.clearColour;
     c.constants.firstDisplayClear = {0, 0, 0, 0};
     c.constants.tube = d.start.tube;
@@ -160,7 +159,6 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     cube.added = d.start.added;
     cube.half = d.start.half;
     cube.chain = d.start.chain;
-    menus.cubeMesh = assets.cubeMesh;
     menus.items = config.items;
     c.menus = std::move(menus);
 

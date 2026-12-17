@@ -59,6 +59,10 @@ void DrawList::sprite(Vertex first, const Vertex& second) {
     put(std::array<Vertex, 2>{first, second});
 }
 
+void DrawList::mesh(DrawState state, const MeshDraw& draw) {
+    m_frame.passes.push_back({std::move(state.name), state.target, state.topology, state.material, state.edgeSmoothing, {}, state.scissor, draw});
+}
+
 void DrawList::clear(std::string name, TargetName target, const Colour& colour, int32_t width, int32_t height) {
     state({std::move(name), target, PassTopology::Sprites, Material{}, false});
     const auto byte = [](int32_t c) { return static_cast<uint8_t>(c); };
@@ -79,7 +83,7 @@ void DrawList::put(std::array<Vertex, N> primitive) {
             v.a = primitive.back().a;
         }
     Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
-    if (!last || m_cut || last->target != m_state.target || last->topology != m_state.topology || !(last->material == m_state.material) ||
+    if (!last || m_cut || last->mesh || last->target != m_state.target || last->topology != m_state.topology || !(last->material == m_state.material) ||
         last->edgeSmoothing != m_state.edgeSmoothing || last->scissor != m_state.scissor) {
         m_frame.passes.push_back({m_state.name, m_state.target, m_state.topology, m_state.material, m_state.edgeSmoothing, {}, m_state.scissor});
         last = &m_frame.passes.back();

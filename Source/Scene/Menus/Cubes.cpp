@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "Scene/Clock/RodEmitters.hpp"
+#include "Scene/Clock/MeshDraws.hpp"
 
 namespace scene {
 
@@ -68,7 +68,8 @@ void place(CubeState& c, int32_t index, int32_t position, float scale, int32_t s
 
 constexpr size_t kExpectedDraws = 96;
 
-// The state of each send. The far faces
+// The state of each send. The refracted sends smooth their edges face by face in the shader (see rodMaterial), so theirs is
+// Opaque. The far faces
 // sample the frame (gs.frameTexture) into the work buffer, the near ones the work buffer into the refraction buffer;
 // the grain sends add with an offset and subtract without; the layer's reflection is clock texture 5.
 DrawState cubeHeader(CubeSend send, bool edge, int32_t width, int32_t height) {
@@ -113,10 +114,7 @@ void emitCubes(DrawList& out, const std::vector<CubeDraw>& draws, int32_t width,
         } else if (d.rectangle) {
             drawRect(out, *d.rectangle, width, height);
         } else {
-            for (const RodFaceDraw& face : d.faces) {
-                out.state(cubeHeader(d.send, face.edgeSmoothing, width, height));
-                out.strip(face.strip);
-            }
+            out.mesh(cubeHeader(d.send, d.edge, width, height), *d.mesh);
         }
     }
 }
@@ -125,55 +123,16 @@ struct CubePass {
     CubeState& c;
     const Mat4& view;
     const Mat4& screen;
-    const RodMesh& mesh;
     const CubeFrameInputs& input;
-    RodEmitters emit;
+    MeshDraws meshes;
     std::vector<CubeDraw>& out;
 
-    static CubeDraw strips(CubeSend send) {
+    void push(CubeSend send, bool edge, const MeshDraw& draw) {
         CubeDraw d;
         d.send = send;
-        return d;
-    }
-    void push(CubeDraw&& d) {
-        if (!d.faces.empty()) out.push_back(std::move(d));
-    }
-
-    // The edge quad, base x F^2.
-    RodFaceDraw edge(const RodFace& face, const RodRecord& rod) const {
-        const float edgeTerm = Rods::edgeTerm(face);
-        const float square = edgeTerm * edgeTerm;
-        const auto channel = [&](int32_t base) {
-            const int32_t value = toInt(square * static_cast<float>(base));
-            return value < 0x100 ? value : 0xff;
-        };
-        RodFaceDraw draw{true, {}};
-        for (size_t k = 0; k < 4; ++k) {
-            draw.strip[k] = emit.position(face.vertices[k]);
-            RodEmitters::paint(draw.strip[k], channel(rod.base[0]), channel(rod.base[1]), channel(rod.base[2]), 0x80);
-        }
-        return draw;
-    }
-
-    // Black, one depth step nearer, alpha 0x20.
-    RodFaceDraw depth(const RodFace& face) const {
-        RodFaceDraw draw{true, {}};
-        for (size_t k = 0; k < 4; ++k) {
-            draw.strip[k] = emit.position(face.vertices[k]);
-            draw.strip[k].z = RodEmitters::depthOfFixed(face.vertices[k].fixed[2] + 1);
-            RodEmitters::paint(draw.strip[k], 0, 0, 0, 0x20);
-        }
-        return draw;
-    }
-
-    // Black with the reflection's alpha; no edge smoothing above 0x40.
-    RodFaceDraw alpha(const RodFace& face, int32_t value) const {
-        RodFaceDraw draw{!(value > 0x40), {}};
-        for (size_t k = 0; k < 4; ++k) {
-            draw.strip[k] = emit.position(face.vertices[k]);
-            RodEmitters::paint(draw.strip[k], 0, 0, 0, value);
-        }
-        return draw;
+        d.edge = edge;
+        d.mesh = draw;
+        out.push_back(std::move(d));
     }
 
     CubeDraw rectangle(CubeSend send, const Rect& record, const char* name, TargetName target, TargetName source, BlendOp blend) const {
@@ -187,35 +146,16 @@ struct CubePass {
     void cube() {
         const RodRecord& rod = c.record;
         if (rod.sy < 0) return;
-        const RodTransform whole = Rods::transform(rod, view, screen, mesh);
-        const float cx = whole.cx * c.centreFactors[0], cy = whole.cy * c.centreFactors[0];
-        std::vector<const RodFace*> far, near;
-        far.reserve(whole.faces.size());
-        near.reserve(whole.faces.size());
-        for (const RodFace& face : whole.faces) (face.flag == 0 ? far : near).push_back(&face);
-        const auto bent = [&](CubeSend send, const std::vector<const RodFace*>& faces) {
-            CubeDraw d = strips(send);
-            d.faces.reserve(faces.size());
-            for (const RodFace* face : faces) d.faces.push_back(emit.refracted(*face, rod, cx, cy, 0));
-            push(std::move(d));
-        };
-        const auto grain = [&](CubeSend send, const std::vector<const RodFace*>& faces, float ds, float dt) {
-            CubeDraw d = strips(send);
-            d.faces.reserve(faces.size());
-            for (const RodFace* face : faces) d.faces.push_back(emit.textured(*face, rod.textured, ds, dt));
-            push(std::move(d));
-        };
-        bent(CubeSend::RefractedFar, far);
-        grain(CubeSend::GrainOffsetFar, far, rod.pair[0], rod.pair[1]);
-        grain(CubeSend::GrainPlainFar, far, 0.0f, 0.0f);
-        CubeDraw edges = strips(CubeSend::EdgeColour);
-        edges.faces.reserve(far.size());
-        for (const RodFace* face : far) edges.faces.push_back(edge(*face, rod));
-        push(std::move(edges));
-        CubeDraw depths = strips(CubeSend::Depth);
-        depths.faces.reserve(near.size());
-        for (const RodFace* face : near) depths.faces.push_back(depth(*face));
-        push(std::move(depths));
+        const auto [centreX, centreY] = MeshDraws::centre(rod, view, screen);
+        const float cx = centreX * c.centreFactors[0], cy = centreY * c.centreFactors[0];
+        const uint32_t all = MeshDraws::allFaces(rod.faces);
+        const auto bent = [&](CubeSend send, bool nearSide) { push(send, false, meshes.refracted(MeshId::Cube, rod, nearSide, all, cx, cy, 0)); };
+        const auto grain = [&](CubeSend send, bool nearSide, float ds, float dt) { push(send, false, meshes.textured(MeshId::Cube, rod, rod.textured, nearSide, all, false, ds, dt, 0.0f)); };
+        bent(CubeSend::RefractedFar, false);
+        grain(CubeSend::GrainOffsetFar, false, rod.pair[0], rod.pair[1]);
+        grain(CubeSend::GrainPlainFar, false, 0.0f, 0.0f);
+        push(CubeSend::EdgeColour, true, meshes.edgeTint(MeshId::Cube, rod, false));
+        push(CubeSend::Depth, true, meshes.solid(MeshId::Cube, rod, {0, 0, 0, 0x20}, true, 1));
         const int32_t w = input.width, h = input.height;
         const int32_t sign = static_cast<int32_t>(static_cast<uint32_t>(w) >> 31);
         c.half.x1 = ((w + sign) >> 1) << 4;
@@ -223,33 +163,22 @@ struct CubePass {
         c.half.u1 = ((w + sign) << 3) | 8;
         c.half.v1 = (h << 4) + 8;
         out.push_back(rectangle(CubeSend::HalfBuffer, c.half, "cube half", TargetName::Work, TargetName::RefractionSource, BlendOp::Add));
-        bent(CubeSend::RefractedNear, near);
-        grain(CubeSend::GrainOffsetNear, near, rod.pair[0], rod.pair[1]);
-        grain(CubeSend::GrainPlainNear, near, 0.0f, 0.0f);
+        bent(CubeSend::RefractedNear, true);
+        grain(CubeSend::GrainOffsetNear, true, rod.pair[0], rod.pair[1]);
+        grain(CubeSend::GrainPlainNear, true, 0.0f, 0.0f);
     }
 
-    // HDD module_clock_237860: one cube in the highlight layer, two sends over the near faces.
+    // HDD module_clock_237860: one cube in the highlight layer, two sends over the near faces. The shade has no edge
+    // smoothing above 0x40.
     void layer() {
         const RodRecord& rod = c.record;
         if (rod.sy < 0) return;
-        const RodTransform whole = Rods::transform(rod, view, screen, mesh);
-        CubeDraw reflection = strips(CubeSend::LayerReflection);
-        CubeDraw shade = strips(CubeSend::LayerAlpha);
-        reflection.faces.reserve(whole.faces.size());
-        shade.faces.reserve(whole.faces.size());
-        for (const RodFace& face : whole.faces) {
-            if (face.flag == 0) continue;
-            reflection.faces.push_back(emit.reflected(face, rod.reflection, true));
-            shade.faces.push_back(alpha(face, rod.reflection[3]));
-        }
-        push(std::move(reflection));
-        push(std::move(shade));
+        push(CubeSend::LayerReflection, true, meshes.reflected(MeshId::Cube, rod, rod.reflection, true, MeshDraws::allFaces(rod.faces)));
+        push(CubeSend::LayerAlpha, !(rod.reflection[3] > 0x40), meshes.solid(MeshId::Cube, rod, {0, 0, 0, rod.reflection[3]}, true, 0));
     }
 };
 
 }
-
-Cubes::Cubes(RodMesh mesh) : m_mesh(std::move(mesh)) {}
 
 // The ramp's tick, one step of the list, then the pass.
 std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockState& clock, const CubeFrameInputs& in) {
@@ -261,7 +190,7 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     const float scale = static_cast<float>(c.ramp.counter) / static_cast<float>(in.body);
     if (c.ramp.state == 0) return out;
 
-    CubePass pass{c, c.view, c.screen, m_mesh, in, RodEmitters{in.width, in.height, in.field}, out};
+    CubePass pass{c, c.view, c.screen, in, MeshDraws{c.view, c.screen, in.width, in.height, in.field}, out};
     const int32_t w = in.width, h = in.height;
     const int32_t position = c.list.position;
     const int32_t whole = position / kStep, part = position % kStep;

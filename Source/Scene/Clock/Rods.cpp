@@ -9,7 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "Scene/Clock/ClockConstants.hpp"
-#include "Scene/Clock/RodEmitters.hpp"
+#include "Scene/Clock/MeshDraws.hpp"
 
 namespace scene {
 
@@ -27,11 +27,9 @@ constexpr float kRodsShownAbove = 0.05f;
 
 struct Set {
     RodRecord rod;
-    std::vector<const RodFace*> faces;
+    uint32_t mask;
     float lift;
 };
-
-using Sided = std::vector<std::pair<const Set*, const RodFace*>>;
 
 struct SetList {
     std::array<Set, 2> items;
@@ -40,36 +38,16 @@ struct SetList {
     const Set* end() const { return items.data() + count; }
 };
 
-void sideOf(Sided& faces, const SetList& sets, bool side) {
-    faces.clear();
-    for (const Set& set : sets)
-        for (const RodFace* face : set.faces)
-            if ((face->flag != 0) == side) faces.push_back({&set, face});
-}
-
-void reset(Set& set, const RodRecord& rod, float lift) {
-    set.rod = rod;
-    set.faces.clear();
-    set.lift = lift;
-}
-
 // The pieces drawn: the whole rod, or piece A's faces 8 and up and piece B's all but 8 and 9.
-void setsOf(SetList& sets, bool split, const RodTransform& whole, const RodTransform& pieceA, const RodTransform& pieceB, const RodRecord& a, const RodRecord& b, float lift) {
+void setsOf(SetList& sets, bool split, const RodRecord& a, const RodRecord& b, float lift) {
+    const uint32_t all = MeshDraws::allFaces(a.faces);
     if (!split) {
-        Set& only = sets.items[0];
-        reset(only, a, 0.0f);
-        for (const RodFace& face : whole.faces) only.faces.push_back(&face);
+        sets.items[0] = {a, all, 0.0f};
         sets.count = 1;
         return;
     }
-    Set& first = sets.items[0];
-    reset(first, a, 0.0f);
-    for (const RodFace& face : pieceA.faces)
-        if (face.index >= 8) first.faces.push_back(&face);
-    Set& second = sets.items[1];
-    reset(second, b, lift);
-    for (const RodFace& face : pieceB.faces)
-        if (face.index != 8 && face.index != 9) second.faces.push_back(&face);
+    sets.items[0] = {a, all & ~MeshDraws::allFaces(8), 0.0f};
+    sets.items[1] = {b, all & ~0x300u, lift};
     sets.count = 2;
 }
 
@@ -99,17 +77,17 @@ TargetName targetOf(RodSendKind kind) {
     }
 }
 
-void emitFace(DrawList& out, const std::string& name, RodSendKind kind, const RodFaceDraw& face, bool split, int32_t grainTexture, int32_t width, int32_t height) {
-    out.state({label(out.names(), name, suffixOf(kind)), targetOf(kind), PassTopology::Triangles, rodMaterial(kind, face.edgeSmoothing, split, grainTexture, width, height), face.edgeSmoothing});
-    out.strip(face.strip);
+void emitMesh(DrawList& out, const std::string& name, RodSendKind kind, const MeshDraw& draw, bool split, int32_t grainTexture, int32_t width, int32_t height) {
+    if (draw.mask == 0) return;
+    out.mesh({label(out.names(), name, suffixOf(kind)), targetOf(kind), PassTopology::Triangles, rodMaterial(kind, split, grainTexture, width, height), false}, draw);
 }
 
 }
 
-// The state of each send. The refracted
-// faces have no blending; AA1 blends their edges with the ALPHA register as it stands.
-Material rodMaterial(RodSendKind kind, bool edge, bool split, int32_t grainTexture, int32_t width, int32_t height) {
-    const BlendOp bent = edge ? BlendOp::AlphaOver : BlendOp::Opaque;
+// The state of each send. The refracted faces have no blending: AA1 blends an edge-smoothed face with its alpha forced to
+// one, which writes the colour as it is, so the shader makes that alpha and the blend stays Opaque.
+Material rodMaterial(RodSendKind kind, bool split, int32_t grainTexture, int32_t width, int32_t height) {
+    const BlendOp bent = BlendOp::Opaque;
     switch (kind) {
     case RodSendKind::RefractedFar:
         return withState(fromTarget(TargetName::RefractionSource, false, width, height), bent, DepthTest::Always);
@@ -139,7 +117,7 @@ RodMesh loadRodMesh(const std::filesystem::path& file) {
     return mesh;
 }
 
-Rods::Rods(RodMesh mesh, const RodRecord& rodTemplate) : m_mesh(std::move(mesh)), m_template(rodTemplate) {}
+Rods::Rods(const RodRecord& rodTemplate) : m_template(rodTemplate) {}
 
 // The rod's matrix chain.
 Mat4 Rods::rodMatrix(int32_t i, int32_t ring, int32_t spin) {
@@ -148,50 +126,6 @@ Mat4 Rods::rodMatrix(int32_t i, int32_t ring, int32_t spin) {
     m = M::rotateZ(m, s16(((i << 16) / 12) - 0x8000));
     m = M::move(m, 0.0f, 20.0f, 0.0f);
     return M::rotateY(m, s16(s16(spin) << 2));
-}
-
-// "Transform".
-RodTransform Rods::transform(const RodRecord& rod, const Mat4& view, const Mat4& screen, const RodMesh& mesh) {
-    using M = Matrix;
-    const Mat4 m = M::multiply(view, rod.local);
-    Vec4 centre = M::apply(screen, M::apply(m, {0, 0, 0, 1}));
-    const float inverse = 1.0f / centre[3];
-    for (float& x : centre) x = x * inverse;
-    RodTransform out{centre[0] - 2048.0f, centre[1] - 2048.0f, centre[2], {}};
-    out.faces.reserve(static_cast<size_t>(rod.faces));
-    for (int32_t i = 0; i < rod.faces; ++i) {
-        RodFace face;
-        face.index = i;
-        face.normal = M::apply(m, mesh.normals.at(static_cast<size_t>(i)));
-        for (size_t k = 0; k < 4; ++k) {
-            const size_t at = static_cast<size_t>(i) * 4 + k;
-            const Vec4& p = mesh.positions.at(at);
-            RodFaceVertex& v = face.vertices[k];
-            v.eye = M::apply(m, {p[0] * rod.sx, p[1] * rod.sy, p[2] * rod.sz, 1.0f});
-            Vec4 on = M::apply(screen, v.eye);
-            v.q = 1.0f / on[3];
-            for (float& x : on) x = x * v.q;
-            v.screen = on;
-            const Vec4& st = mesh.coordinates.at(at);
-            v.s = st[0];
-            v.t = st[1] * rod.sy;
-            for (size_t n = 0; n < 3; ++n) v.fixed[n] = toInt(on[n] * 16.0f);
-        }
-        const Vec4& v0 = face.vertices[0].screen;
-        const float e2x = face.vertices[2].screen[0] - v0[0], e2y = face.vertices[2].screen[1] - v0[1];
-        const float e1x = face.vertices[1].screen[0] - v0[0], e1y = face.vertices[1].screen[1] - v0[1];
-        face.flag = e2x * e1y - e2y * e1x > 0 ? 0 : 1;
-        out.faces.push_back(face);
-    }
-    return out;
-}
-
-// 1 - |eye direction. normal| at the face's first vertex.
-float Rods::edgeTerm(const RodFace& face) {
-    using M = Matrix;
-    const Vec4& eye = face.vertices[0].eye;
-    const float d = M::dot(M::normalize({eye[0], eye[1], eye[2]}), {face.normal[0], face.normal[1], face.normal[2]});
-    return 1.0f - (d < 0 ? -d : d);
 }
 
 // The rods' part: each rod's record and its place in the depth list.
@@ -220,13 +154,12 @@ std::vector<DepthNode> Rods::place(const ClockState& clock, const Mat4& view) {
 
 // One rod's five sends.
 void Rods::draw(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t index, const Mat4& view, const Mat4& screen) {
-    using E = RodEmitters;
     Placed& rod = m_placed[static_cast<size_t>(index)];
     if (rod.record.sy < 0) return;
-    const E emit{k.width, k.height, clock.scene.field};
-    rod.whole = transform(rod.record, view, screen, m_mesh);
-    rod.cx = rod.whole.cx * E::kNineTenths;
-    rod.cy = rod.whole.cy * E::kNineTenths;
+    const MeshDraws meshes{view, screen, k.width, k.height, clock.scene.field};
+    const auto [centreX, centreY] = MeshDraws::centre(rod.record, view, screen);
+    rod.cx = centreX * MeshDraws::kNineTenths;
+    rod.cy = centreY * MeshDraws::kNineTenths;
     if (rod.t > 0) {
         const float s = rod.record.sy;
         RodRecord a = rod.record, b = rod.record;
@@ -238,23 +171,18 @@ void Rods::draw(DrawList& out, const ClockState& clock, const ClockConstants& k,
         rod.split = true;
         rod.a = a;
         rod.b = b;
-        rod.pieceA = transform(a, view, screen, m_mesh);
-        rod.pieceB = transform(b, view, screen, m_mesh);
     }
     SetList sets;
-    Sided side;
-    if (rod.split) setsOf(sets, true, rod.whole, rod.pieceA, rod.pieceB, rod.a, rod.b, liftOf(rod.t, rod.record.sy));
-    else setsOf(sets, false, rod.whole, rod.pieceA, rod.pieceB, rod.record, rod.record, 0.0f);
+    if (rod.split) setsOf(sets, true, rod.a, rod.b, liftOf(rod.t, rod.record.sy));
+    else setsOf(sets, false, rod.record, rod.record, 0.0f);
     const std::string name = out.names() ? "rod " + std::to_string(rod.record.number) : std::string();
     const auto bent = [&](RodSendKind kind, bool nearSide, int32_t extra) {
-        sideOf(side, sets, nearSide);
-        for (const auto& [set, face] : side) emitFace(out, name, kind, emit.refracted(*face, set->rod, rod.cx, rod.cy, extra), rod.split, 2, k.width, k.height);
+        for (const Set& set : sets) emitMesh(out, name, kind, meshes.refracted(MeshId::Rod, set.rod, nearSide, set.mask, rod.cx, rod.cy, extra), rod.split, 2, k.width, k.height);
     };
     const auto grain = [&](RodSendKind kind, bool paired) {
-        sideOf(side, sets, false);
-        for (const auto& [set, face] : side) {
-            const auto [ds, dt] = E::offsets(set->rod, *face, set->lift, paired);
-            emitFace(out, name, kind, emit.textured(*face, set->rod.textured, ds, dt), rod.split, 2, k.width, k.height);
+        for (const Set& set : sets) {
+            const float ds = paired ? set.rod.pair[0] : 0.0f, dt = paired ? set.rod.pair[1] : 0.0f;
+            emitMesh(out, name, kind, meshes.textured(MeshId::Rod, set.rod, set.rod.textured, false, set.mask, true, ds, dt, set.lift), rod.split, 2, k.width, k.height);
         }
     };
     bent(RodSendKind::RefractedFar, false, 0);
@@ -266,13 +194,11 @@ void Rods::draw(DrawList& out, const ClockState& clock, const ClockConstants& k,
 
 // Two passes over the list. A split rod's pieces take the
 // fourth colour as their reflection; a whole rod keeps its own.
-void Rods::drawExtra(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t pass) {
-    using E = RodEmitters;
-    const E emit{k.width, k.height, clock.scene.field};
+void Rods::drawExtra(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t pass, const Mat4& view, const Mat4& screen) {
+    const MeshDraws meshes{view, screen, k.width, k.height, clock.scene.field};
     const std::string name = out.names() ? "extra pass " + std::to_string(pass) : std::string();
     out.clear(label(out.names(), name, " clear"), TargetName::Work, {0, 0, 0, 0x80}, k.width, k.height);
     SetList sets;
-    Sided side;
     for (const DepthNode& node : m_list) {
         const Placed& rod = m_placed[static_cast<size_t>(node.index)];
         if (rod.record.sy < 0) continue;
@@ -282,17 +208,16 @@ void Rods::drawExtra(DrawList& out, const ClockState& clock, const ClockConstant
             a.base = rod.record.base;
             a.reflection = clock.state.fourth;
             b.reflection = clock.state.fourth;
-            setsOf(sets, true, rod.whole, rod.pieceA, rod.pieceB, a, b, liftOf(rod.t, rod.record.sy));
+            setsOf(sets, true, a, b, liftOf(rod.t, rod.record.sy));
         } else {
-            setsOf(sets, false, rod.whole, rod.pieceA, rod.pieceB, rod.record, rod.record, 0.0f);
+            setsOf(sets, false, rod.record, rod.record, 0.0f);
         }
         const int32_t grainTexture = (pass != 0) == rod.split ? 3 : 2;
         const std::string rodName = out.names() ? name + " rod " + std::to_string(rod.record.number) : std::string();
-        sideOf(side, sets, true);
-        for (const auto& [set, face] : side) emitFace(out, rodName, RodSendKind::Reflection, emit.reflected(*face, set->rod.reflection), rod.split, grainTexture, k.width, k.height);
-        for (const auto& [set, face] : side) {
-            const auto [ds, dt] = E::offsets(set->rod, *face, set->lift, pass != 0);
-            emitFace(out, rodName, RodSendKind::Grain, emit.textured(*face, set->rod.extra, ds, dt), rod.split, grainTexture, k.width, k.height);
+        for (const Set& set : sets) emitMesh(out, rodName, RodSendKind::Reflection, meshes.reflected(MeshId::Rod, set.rod, set.rod.reflection, true, set.mask), rod.split, grainTexture, k.width, k.height);
+        for (const Set& set : sets) {
+            const float ds = pass != 0 ? set.rod.pair[0] : 0.0f, dt = pass != 0 ? set.rod.pair[1] : 0.0f;
+            emitMesh(out, rodName, RodSendKind::Grain, meshes.textured(MeshId::Rod, set.rod, set.rod.extra, true, set.mask, true, ds, dt, set.lift), rod.split, grainTexture, k.width, k.height);
         }
     }
     out.state({label(out.names(), name, " added to the frame"), TargetName::Display, PassTopology::Sprites,

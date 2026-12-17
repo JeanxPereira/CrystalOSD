@@ -12,6 +12,7 @@
 
 #include "Render/Device.hpp"
 #include "Scene/Text/Font.hpp"
+#include "Scene/Clock/Rods.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Text/Text.hpp"
 
@@ -49,6 +50,8 @@ public:
     void loadClockTextures(const std::filesystem::path& directory);
     // The glyph cache layouts (scene::kGlyphTexture + n) a frame's text samples; made again only when their cells change.
     void setGlyphCache(const scene::Font& font, const scene::Frame& frame);
+    // A mesh the frames draw by record (scene::MeshDraw): kept on the GPU, replaced only by another call.
+    void setMesh(scene::MeshId id, const scene::RodMesh& mesh);
 
     void configure(const NativeOutput& output);
     const NativeOutput& output() const { return m_output; }
@@ -87,9 +90,11 @@ private:
         Image image;
         uint8_t largestAlpha{0};
     };
-    using PipelineKey = std::tuple<int, int, bool, uint32_t>;
+    using PipelineKey = std::tuple<int, int, bool, uint32_t, bool>;
     using TextureKey = std::pair<int32_t, int32_t>;
     static constexpr size_t kTargets = 5;
+    static constexpr size_t kMeshes = 2;
+    static constexpr size_t kMeshDraws = 2048;
 
     Image createImage(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkSampleCountFlagBits samples, VkImageAspectFlags aspect);
     void destroyImage(Image& image);
@@ -105,10 +110,13 @@ private:
     void beginRendering(VkCommandBuffer cmd, Target& target);
     uint32_t writtenAlphaWith(const scene::Pass& pass, scene::TextureSet set, const std::array<uint32_t, kTargets>& bounds) const;
     void checkAlpha(const scene::Frame& frame);
+    void writeMeshSets();
 
     Device& m_device;
-    VkShaderModule m_vertex{VK_NULL_HANDLE}, m_fragment{VK_NULL_HANDLE};
-    VkDescriptorSetLayout m_setLayout{VK_NULL_HANDLE};
+    VkShaderModule m_vertex{VK_NULL_HANDLE}, m_meshVertex{VK_NULL_HANDLE}, m_fragment{VK_NULL_HANDLE};
+    VkDescriptorSetLayout m_setLayout{VK_NULL_HANDLE}, m_meshSetLayout{VK_NULL_HANDLE};
+    VkDescriptorPool m_meshPool{VK_NULL_HANDLE};
+    std::array<VkDescriptorSet, 3> m_meshSets{};
     VkPipelineLayout m_layout{VK_NULL_HANDLE};
     std::array<VkSampler, 4> m_samplers{};
     std::map<PipelineKey, VkPipeline> m_pipelines;
@@ -121,6 +129,11 @@ private:
     Image m_depth;
     NativeOutput m_output{0, 0, 0};
     std::array<Buffer, 3> m_vertices{};
+    std::array<Buffer, 3> m_drawBuffers{};
+    Buffer m_meshBuffer;
+    std::array<std::vector<float>, kMeshes> m_meshData;
+    std::array<uint32_t, kMeshes> m_meshBase{}, m_meshFaces{};
+    std::vector<int32_t> m_meshIndex;
     uint32_t m_slot{0};
     std::vector<GpuVertex> m_staging;
     std::vector<std::pair<uint32_t, uint32_t>> m_ranges;

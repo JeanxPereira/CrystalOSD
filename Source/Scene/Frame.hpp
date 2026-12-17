@@ -57,9 +57,29 @@ struct Material {
     bool operator==(const Material&) const = default;
 };
 
+enum class MeshId : int32_t { Rod, Cube };
+enum class MeshEmitter : int32_t { Refracted, Textured, Reflected, EdgeTint, Solid };
+
+// A registered mesh drawn by the GPU: every face of `faces` and `mask` on the chosen side of the screen-space
+// winding, six vertices a face. The vertex shader transforms the face and computes the emitter's coordinates and colour.
+// The layout is the shader's: no padding.
+struct MeshDraw {
+    std::array<float, 16> modelView{};
+    std::array<float, 16> screen{};
+    float sx = 0, sy = 0, sz = 0, reserved0 = 0;
+    float strength = 0, refraction = 0, cx = 0, cy = 0;
+    float ds = 0, dt = 0, lift = 0, reserved1 = 0;
+    int32_t r = 0, g = 0, b = 0, a = 0;
+    int32_t faces = 0, mask = 0, nearSide = 0, emitter = 0;
+    int32_t width = 0, height = 0, field = 0, extra = 0;
+    int32_t number = 0, stepped = 0, depthStep = 0, mesh = 0;
+    bool operator==(const MeshDraw&) const = default;
+};
+
 // Vertices as lists: 3 per triangle, 2 per line, 2 per sprite (opposite corners). `edgeSmoothing` is the
 // OSD's AA1 (the edges' coverage becomes the alpha).
 // `scissor`: x0, y0, x1, y1 inclusive when the pass is drawn under a scissor other than the whole picture.
+// `mesh`: the pass has no vertices; the GPU draws a registered mesh from this record.
 struct Pass {
     std::string name;
     TargetName target = TargetName::Display;
@@ -68,6 +88,7 @@ struct Pass {
     bool edgeSmoothing = false;
     std::vector<Vertex> vertices;
     std::optional<std::array<int32_t, 4>> scissor;
+    std::optional<MeshDraw> mesh;
 };
 
 // The font library's glyph cache, sampled as texture kGlyphTexture. Cells of cellWidth x

@@ -17,6 +17,7 @@ layout(set = 0, binding = 0) uniform sampler2D image;
 
 layout(location = 0) noperspective in vec3 inTexture;
 layout(location = 1) noperspective in vec4 inColour;
+layout(location = 2) flat in float inSmooth;
 
 layout(location = 0) out vec4 outColour;
 
@@ -43,7 +44,7 @@ void main() {
         colour = min(texelColour * colour / 128.0, vec3(255.0));
         alpha = texelAlpha * alpha / 128.0;
     }
-    if (state.shade.x == 1) alpha = 128.0;
+    if (state.shade.x == 1 || inSmooth > 0.5) alpha = 128.0;
     float a = alpha / 128.0;
     vec3 c = colour / 255.0;
     outColour = vec4(state.shade.y == 1 ? c * a : c, a);

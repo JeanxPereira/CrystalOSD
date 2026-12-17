@@ -21,10 +21,12 @@ invariant gl_Position;
 
 layout(location = 0) noperspective out vec3 outTexture;
 layout(location = 1) noperspective out vec4 outColour;
+layout(location = 2) flat out float outSmooth;
 
 void main() {
     vec2 scale = state.scene.zw / state.scene.xy;
     gl_Position = vec4((inPosition.xy * scale + 0.5) / state.scene.zw * 2.0 - 1.0, inPosition.z, 1.0);
     outTexture = inTexture;
     outColour = vec4(inColour);
+    outSmooth = 0.0;
 }

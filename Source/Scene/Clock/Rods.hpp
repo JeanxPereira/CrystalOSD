@@ -35,34 +35,10 @@ struct RodRecord {
     Colour extra{};
 };
 
-// One face through the transform. `fixed` is the
-// screen position in the OSD's 4-bit fixed point (sceVu0FTOI4Vector).
-struct RodFaceVertex {
-    Vec4 eye{};
-    Vec4 screen{};
-    float q = 0, s = 0, t = 0;
-    std::array<int32_t, 3> fixed{};
-};
-struct RodFace {
-    int32_t index = 0;
-    Vec4 normal{};
-    std::array<RodFaceVertex, 4> vertices{};
-    int32_t flag = 0;
-};
-struct RodTransform {
-    float cx = 0, cy = 0, cz = 0;
-    std::vector<RodFace> faces;
-};
-
-struct RodFaceDraw {
-    bool edgeSmoothing = false;
-    std::array<Vertex, 4> strip{};
-};
-
 // The five sends of a rod and the two of an extra pass.
 enum class RodSendKind { RefractedFar, GrainSubtracted, GrainAdded, RefractedNearToFrame, RefractedNearToRefraction, Reflection, Grain };
 
-Material rodMaterial(RodSendKind kind, bool edge, bool split, int32_t grainTexture, int32_t width, int32_t height);
+Material rodMaterial(RodSendKind kind, bool split, int32_t grainTexture, int32_t width, int32_t height);
 
 // The draw list: deepest first; a new node goes in
 // front of the first one that is not deeper than it.
@@ -81,18 +57,16 @@ inline void insertByDepth(std::vector<DepthNode>& list, const DepthNode& node) {
 // template is state: it is written in place each frame and carried to the next.
 class Rods {
 public:
-    Rods(RodMesh mesh, const RodRecord& rodTemplate);
+    explicit Rods(const RodRecord& rodTemplate);
 
     std::vector<DepthNode> place(const ClockState& clock, const Mat4& view);
     void draw(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t index, const Mat4& view, const Mat4& screen);
-    void drawExtra(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t pass);
+    void drawExtra(DrawList& out, const ClockState& clock, const ClockConstants& k, int32_t pass, const Mat4& view, const Mat4& screen);
 
     const RodRecord& rodTemplate() const { return m_template; }
     RodRecord& rodTemplate() { return m_template; }
 
     static Mat4 rodMatrix(int32_t i, int32_t ring, int32_t spin);
-    static RodTransform transform(const RodRecord& rod, const Mat4& view, const Mat4& screen, const RodMesh& mesh);
-    static float edgeTerm(const RodFace& face);
     static float depthKey(const Mat4& view, const Mat4& local) { return Matrix::apply(view, local[3])[2]; }
 
 private:
@@ -100,13 +74,10 @@ private:
         RodRecord record;
         float t = -1;
         bool split = false;
-        RodTransform whole;
         float cx = 0, cy = 0;
         RodRecord a, b;
-        RodTransform pieceA, pieceB;
     };
 
-    RodMesh m_mesh;
     RodRecord m_template;
     std::vector<DepthNode> m_list;
     std::array<Placed, 12> m_placed;

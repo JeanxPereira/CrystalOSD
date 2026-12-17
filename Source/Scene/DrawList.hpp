@@ -39,6 +39,7 @@ public:
     void lineStrip(std::span<const Vertex> vertices);
     void fan(std::span<const Vertex> vertices);
     void sprite(Vertex first, const Vertex& second);
+    void mesh(DrawState state, const MeshDraw& draw);
     void clear(std::string name, TargetName target, const Colour& colour, int32_t width, int32_t height);
 
 private:

@@ -19,12 +19,11 @@
 
 namespace scene {
 
-// What the menus add to the clock screen: their state, the cubes' state and mesh, the configuration items (item 0 is
+// What the menus add to the clock screen: their state, the cubes' state, the configuration items (item 0 is
 // items[0]) and the options.
 struct MenusInputs {
     MenusState menus;
     CubeState cubes;
-    RodMesh cubeMesh;
     ConfigItems items{};
     MenusOptions options;
 };
@@ -36,7 +35,6 @@ struct ClockInputs {
     HeadState head;
     RodRecord rodTemplate;
     OrbState orbs;
-    RodMesh mesh;
     ClockConstants constants;
     // The text: the font file FNTOSD and the program's ELF, and the font state carried. Without the
     // two files the frame has no text.
