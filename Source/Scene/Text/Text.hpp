@@ -102,13 +102,6 @@ struct GlyphDraw {
     std::array<GlyphVertex, 12> fan{};
 };
 
-// A string as the program hands it to Font_PutsPackets or calcDrawArea, with its font state at the call.
-struct StringRun {
-    std::string text;
-    bool measuring = false;
-    FontState own;
-};
-
 struct TextDraw {
     enum class Kind { Glyph, Icon } kind = Kind::Glyph;
     GlyphDraw glyph;
@@ -120,7 +113,6 @@ struct TextDraw {
 // `glyphs`: the cache as GS memory holds it when the text is drawn.
 struct TextFrame {
     std::vector<TextDraw> draws;
-    std::vector<StringRun> strings;
     GlyphCache glyphs;
 };
 
@@ -168,8 +160,6 @@ public:
     void settingsSaved(uint32_t word, uint32_t date);
     // func_00213EE8: the width of a string through calcDrawArea at the font state as it stands.
     int32_t stringWidth(const std::string& text);
-    // One string through Font_PutsPackets at the font state as it stands, as a frame of its own (for tests).
-    TextFrame drawString(const std::string& text, int32_t width = 640, int32_t height = 224);
     void beginFrame(int32_t width, int32_t height);
     void putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out);
     GlyphCache glyphs() const;

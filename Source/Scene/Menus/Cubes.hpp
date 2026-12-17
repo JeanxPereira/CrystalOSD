@@ -1,7 +1,6 @@
 #pragma once
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <vector>
 
 #include "Scene/Clock/ClockState.hpp"
@@ -17,7 +16,6 @@ enum class CubeSend { RefractedFar, GrainOffsetFar, GrainPlainFar, EdgeColour, D
 
 struct CubeDraw {
     CubeSend send = CubeSend::RefractedFar;
-    std::string label;
     std::vector<RodFaceDraw> faces;
     std::optional<RectDraw> rectangle;
     Colour clear{};

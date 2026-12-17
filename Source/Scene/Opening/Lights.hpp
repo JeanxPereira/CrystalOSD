@@ -10,11 +10,11 @@
 namespace scene::opening {
 
 struct LightStats {
-    int32_t spritePackets = 0, quadsDrawn = 0, quadsLeftOut = 0, trailPackets = 0, trailHidden = 0;
+    int32_t quadsDrawn = 0;
 };
 
 // draw takes the world-to-screen matrix; the matrix block's first matrix (the lights' base) is the unit matrix.
-// A sprite packet or trail with nothing to draw adds no pass; the stats count every packet the OSD sends.
+// A sprite packet or trail with nothing to draw adds no pass.
 class Lights {
 public:
     static constexpr int kLights = 4, kRing = 128;

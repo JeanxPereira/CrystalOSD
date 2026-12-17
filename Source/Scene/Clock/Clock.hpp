@@ -76,8 +76,6 @@ public:
     const OrbState& orbs() const { return m_orbs; }
     const RodRecord& rodTemplate() const { return m_rods.rodTemplate(); }
     const Text* text() const { return m_text ? &*m_text : nullptr; }
-    // The strings of the last frame, as handed to the font code.
-    const std::vector<StringRun>& strings() const { return m_strings; }
     const MenusState* menus() const { return m_menus ? &m_menusState : nullptr; }
     const CubeState* cubes() const { return m_menus ? &m_cubeState : nullptr; }
     const ConfigItems& items() const { return m_items; }
@@ -97,7 +95,6 @@ private:
     OrbState m_orbs;
     ClockConstants m_constants;
     std::optional<Text> m_text;
-    std::vector<StringRun> m_strings;
     std::optional<Menus> m_menus;
     std::optional<Cubes> m_cubes;
     MenusState m_menusState;

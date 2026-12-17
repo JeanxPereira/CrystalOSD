@@ -50,7 +50,6 @@ Fog::Fog() {
 }
 
 void Fog::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
-    m_stats = {};
     using V = Vu0;
     const float step = asFloat(kStepBits);
     for (int layer = 0; layer < 6; ++layer) {
@@ -82,11 +81,7 @@ void Fog::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
                     const Vec4& v = m_mesh[index(k)];
                     corners[k] = {v[0], v[1], v[2] - drop, v[3]};
                 }
-                if (V::clipAll(kClipMin, kClipMax, worldToScreen, corners)) {
-                    ++m_stats.leftOut;
-                    continue;
-                }
-                ++m_stats.drawn;
+                if (V::clipAll(kClipMin, kClipMax, worldToScreen, corners)) continue;
                 std::array<Vertex, 4> quad;
                 for (int k = 0; k < 4; ++k) {
                     const Vec4 p = V::apply(worldToScreen, corners[k]);

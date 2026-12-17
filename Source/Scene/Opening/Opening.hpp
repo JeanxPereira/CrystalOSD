@@ -41,8 +41,6 @@ public:
     const Timeline& timeline() const { return m_timeline; }
     const Fog& fog() const { return m_fog; }
     const Lights& lights() const { return m_lights; }
-    // What the cubes drew in the last frame.
-    const std::vector<CubeWork>& cubeWork() const { return m_work; }
 
 private:
     void advance();
@@ -61,7 +59,6 @@ private:
     HandOff m_handOff;
     std::vector<SoundEvent> m_sounds;
     std::vector<SoundCommand> m_commands;
-    std::vector<CubeWork> m_work;
 };
 
 

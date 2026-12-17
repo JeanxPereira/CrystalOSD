@@ -189,7 +189,6 @@ int32_t Text::language() const {
 // (0x00213BA8) or calcDrawArea (0x00213D38), the library asked for each character in turn. Returns the farthest the pen
 // went (x), which is what a measurement gives.
 float Text::putString(const std::string& text, bool measuring, TextFrame& out) {
-    out.strings.push_back({text, measuring, m_font});
     FontState& s = m_font;
     if (!measuring) m_cache.setUp = 1;
     updateMatrix(s);
@@ -1032,16 +1031,6 @@ PagesInputs pagesOf(const MenusState& menus, const ClockState& clock, const Conf
     in.options = menus.options;
     in.version = menus.version;
     return in;
-}
-
-TextFrame Text::drawString(const std::string& text, int32_t width, int32_t height) {
-    m_width = width;
-    m_height = height;
-    startFrame();
-    TextFrame out;
-    putString(text, false, out);
-    finish(out);
-    return out;
 }
 
 void Text::beginFrame(int32_t width, int32_t height) {

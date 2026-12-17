@@ -73,8 +73,6 @@ void append(std::vector<Pass>& out, const Pass& header, const std::vector<Vertex
 
 }
 
-const std::array<CubePassSetup, 10>& cubePassSetups() { return kSetups; }
-
 // The table D_002B0F40 and the constants D_0036FA50..68 are read from the program.
 Cubes::Cubes(const ProgramImage& program) {
     const float scale = program.single(0x0036fa50), spread = program.single(0x0036fa54), base = program.single(0x0036fa58), speed = program.single(0x0036fa5c);
@@ -91,7 +89,7 @@ Cubes::Cubes(const ProgramImage& program) {
     }
 }
 
-void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>& out, std::vector<CubeWork>* probe, int32_t field) {
+void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>& out, int32_t field) {
     using L = Lib;
     using V = Vu0;
     constexpr Vec4 kClipMin{1728.0f, 1936.0f, 0.0f, 5.0f}, kClipMax{2368.0f, 2160.0f, 0.0f, 16777215.0f};
@@ -296,7 +294,6 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
                 append(out, header, triangles);
             }
         }
-        if (probe) probe->push_back(work);
     }
 }
 

@@ -41,7 +41,6 @@ struct CubePassSetup {
     int32_t texture, mode;
     uint8_t fix;
 };
-const std::array<CubePassSetup, 10>& cubePassSetups();
 
 // Five cubes, the same every run.
 class Cubes {
@@ -50,7 +49,7 @@ public:
 
     // Per cube: turn, matrices, clip test, work record, then up to ten passes in the table's order (away faces into Extra, toward faces
     // into Display), the faces of a pass split wherever the antialiasing of a refracting face changes. field: the frame counter's parity.
-    void draw(const Matrices& matrices, const Vec4& cameraPosition, std::vector<Pass>& out, std::vector<CubeWork>* probe = nullptr, int32_t field = 0);
+    void draw(const Matrices& matrices, const Vec4& cameraPosition, std::vector<Pass>& out, int32_t field = 0);
 
 private:
     struct State {

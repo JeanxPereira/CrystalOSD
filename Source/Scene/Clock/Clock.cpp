@@ -73,7 +73,6 @@ Frame Clock::frame(const FrameInputs& in) {
     m_state.time = in.time;
     if (!m_menus) m_state.timeFilled = in.timeFilled.value_or(1);
     m_state.scene.field = in.field;
-    m_strings.clear();
     m_notes.clear();
     m_sounds.clear();
     m_rtcWrite.reset();
@@ -160,7 +159,6 @@ Frame Clock::frame(const FrameInputs& in) {
         if (m_text) {
             PagesFrame drawn = m_text->pages(*pages);
             emitText(out, drawn.text);
-            m_strings = std::move(drawn.text.strings);
             m_unmodelled = std::move(drawn.unmodelled);
             if (drawn.titleWidth) m_menusState.page.titleWidth = *drawn.titleWidth;
             out.cut();
@@ -188,7 +186,6 @@ Frame Clock::frame(const FrameInputs& in) {
         TextFrame drawn = m_text->frame(text);
         emitText(out, drawn);
         frame.glyphs = std::move(drawn.glyphs);
-        m_strings.insert(m_strings.end(), std::make_move_iterator(drawn.strings.begin()), std::make_move_iterator(drawn.strings.end()));
         out.cut();
     }
     m_head.column(out, m_constants);

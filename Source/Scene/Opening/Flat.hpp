@@ -37,9 +37,7 @@ struct Flat {
     // func_0021D6C0: the letterbox bars, SubtractFixed 0x80.
     static void bars(const FlatInputs&, std::vector<Pass>&);
 
-    // The helpers' own arguments, for tests: the page address in 64-word blocks (0 or 640 x 224 / 64), the picture's height, a bar's rows.
-    static int32_t page(const FlatInputs&);
-    static int32_t blurWhich(const FlatInputs&);
+    // The helpers' own arguments, for tests: the picture's height, a bar's rows.
     static int32_t pictureHeight();
     static int32_t barRows();
 };

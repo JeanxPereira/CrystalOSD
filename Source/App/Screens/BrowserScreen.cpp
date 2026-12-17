@@ -6,7 +6,7 @@
 
 #include "App/Screens/BrowserSaves.hpp"
 #include "Assets/MemoryCard.hpp"
-#include "Scene/opening/Flat.hpp"
+#include "Scene/Opening/Flat.hpp"
 
 namespace app {
 

@@ -91,11 +91,10 @@ Frame Opening::frame() {
     Flat::ghost(flat, passes);
     Flat::copyToStore(flat, passes);
     m_fog.draw(m.worldToScreen, passes);
-    m_work.clear();
     if (m_camera[2] < kNearEnough) {
         m_lights.draw(counter, m.worldToScreen, passes);
         m_randCalls += kRandCallsPerQuad * static_cast<uint32_t>(m_lights.stats().quadsDrawn);
-        m_cubes.draw(m, m_camera, passes, &m_work, counter & 1);
+        m_cubes.draw(m, m_camera, passes, counter & 1);
     }
     if (m_step.blurLevel > 0) Flat::blur(flat, passes);
     if (m_step.fadeAlpha >= 0) Flat::fade(flat, passes);

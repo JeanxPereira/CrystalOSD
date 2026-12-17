@@ -108,13 +108,9 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>&
             transform(m, origin, at, q);
             m_ring[i][m_head] = {at[0], at[1], at[2], 16};
 
-            ++m_stats.spritePackets;
             for (int pair = 0; pair < 2; ++pair) {
                 const std::array<Vec4, 4> quad = cornersOf(pair);
-                if (V::clipAll(kClipMin, kClipMax, m, quad)) {
-                    ++m_stats.quadsLeftOut;
-                    continue;
-                }
+                if (V::clipAll(kClipMin, kClipMax, m, quad)) continue;
                 ++m_stats.quadsDrawn;
                 const int32_t alpha = kAlphas[pair] * (n + 1) / 5;
                 std::array<Vertex, 4> v;
@@ -148,7 +144,6 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>&
 
     Pass trails = trailPass();
     for (int i = 0; i < kLights; ++i) {
-        ++m_stats.trailPackets;
         const int32_t end = mod128(m_tail + 1);
         int32_t at = mod128(m_head + 127);
         const int32_t length = mod128(m_head - (end - 127));
@@ -176,7 +171,6 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>&
             v.a = static_cast<uint8_t>(level << 1);
             strip.push_back(v);
             kicked.push_back(!hidden);
-            if (hidden) ++m_stats.trailHidden;
         }
         for (size_t j = 1; j < strip.size(); ++j)
             if (kicked[j]) trails.vertices.insert(trails.vertices.end(), {strip[j - 1], strip[j]});

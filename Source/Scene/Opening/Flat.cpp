@@ -168,14 +168,6 @@ void Flat::bars(const FlatInputs&, std::vector<Pass>& out) {
     out.push_back(std::move(pass));
 }
 
-int32_t Flat::page(const FlatInputs& in) {
-    return (in.counter & 1) ? 0 : (kWidth * kHeight) >> 6;
-}
-
-int32_t Flat::blurWhich(const FlatInputs& in) {
-    return in.counter & 1;
-}
-
 int32_t Flat::pictureHeight() {
     const float width = static_cast<float>(kWidth * 9);
     return toInt(width * asFloat(kShapeY) / (asFloat(kShapeX) * 16.0f));
