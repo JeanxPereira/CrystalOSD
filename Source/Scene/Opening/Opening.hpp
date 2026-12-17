@@ -6,7 +6,7 @@
 #include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Sound.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Opening/OpeningData.hpp"
 #include "Scene/Opening/Cubes.hpp"
 #include "Scene/Opening/Flat.hpp"
 #include "Scene/Opening/Fog.hpp"
@@ -22,7 +22,7 @@ namespace scene::opening {
 // call of the next frame has run when frame() returns: ended() and handOff() are known after the last drawn frame.
 class Opening {
 public:
-    Opening(const BootOptions& options, std::shared_ptr<const ProgramImage> program);
+    Opening(const BootOptions& options, const OpeningData& data);
 
     // One module frame in the OSD's order: scissor, towers, ghost, copy, fog, lights, cubes, blur, fade, logo, bars. The towers stand
     // where the options' history puts them; lights and cubes are drawn while the camera is nearer than 73.

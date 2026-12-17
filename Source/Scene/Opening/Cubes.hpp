@@ -5,7 +5,7 @@
 
 #include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Opening/OpeningData.hpp"
 #include "Scene/Opening/Timeline.hpp"
 
 namespace scene::opening {
@@ -45,7 +45,7 @@ struct CubePassSetup {
 // Five cubes, the same every run.
 class Cubes {
 public:
-    explicit Cubes(const ProgramImage& program);
+    explicit Cubes(const CubeData& data);
 
     // Per cube: turn, matrices, clip test, work record, then up to ten passes in the table's order (away faces into Extra, toward faces
     // into Display), the faces of a pass split wherever the antialiasing of a refracting face changes. field: the frame counter's parity.

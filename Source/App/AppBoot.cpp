@@ -176,6 +176,7 @@ void App::attachModules() {
             cold.gsAllocator = assets::clockTexturesEnd();
             text.font = m_coldAssets->font;
             text.program = m_coldAssets->program;
+            text.data = std::shared_ptr<const scene::browser::BrowserData>(m_programData, &m_programData->browser);
             text.inputs = scene::coldStart(*m_coldAssets, cold).clock.text;
             text.icons = m_browserIcons;
         }
@@ -191,7 +192,7 @@ void App::attachModules() {
 
 void App::buildBoot() {
     scene::opening::BootOptions boot;
-    auto opening = std::make_unique<OpeningScreen>(boot, m_program);
+    auto opening = std::make_unique<OpeningScreen>(boot, m_programData->opening);
     m_bootOpening = opening.get();
     m_bootClockForced = boot.clockForced;
     m_clockThreadDone = false;

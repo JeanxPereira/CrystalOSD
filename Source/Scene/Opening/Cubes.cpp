@@ -65,14 +65,15 @@ struct Lib {
 
 }
 
-// The table D_002B0F40 and the constants D_0036FA50..68 are read from the program.
-Cubes::Cubes(const ProgramImage& program) {
-    const float scale = program.single(0x0036fa50), spread = program.single(0x0036fa54), base = program.single(0x0036fa58), speed = program.single(0x0036fa5c);
-    const float tilt = program.single(0x0036fa60), drift = program.single(0x0036fa64), fallback = program.single(0x0036fa68);
+// The table D_002B0F40 and the constants D_0036FA50..68 come from the program.
+Cubes::Cubes(const CubeData& data) {
+    const auto& k = data.constants;
+    const float scale = k[0], spread = k[1], base = k[2], speed = k[3];
+    const float tilt = k[4], drift = k[5], fallback = k[6];
     for (int32_t n = 0; n < 5; ++n) {
-        const uint32_t at = 0x002b0f40u + static_cast<uint32_t>(n) * 16u;
+        const std::array<float, 3>& at = data.places[static_cast<size_t>(n)];
         State& s = m_cubes[static_cast<size_t>(n)];
-        s.place = {3.5f * program.single(at), 3.5f * program.single(at + 4), 150.0f - 15.0f * program.single(at + 8), 0.0f};
+        s.place = {3.5f * at[0], 3.5f * at[1], 150.0f - 15.0f * at[2], 0.0f};
         float u = static_cast<float>(n - 2) * scale;
         if (u == 0.0f) u = fallback;
         const float angle = u * static_cast<float>(n % 3) * spread + base;

@@ -79,16 +79,16 @@ std::string titleOf(const scene::Text& text, const std::vector<int32_t>& ids) {
 
 BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText& text)
     : m_pal(pal), m_cards(cards), m_slots(readCards(cards)), m_shell(presentOf(m_slots), pal), m_devices(m_slots, pal) {
-    if (text.font && text.program) {
+    if (text.font && text.program && text.data) {
         m_text.emplace(text.font, text.program, text.inputs);
-        m_chrome.emplace(text.program, *m_text);
-        m_detailConstants = scene::browser::DetailConstants::load(*text.program);
+        m_chrome.emplace(std::shared_ptr<const scene::browser::ChromeData>(text.data, &text.data->chrome), *m_text);
+        m_detailConstants = text.data->detail;
         const scene::TextSettings& settings = text.inputs.settings;
         m_devices.setDetailSettings({settings.settingsWord, static_cast<uint32_t>(settings.dateFormat), pal});
-        if (text.icons) m_icons.emplace(text.program, text.icons, pal);
+        if (text.icons) m_icons.emplace(*text.data, text.icons, pal);
         scene::browser::IconCamera camera;
         camera.pal = pal;
-        m_devices.setFlare(scene::browser::FlareConstants::load(*text.program), scene::browser::IconDraw::viewProjection(camera));
+        m_devices.setFlare(text.data->flare, scene::browser::IconDraw::viewProjection(camera));
     }
     m_devices.setOptionHost(optionHost(), [this](int32_t slot) {
         const assets::MemoryCard* card = cardImage(slot);

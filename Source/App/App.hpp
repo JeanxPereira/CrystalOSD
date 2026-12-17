@@ -28,6 +28,7 @@
 #include "Render/NativeRenderer.hpp"
 #include "Scene/Clock/Clock.hpp"
 #include "Scene/Cold/ColdStart.hpp"
+#include "Scene/Program/ProgramData.hpp"
 
 namespace app {
 
@@ -103,6 +104,7 @@ private:
     std::shared_ptr<const assets::IconImage> m_browserIcons;
 
     std::shared_ptr<const scene::ProgramImage> m_program;
+    std::shared_ptr<const scene::ProgramData> m_programData;
     std::shared_ptr<const scene::Font> m_font;
     std::optional<scene::ColdAssets> m_coldAssets;
     scene::ClockInputs m_clockInputs;

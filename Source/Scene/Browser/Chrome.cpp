@@ -12,17 +12,11 @@ namespace scene::browser {
 
 namespace {
 
-constexpr uint32_t kBlendTable = 0x002bcfc0;
-constexpr uint32_t kTileTable = 0x00366148;
-constexpr uint32_t kGuideX = 0x002bd2e0;
 constexpr int32_t kGuideSheet = 3;
 constexpr int32_t kBackgroundSheet = 7;
 constexpr int32_t kGuideTop = 0xc9 - 2;
 constexpr float kTitleRatio = 0.77f;
 constexpr float kRightTitleRatio = 0.8f;
-constexpr uint32_t kSaveTitleRatios = 0x2bd140;
-constexpr uint32_t kSaveTitleScale = 0x36fda4;
-constexpr uint32_t kSaveLineScale = 0x36fdb4;
 constexpr int32_t kSaveTitleRows[2] = {31, 45};
 constexpr float kDialogRatio = 1.0f;
 constexpr float kGuideRatio = 0.8f;
@@ -36,10 +30,10 @@ struct Blend {
     uint8_t constant = 0;
 };
 
-Blend blendOf(const ProgramImage& program, int32_t mode, int32_t fix = -1) {
-    const uint32_t at = kBlendTable + 0x30u * static_cast<uint32_t>(mode);
-    const int32_t a = program.integer(at), b = program.integer(at + 8), c = program.integer(at + 0x10), d = program.integer(at + 0x18);
-    const int32_t table = program.integer(at + 0x20);
+Blend blendOf(const ChromeData& data, int32_t mode, int32_t fix = -1) {
+    const BlendRow& row = data.blendRows[static_cast<size_t>(mode)];
+    const int32_t a = row.a, b = row.b, c = row.c, d = row.d;
+    const int32_t table = row.table;
     const uint8_t constant = static_cast<uint8_t>(fix >= 0 ? fix : table);
     if (a == 0 && b == 1 && c == 0 && d == 1) return {BlendOp::AlphaOver, 0};
     if (a == 0 && b == 1 && c == 2 && d == 1) return {BlendOp::FixedOver, constant};
@@ -73,7 +67,7 @@ Material flat(Blend blend) {
 
 }
 
-Chrome::Chrome(std::shared_ptr<const ProgramImage> program, Text& text) : m_program(std::move(program)), m_text(text) {}
+Chrome::Chrome(std::shared_ptr<const ChromeData> data, Text& text) : m_data(std::move(data)), m_text(text) {}
 
 int32_t Chrome::titleAlpha(int32_t c) {
     return c < 0xb ? 0 : ((c - 0xa) * 0x80 - (c - 0xa)) / (0x1a - 0xa);
@@ -107,9 +101,9 @@ void Chrome::background(Frame& frame, const ChromeState& s) {
     if (c == 0) return;
     const int32_t layers = ((c < 0 ? c + 3 : c) >> 2) + 4;
     for (int32_t k = 0; k < 8; ++k) {
-        const Blend blend = blendOf(*m_program, k < layers ? 6 : 7, 0x80);
+        const Blend blend = blendOf(*m_data, k < layers ? 6 : 7, 0x80);
         out.state({"browser tiles", TargetName::Display, PassTopology::Sprites, textured(kBackgroundSheet, false, blend), false});
-        const float offset = static_cast<float>(m_program->integer(kTileTable + 4u * static_cast<uint32_t>(k)) + 8) / 16.0f;
+        const float offset = static_cast<float>(m_data->tileOffsets[static_cast<size_t>(k)] + 8) / 16.0f;
         for (int32_t row = 0; row < 4; ++row)
             for (int32_t col = 0; col < 10; ++col) {
                 const float x = static_cast<float>(col * 64) + offset, y = static_cast<float>(row * 64) + offset;
@@ -126,10 +120,10 @@ void Chrome::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFr
     const int32_t areaW = s.width - 24 - areaX;
     float ratio = 1.0f;
     for (uint32_t i = 2; i < 8; ++i) {
-        ratio = m_program->single(kSaveTitleRatios + 4 * i);
+        ratio = m_data->saveTitleRatios[i];
         if (m_text.widthAt(title.first, ratio) < areaW && m_text.widthAt(title.second, ratio) < areaW) break;
     }
-    const float scale = m_program->single(title.line ? kSaveLineScale : kSaveTitleScale);
+    const float scale = title.line ? m_data->saveLineScale : m_data->saveTitleScale;
     const std::array<const std::string*, 2> lines{&title.first, &title.second};
     for (size_t i = 0; i < lines.size(); ++i) {
         if (lines[i]->empty()) continue;
@@ -159,7 +153,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
     if (s.dialogCount > 0 && s.dialogKind == 0) {
         const int32_t length = dialogLength(s.pal);
         const int32_t n = std::min(s.dialogCount, length);
-        const Blend panel = blendOf(*m_program, 3, n * 0x54 / length);
+        const Blend panel = blendOf(*m_data, 3, n * 0x54 / length);
         out.state({"browser dialog panel", TargetName::Display, PassTopology::Sprites, flat(panel), false});
         out.sprite(corner(0, 0, 4, 0, 0, 0, 0, 0, 0x80), corner(w, h, 4, 0, 0, 0, 0, 0, 0x80));
         out.cut();
@@ -196,11 +190,11 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             const int32_t alpha = guideAlpha(slot.counter);
             int32_t x;
             if (slot.slot == 3) x = s.width - m_text.widthAt(slot.label, kGuideRatio) - 0x34;
-            else x = m_program->integer(kGuideX + 16u * static_cast<uint32_t>(row) + 4u * static_cast<uint32_t>(picture));
+            else x = m_data->guideX.at(static_cast<size_t>(row))[static_cast<size_t>(picture)];
             TextFrame text;
             m_text.putAt(slot.label, x + 0x1c, kGuideLabelY, 0x60, 0x60, 0x60, alpha, kGuideRatio, text);
             emitText(out, text, "browser text");
-            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_program, 1)), false});
+            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_data, 1)), false});
             const float u = picture >= 2 ? 32.5f : 0.5f, v = picture == 1 || picture == 2 ? 32.5f : 0.5f;
             const float fx = static_cast<float>(x), fy = static_cast<float>(kGuideTop) + 0.5f;
             const uint8_t a = static_cast<uint8_t>(alpha);
@@ -210,7 +204,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
     }
 
     if (s.fadeAlpha >= 0) {
-        out.state({"browser fade", TargetName::Display, PassTopology::Sprites, flat(blendOf(*m_program, 1)), false});
+        out.state({"browser fade", TargetName::Display, PassTopology::Sprites, flat(blendOf(*m_data, 1)), false});
         const uint8_t a = static_cast<uint8_t>(s.fadeAlpha);
         out.sprite(corner(0, 0, 0xfffff, 0, 0, 0, 0, 0, a), corner(w, h, 0xffffd, 0, 0, 0, 0, 0, a));
     }
@@ -222,7 +216,7 @@ DetailText Chrome::detail(Frame& frame, const ChromeState& s, const DetailPage& 
     out.cut();
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
     if (page.kind != 0) {
-        Material gradient = flat(blendOf(*m_program, 3, detailBlend(view.count, page.transparency, view.pal)));
+        Material gradient = flat(blendOf(*m_data, 3, detailBlend(view.count, page.transparency, view.pal)));
         gradient.gouraud = true;
         out.state({"browser detail gradient", TargetName::Display, PassTopology::Triangles, gradient, false});
         const std::array<std::array<float, 2>, 4> where{{{0, 0}, {w, 0}, {0, h}, {w, h}}};
@@ -235,7 +229,7 @@ DetailText Chrome::detail(Frame& frame, const ChromeState& s, const DetailPage& 
         out.cut();
     }
     if (view.shade != 0) {
-        out.state({"browser detail shade", TargetName::Display, PassTopology::Sprites, flat(blendOf(*m_program, 2)), false});
+        out.state({"browser detail shade", TargetName::Display, PassTopology::Sprites, flat(blendOf(*m_data, 2)), false});
         const auto grey = static_cast<uint8_t>(4 * view.shade);
         out.sprite(corner(0, 0, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80), corner(w, h, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80));
         out.cut();

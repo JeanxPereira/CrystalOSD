@@ -12,9 +12,6 @@ namespace scene::opening {
 
 namespace {
 
-constexpr uint32_t kConstants = 0x0036FA74, kStatics = 0x002B1BE0, kFaces = 0x002B1380, kSigns = 0x002B1B80, kCurves = 0x002B1C10;
-constexpr uint32_t kCells = 0x002B0F90, kSource = 0x002B13A0, kEmptyName = 0x003700D0;
-constexpr uint32_t kTowerChainAddress = 0x002A4EE0;
 constexpr int32_t kTowerTexture = 6;
 
 std::string nameOf(const HistoryEntry& entry) {
@@ -25,48 +22,35 @@ std::string nameOf(const HistoryEntry& entry) {
 
 }
 
-Towers::Towers(const History& history, const ProgramImage& program) {
-    std::array<uint32_t, 6> faces;
-    std::array<int32_t, 24> signs;
-    for (int i = 0; i < 6; ++i) faces[i] = program.word(kFaces + i * 4);
-    for (int i = 0; i < 24; ++i) signs[i] = program.integer(kSigns + i * 4);
-    for (int i = 0; i < 4; ++i) {
-        m_origin[i] = program.single(kStatics + 0x10 + i * 4);
-        m_rotation[i] = program.single(kStatics + 0x20 + i * 4);
-    }
-    const auto vec = [&](uint32_t at) { return Vec4{program.single(at), program.single(at + 4), program.single(at + 8), program.single(at + 12)}; };
-    for (int i = 0; i < 4; ++i) m_shape.light[i] = vec(kTowerChainAddress + 0x10 + (8 + i) * 16);
-    m_shape.low = vec(kTowerChainAddress + 0x10 + 16 * 16);
-    m_shape.high = vec(kTowerChainAddress + 0x10 + 17 * 16);
-    std::array<int, 6> order{0, 1, 2, 3, 4, 5};
-    std::ranges::sort(order, {}, [&](int f) { return faces[f]; });
+Towers::Towers(const History& history, const TowerData& data) {
+    m_origin = data.origin;
+    m_rotation = data.rotation;
+    m_shape.light = data.light;
+    m_shape.low = data.low;
+    m_shape.high = data.high;
     for (int n = 0; n < 6; ++n) {
-        m_shape.top[n] = order[n] == 0;
+        m_shape.top[n] = data.faces[n].index == 0;
         for (int v = 0; v < 4; ++v) {
-            m_shape.position[n][v] = vec(faces[order[n]] + 0x10 + v * 16);
-            m_shape.normal[n][v] = vec(faces[order[n]] + 0x50 + v * 16);
-            m_shape.signs[n * 4 + v] = signs[order[n] * 4 + v];
+            m_shape.position[n][v] = data.faces[n].position[v];
+            m_shape.normal[n][v] = data.faces[n].normal[v];
+            m_shape.signs[n * 4 + v] = data.signs[data.faces[n].index * 4 + v];
         }
     }
-    const auto k = [&](int i) { return program.single(kConstants + i * 4); };
+    const auto k = [&](int i) { return data.constants[i]; };
     m_side = k(6);
     m_degree = k(7);
     m_quarter = k(8);
     const float shift = k(10);
-    const std::string empty = program.string(kEmptyName);
-
-    float sways[14], heights[14];
-    for (int i = 0; i < 14; ++i) {
-        sways[i] = program.single(kCurves + i * 4);
-        heights[i] = program.single(kCurves + 0x38 + i * 4);
-    }
+    const std::string& empty = data.emptyName;
+    const auto& sways = data.sways;
+    const auto& heights = data.heights;
     TowerTables& t = m_tables;
     for (size_t e = 0; e < history.size(); ++e) {
         const HistoryEntry& entry = history[e];
         if (nameOf(entry) == empty) continue;
         for (int cell = 0; cell < 6; ++cell) {
-            const int32_t column = program.integer(kCells + static_cast<uint32_t>(e) * 0x30 + cell * 8);
-            const int32_t row = program.integer(kCells + static_cast<uint32_t>(e) * 0x30 + cell * 8 + 4);
+            const int32_t column = data.cells[e][cell].column;
+            const int32_t row = data.cells[e][cell].row;
             if (column < 0 || column >= kTowerColumns || row < 0 || row >= kTowerRows) throw std::runtime_error("towers: a cell outside the grid");
             if (cell == entry.mainCell) {
                 const int index = entry.count < 14 ? entry.count : ((entry.count - 14) % 10) + 4;
@@ -82,8 +66,7 @@ Towers::Towers(const History& history, const ProgramImage& program) {
     }
     for (int c = 0; c < kTowerColumns; ++c)
         for (int r = 0; r < kTowerRows; ++r) {
-            const uint32_t at = kSource + c * 0x90 + r * 0x10;
-            const Vec4 s{program.single(at), program.single(at + 4), program.single(at + 8), program.single(at + 12)};
+            const Vec4& s = data.source[c][r];
             Vec4 p{static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(s[0]) + shift)) * 4), static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(s[1]) - 6.5)) * 4),
                    static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(static_cast<float>(static_cast<double>(s[2]) + 4)) * 12)) + 150), s[3]};
             float h = static_cast<float>(static_cast<double>(t.tall[c][r]) * 30);

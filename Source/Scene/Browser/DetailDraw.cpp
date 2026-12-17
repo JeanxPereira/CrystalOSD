@@ -7,17 +7,6 @@ namespace scene::browser {
 
 namespace {
 
-constexpr uint32_t kColourTable = 0x348b20;
-constexpr uint32_t kHeaderRatio = 0x36fcd4;
-constexpr uint32_t kDateRatio = 0x36fcd8;
-constexpr uint32_t kSizeRatio = 0x36fcdc;
-constexpr uint32_t kTitleRatios = 0x2bd140;
-constexpr uint32_t kCentreScale = 0x36fdac;
-constexpr uint32_t kRightScale = 0x36fda4;
-constexpr uint32_t kLineScale = 0x36fdb8;
-constexpr uint32_t kHintStep = 0x36fcec;
-constexpr uint32_t kHintStepPal = 0x36fce8;
-constexpr uint32_t kAngleWrap = 0x36fdc0;
 constexpr int32_t kHintRow = 179, kHintRowWide = 168;
 constexpr int32_t kHeaderRow = 103;
 constexpr int32_t kQuestionRow = 128, kAnswerRow = 148;
@@ -80,23 +69,6 @@ size_t characterEnd(const std::string& text, size_t at) {
 
 int32_t half(int32_t n) { return n / 2; }
 
-}
-
-DetailConstants DetailConstants::load(const ProgramImage& program) {
-    DetailConstants c;
-    for (uint32_t i = 0; i < 2; ++i)
-        for (uint32_t k = 0; k < 3; ++k) c.colours[i][k] = program.integer(kColourTable + 12u * i + 4u * k);
-    c.headerRatio = program.single(kHeaderRatio);
-    c.dateRatio = program.single(kDateRatio);
-    c.sizeRatio = program.single(kSizeRatio);
-    for (uint32_t i = 0; i < 8; ++i) c.titleRatios[i] = program.single(kTitleRatios + 4u * i);
-    c.centreScale = program.single(kCentreScale);
-    c.lineScale = program.single(kLineScale);
-    c.rightScale = program.single(kRightScale);
-    c.hintStep = program.single(kHintStep);
-    c.hintStepPal = program.single(kHintStepPal);
-    for (uint32_t i = 0; i < 7; ++i) c.wrap[i] = program.single(kAngleWrap + 4u * i);
-    return c;
 }
 
 int32_t detailFull(bool pal) { return pal ? 25 : 30; }

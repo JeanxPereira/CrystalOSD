@@ -10,7 +10,7 @@ namespace app {
 
 class OpeningScreen : public FrameSource {
 public:
-    OpeningScreen(const scene::opening::BootOptions& options, std::shared_ptr<const scene::ProgramImage> program);
+    OpeningScreen(const scene::opening::BootOptions& options, const scene::opening::OpeningData& data);
 
     void step() override;
     scene::Frame& frame() override { return m_frame; }

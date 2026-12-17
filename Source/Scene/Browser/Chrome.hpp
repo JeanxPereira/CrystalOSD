@@ -9,7 +9,7 @@
 #include "Scene/Browser/DetailDraw.hpp"
 #include "Scene/Math/Numeric.hpp"
 #include "Scene/Frame.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Browser/ChromeData.hpp"
 #include "Scene/Text/Text.hpp"
 
 namespace scene::browser {
@@ -44,7 +44,7 @@ struct ChromeState {
 
 class Chrome {
 public:
-    Chrome(std::shared_ptr<const ProgramImage> program, Text& text);
+    Chrome(std::shared_ptr<const ChromeData> data, Text& text);
     void background(Frame& frame, const ChromeState& state);
     void overlay(Frame& frame, const ChromeState& state);
     DetailText detail(Frame& frame, const ChromeState& state, const DetailPage& page, const DetailView& view, const DetailConstants& constants);
@@ -55,7 +55,7 @@ public:
 private:
     void saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text);
 
-    std::shared_ptr<const ProgramImage> m_program;
+    std::shared_ptr<const ChromeData> m_data;
     Text& m_text;
 };
 

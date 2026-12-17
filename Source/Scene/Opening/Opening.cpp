@@ -29,12 +29,12 @@ TowerMatrices towerMatrices(const Matrices& m) {
 
 }
 
-Opening::Opening(const BootOptions& options, std::shared_ptr<const ProgramImage> program)
+Opening::Opening(const BootOptions& options, const OpeningData& data)
     : m_options(options),
       m_timeline(options, Timeline::initialState(1)),
-      m_towers(options.history.value_or(History{}), *program),
+      m_towers(options.history.value_or(History{}), data.towers),
       m_lights(drawnPhase()),
-      m_cubes(*program) {
+      m_cubes(data.cubes) {
     m_randCalls = kSetUpRandCalls;
     m_step = m_timeline.step(options.disc.first);
     m_timeline.sceneSetUp();

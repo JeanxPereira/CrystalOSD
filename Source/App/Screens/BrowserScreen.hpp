@@ -21,6 +21,7 @@ namespace app {
 struct BrowserText {
     std::shared_ptr<const scene::Font> font;
     std::shared_ptr<const scene::ProgramImage> program;
+    std::shared_ptr<const scene::browser::BrowserData> data;
     scene::TextInputs inputs;
     std::shared_ptr<const assets::IconImage> icons;
 };

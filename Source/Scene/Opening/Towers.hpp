@@ -5,7 +5,7 @@
 
 #include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
-#include "Scene/Program/ProgramImage.hpp"
+#include "Scene/Opening/OpeningData.hpp"
 #include "Scene/Opening/TowerVertices.hpp"
 #include "Scene/Opening/Types.hpp"
 
@@ -30,7 +30,7 @@ class Towers {
 public:
     // OpeningInitTowersFog 0x00221D30: the cells from the play history, the heights and places, the fade counts;
     // func_00220D60: the 20 x 20 brightness table.
-    Towers(const History& history, const ProgramImage& program);
+    Towers(const History& history, const TowerData& data);
 
     const TowerTables& tables() const { return m_tables; }
     const std::array<std::array<float, 20>, 20>& brightness() const { return m_brightness; }

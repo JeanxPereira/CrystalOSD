@@ -7,7 +7,6 @@
 
 #include "Scene/Browser/Detail.hpp"
 #include "Scene/Math/Numeric.hpp"
-#include "Scene/Program/ProgramImage.hpp"
 
 namespace scene::browser {
 
@@ -23,8 +22,6 @@ struct DetailConstants {
     float centreScale = 1, lineScale = 1, rightScale = 1;
     float hintStep = 0, hintStepPal = 0;
     std::array<float, 7> wrap{};
-
-    static DetailConstants load(const ProgramImage& program);
 };
 
 struct DetailView {

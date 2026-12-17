@@ -11,32 +11,16 @@ using namespace scene;
 using namespace scene::browser;
 using V = opening::Vu0;
 
-constexpr uint32_t kDirections = 0x002BD7B0, kColours = 0x002BD810, kAmbient = 0x002BD870;
-constexpr uint32_t kItemAngle = 0x0036FEA4;
 constexpr int32_t kDeviceSlots = 16;
 
-Vec4 vector(const ProgramImage& program, uint32_t address) { return {program.single(address), program.single(address + 4), program.single(address + 8), program.single(address + 12)}; }
-
-IconLightTables loadTables(const ProgramImage& program) {
-    IconLightTables out;
-    for (uint32_t k = 0; k < 2; ++k) {
-        for (uint32_t i = 0; i < 3; ++i) {
-            out.directions[k][i] = vector(program, kDirections + 0x30 * k + 0x10 * i);
-            out.colours[k][i] = vector(program, kColours + 0x30 * k + 0x10 * i);
-        }
-        out.ambient[k] = vector(program, kAmbient + 0x10 * k);
-    }
-    return out;
 }
 
-}
-
-BrowserIcons::BrowserIcons(std::shared_ptr<const ProgramImage> program, std::shared_ptr<const assets::IconImage> image, bool pal)
-    : m_program(std::move(program)), m_image(std::move(image)), m_pal(pal), m_tables(loadTables(*m_program)) {
+BrowserIcons::BrowserIcons(const scene::browser::BrowserData& data, std::shared_ptr<const assets::IconImage> image, bool pal)
+    : m_image(std::move(image)), m_pal(pal), m_tables(data.lights) {
     IconCamera camera;
     camera.pal = pal;
     m_vp = IconDraw::viewProjection(camera);
-    m_saveAngles = {m_program->single(kItemAngle), 0.0f, 0.0f};
+    m_saveAngles = {data.itemAngle, 0.0f, 0.0f};
     for (int32_t slot = 0; slot < kDeviceSlots; ++slot) {
         const assets::Ico& ico = m_image->icons[static_cast<size_t>(slot)];
         m_renderer.slots().install(slot, "ICOB" + std::string(assets::kIconNames[static_cast<size_t>(slot)]), slotData(ico), m_counter);
