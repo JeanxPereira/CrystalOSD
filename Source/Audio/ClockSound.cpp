@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-#include "Audio/Driver/SnapshotBuilder.hpp"
+#include "Audio/Driver/SoundSources.hpp"
 
 namespace audio {
 namespace {
@@ -82,8 +82,7 @@ uint32_t tickCycles(Video video, uint32_t index) {
 ClockSoundSources clockSoundSources(const std::filesystem::path& resources) {
     driver::SoundImages images = driver::buildSoundImages(resources);
     ClockSoundSources sources;
-    sources.snapshot = std::move(images.snapshot);
-    sources.libsd = std::move(images.libsd);
+    sources.driver = std::move(images.driver);
     sources.spuRam = std::move(images.spuRam);
     return sources;
 }
@@ -94,8 +93,7 @@ ClockSoundSources clockSoundSources(const assets::AssetSet& decoded) {
     if (!program || !sounds) throw std::runtime_error(std::string("the decoded set lacks ") + (program ? "SNDIMAGE" : "PROGRAM") + ": give --resources once to decode it");
     driver::SoundImages images = driver::buildSoundImages(program->data, data::SndImage::fromContainer(sounds->data));
     ClockSoundSources sources;
-    sources.snapshot = std::move(images.snapshot);
-    sources.libsd = std::move(images.libsd);
+    sources.driver = std::move(images.driver);
     sources.spuRam = std::move(images.spuRam);
     return sources;
 }
@@ -107,7 +105,7 @@ ClockSound::ClockSound(ClockSoundSources sources, ClockSoundOptions options) : m
     const auto own = [this](uint32_t core, uint32_t voice) -> uint16_t { return uint16_t(m_spu.voice(int(core), int(voice)).envelope.level); };
     feed.tick = own;
     feed.allocation = own;
-    m_driver = std::make_unique<driver::Driver>(sources.snapshot, std::move(sources.libsd), feed, true);
+    m_driver = std::make_unique<driver::Driver>(std::move(sources.driver), feed);
     for (const Timed& t : kInitCommands) {
         DriverCommand c;
         c.id = t.id;

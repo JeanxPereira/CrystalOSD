@@ -8,20 +8,10 @@ namespace audio::driver {
 
 namespace {
 
-constexpr int64_t kEffectTablePointer = M(0x921c);
-constexpr int64_t kEffectRecordPointer = M(0x9210);
-constexpr int64_t kParamBases = 0x8f690;
-
-struct Table {
-    int64_t at;
-    int64_t length;
-};
-constexpr Table kTables[4] = {{kSlots, 0x660}, {kCtx, 0x10}, {kVoices, 0x5a0}, {kBankFlags, 0x600}};
-
-uint32_t paramAddress(const LibsdImage& lib, uint32_t entry) {
+uint32_t paramAddress(const Tables& tables, uint32_t entry) {
     const uint32_t core = entry & 1;
     const uint32_t stride = (entry & 0x80) != 0 ? 0x28 : 0x400;
-    const uint32_t base = lib.u32(kParamBases + ((entry >> 6) & 0x3fc));
+    const uint32_t base = tables.registerBases.at((entry >> 8) & 0xff);
     return (base + core * stride + ((entry & 0x3e) << 3)) & 0x1fffffff;
 }
 
@@ -83,12 +73,13 @@ void Driver::State::init(const DriverCommand& command) {
 
     switch (command.id) {
         case 0x6010: {
-            for (const Table& t : kTables) mem.fill(t.at, t.length);
-            for (int64_t pointer : {kEffectTablePointer, kEffectRecordPointer}) {
-                const int64_t target = mem.u32(pointer);
-                if (target != 0) mem.fill(target, 4);
+            banks = {};
+            slots.fill(Slot{});
+            ctx = Context{};
+            for (Voice& v : voices) {
+                v = Voice{};
+                v.slot = 0xffff;
             }
-            for (int j = 0; j < 24; ++j) mem.write16(kVoices + 0x3c * j + 6, 0xffff);
             sdInit();
             for (int core : {0, 1}) {
                 regs.write(reg::core(core, reg::Eea), ((0x1fffffu - (uint32_t(core) << 17)) >> 17) & 0xffff);
@@ -101,12 +92,11 @@ void Driver::State::init(const DriverCommand& command) {
             break;
         }
         case 0x6060: {
-            if (mem.u32(int64_t(a) + 0xc) != 0x64685353) return;
+            SoundFile* file = bankFileAt(a);
+            if (!file) return;
             for (int k = 0; k < 0x7f; ++k) {
-                if (mem.u32(kBankFlags + 12 * k) == 0) {
-                    mem.write32(kBankFlags + 12 * k, 1);
-                    mem.write32(kBankFlags + 12 * k + 4, a);
-                    mem.write32(kBankFlags + 12 * k + 8, b >> 3);
+                if (!banks[k].file) {
+                    banks[k] = {file, b >> 3};
                     return;
                 }
             }
@@ -114,33 +104,33 @@ void Driver::State::init(const DriverCommand& command) {
         }
         case 0x6090: {
             const int64_t bank = s16(a);
-            if (bank >= 0x80 || mem.u32(int64_t(b) + 0xc) != 0x71735353) return;
-            if (mem.u32(kBankFlags + 12 * bank) != 1) return;
-            for (int i = 0; i < 24; ++i) {
-                const int64_t slot = kSlots + 0x44 * i;
-                if (mem.u16(slot + 0x26) != 0 || mem.u16(slot + 0x28) != 0) continue;
-                mem.write16(slot + 0x26, 1);
-                mem.write16(slot + 0x28, 0);
-                mem.write32(slot + 4, 0);
-                mem.write32(slot + 0x18, b);
-                mem.write32(slot + 0x14, 0x110);
-                mem.write8(slot, mem.u8(int64_t(b) + 0x110));
-                mem.write8(slot + 2, mem.u8(int64_t(b) + 0x111));
-                mem.write8(slot + 3, mem.u8(int64_t(b) + 0x112));
-                mem.write8(slot + 1, mem.u8(slot));
-                mem.write16(slot + 0x24, bank);
-                mem.write16(slot + 0x40, mem.u16(int64_t(b) + 2));
-                mem.write16(slot + 0x3e, mem.u16(int64_t(b) + 4));
-                const int32_t product = int32_t((uint32_t(mem.u16(slot + 0x40)) * uint32_t(mem.u16(slot + 0x3e))) << 12);
-                const uint32_t hz = mem.u16(kCtx + 0xe);
+            Sequence* sequence = sequenceAt(b);
+            if (bank < 0 || bank >= kBankCount || !sequence) return;
+            if (!banks[bank].file) return;
+            for (Slot& slot : slots) {
+                if (slot.allocated || slot.playing) continue;
+                slot.allocated = true;
+                slot.playing = false;
+                slot.wait = 0;
+                slot.sequence = sequence;
+                slot.position = 0x110;
+                slot.status = sequence->file.u8(0x110);
+                slot.data1 = sequence->file.u8(0x111);
+                slot.data2 = sequence->file.u8(0x112);
+                slot.running = slot.status;
+                slot.bank = uint16_t(bank);
+                slot.division = sequence->file.u16(2);
+                slot.tempo = sequence->file.u16(4);
+                const int32_t product = int32_t((uint32_t(slot.division) * uint32_t(slot.tempo)) << 12);
+                const uint32_t hz = ctx.tickRate;
                 const int32_t divided = hz == 0 ? 0 : product / int32_t(hz);
-                mem.write32(slot + 8, div60(divided));
+                slot.step = uint32_t(div60(divided));
                 return;
             }
             return;
         }
         case 0x60a0:
-            mem.write16(kCtx + 0xe, u16(a));
+            ctx.tickRate = uint16_t(u16(a));
             break;
         case 0x60c0: {
             EffectAttr attr = getEffectAttr(s16(a));
@@ -149,59 +139,51 @@ void Driver::State::init(const DriverCommand& command) {
             break;
         }
         case 0x6130: {
-            const int64_t slot = kSlots + 0x44 * int64_t(s16(a));
-            if (s16(a) < 0x18 && s16(b) < 0x80 && mem.u16(slot + 0x26) == 1) {
-                const int64_t sq = mem.u32(slot + 0x18);
-                mem.write32(M(0x9218), sq);
-                mem.write8(sq, b);
-                mem.write32(M(0x9214), sq + 0x10);
-                for (int j = 0; j < 24; ++j) {
-                    const int64_t v = kVoices + 0x3c * j;
-                    if (mem.u16(v) == 1 && int64_t(mem.u16(v + 6)) == int64_t(s16(a)) && mem.u16(v + 0x1c) == mem.u16(slot + 0x24)) {
-                        mem.write16(v + 0x2a, mem.u8(sq));
-                        setParam(1, j, reg::Voll, voiceVolumeOf(mem, j, 0));
-                        setParam(1, j, reg::Volr, voiceVolumeOf(mem, j, 1));
+            const int32_t index = s16(a);
+            if (index < 0 || index >= kSlotCount) break;
+            const Slot& slot = slots[index];
+            if (s16(b) < 0x80 && slot.allocated) {
+                slot.sequence->volume = uint8_t(b);
+                for (int j = 0; j < kVoiceCount; ++j) {
+                    Voice& v = voices[j];
+                    if (v.active && v.slot == uint32_t(index) && v.bank == slot.bank) {
+                        v.sequenceVolume = slot.sequence->volume;
+                        setParam(1, j, reg::Voll, voiceVolumeOf(v, 0));
+                        setParam(1, j, reg::Volr, voiceVolumeOf(v, 1));
                     }
                 }
             }
             break;
         }
         case 0x6140: {
-            const int64_t slot = kSlots + 0x44 * int64_t(s16(a));
-            const uint32_t bankIndex = mem.u16(slot + 0x24);
-            const int64_t hd = mem.u32(kBanks + 12 * int64_t(bankIndex));
-            if (mem.u16(slot + 0x26) == 1 && mem.u32(kBankFlags + 12 * int64_t(bankIndex)) == 1 && mem.u32(hd + 0x10) != 0xffffffffu) {
-                mem.write16(slot + 0x28, 1);
-                mem.write16(slot + 0x3c, 0);
-            }
-            mem.write32(slot + 0x20, 0);
+            const int32_t index = s16(a);
+            if (index < 0 || index >= kSlotCount) break;
+            Slot& slot = slots[index];
+            if (slot.allocated && bankUsable(slot.bank)) slot.playing = true;
+            slot.stopped = false;
             break;
         }
         case 0x6150: {
             const int32_t index = s16(a);
-            const int64_t slot = kSlots + 0x44 * int64_t(index);
+            if (index < 0 || index >= kSlotCount) break;
+            Slot& slot = slots[index];
             const int32_t mode = s16(b);
-            const uint32_t bankIndex = mem.u16(slot + 0x24);
-            const int64_t hd = mem.u32(kBanks + 12 * int64_t(bankIndex));
-            if (!(mem.u16(slot + 0x26) == 1 && mem.u32(kBankFlags + 12 * int64_t(bankIndex)) == 1 && mem.u32(hd + 0x10) != 0xffffffffu)) break;
+            if (!(slot.allocated && bankUsable(slot.bank))) break;
             int silence = 0;
             bool proceed = true;
             if (mode == 0 || mode == 1) {
-                mem.write32(slot + 0x14, 0x110);
-                mem.write16(slot + 0x28, 0);
-                mem.write32(slot + 0x20, 1);
-                mem.write16(slot + 0x3c, 0);
-                mem.write16(slot + 0x2a, 0);
-                mem.write32(slot + 4, 0);
+                slot.position = 0x110;
+                slot.playing = false;
+                slot.stopped = true;
+                slot.loops = 0;
+                slot.wait = 0;
                 if (mode == 1) silence = 1;
             } else if (mode == 2 || mode == 3) {
-                if (mem.u16(slot + 0x28) == 1) {
-                    mem.write16(slot + 0x28, 0);
-                    mem.write16(slot + 0x3c, 1);
+                if (slot.playing) {
+                    slot.playing = false;
                     if (mode == 3) proceed = false;
-                } else if (mem.u32(slot + 0x20) == 0) {
-                    mem.write16(slot + 0x28, 1);
-                    mem.write16(slot + 0x3c, 0);
+                } else if (!slot.stopped) {
+                    slot.playing = true;
                     proceed = false;
                 } else if (mode == 3) {
                     proceed = false;
@@ -210,15 +192,13 @@ void Driver::State::init(const DriverCommand& command) {
                 proceed = false;
             }
             if (!proceed) break;
-            for (int j = 0; j < 24; ++j) {
-                const int64_t v = kVoices + 0x3c * j;
-                if (int64_t(mem.u16(v + 6)) != int64_t(index)) continue;
-                mem.write16(v, 0);
-                mem.write16(v + 8, 1);
-                mem.write16(v + 0x2e, 0x40);
-                mem.write16(v + 0x14, 0);
-                mem.write16(v + 0x16, 0);
-                mem.write32(slot + 0x10, mem.u32(slot + 0x10) | (uint32_t(1) << j));
+            for (int j = 0; j < kVoiceCount; ++j) {
+                Voice& v = voices[j];
+                if (v.slot != uint32_t(index)) continue;
+                v.active = false;
+                v.released = true;
+                v.lfo = false;
+                slot.off |= uint32_t(1) << j;
                 if (silence == 1) {
                     setParam(1, j, reg::Adsr1, 0);
                     setParam(1, j, reg::Adsr2, 0);
@@ -227,14 +207,13 @@ void Driver::State::init(const DriverCommand& command) {
                     setParam(1, j, reg::Adsr2, (adsr2 & 0xffc0) | u16(c));
                 }
             }
-            const int64_t channels = int64_t(mem.u32(slot + 0x18)) + 0x10;
-            for (int k = 0; k < 16; ++k) mem.write8(channels + 16 * k + 9, 0);
-            setSwitch(1, reg::Koff0, mem.u32(slot + 0x10));
-            mem.write32(slot + 0x10, 0);
+            for (Channel& channel : slot.sequence->channels) channel.lfoDepth = 0;
+            setSwitch(1, reg::Koff0, slot.off);
+            slot.off = 0;
             break;
         }
         case 0x8010:
-            regs.write(paramAddress(lib, u16(a)), u16(b));
+            regs.write(paramAddress(tables, u16(a)), u16(b));
             break;
         case 0x8070: {
             const uint32_t entry = u16(a);
@@ -251,7 +230,7 @@ void Driver::State::init(const DriverCommand& command) {
             } else if (kind == 8) {
                 regs.write(attrAddress, (attr & 0xc0ff) | ((value & 0x3f) << 8));
             } else {
-                const uint32_t bit = lib.u16(kLibsdState + 0x12 + (entry & 0xe)) & 31;
+                const uint32_t bit = tables.attrBits[(entry & 0xe) >> 1] & 31;
                 regs.write(attrAddress, ((attr & ~(uint32_t(1) << bit)) | ((value & 1) << bit)) & 0xffff);
             }
             break;
@@ -262,8 +241,9 @@ void Driver::State::init(const DriverCommand& command) {
         case 0x6310:
             if (command.id == 0x6310) {
                 const int64_t bank = s16(a);
-                const int64_t hd = mem.u32(kBanks + 12 * bank);
-                mem.write32(hd + mem.u32(hd + 0x2c), int64_t(s16(b)));
+                if (bank < 0 || bank >= kBankCount || !banks[bank].file) break;
+                SoundFile& hd = *banks[bank].file;
+                hd.write32(hd.u32(0x2c), uint32_t(s16(b)));
             }
             break;
         default: {

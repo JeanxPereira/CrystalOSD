@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "Audio/SpuWrite.hpp"
-#include "Audio/Driver/Memory.hpp"
+#include "Audio/Driver/Tables.hpp"
 
 namespace audio::driver {
 
@@ -26,7 +26,7 @@ inline constexpr uint32_t kTickCyclesNtsc = 599776;
 
 class Driver {
 public:
-    Driver(const Snapshot& snapshot, assets::Bytes libsd, EnvxFeed feed, bool coldStart = false);
+    Driver(Sources sources, EnvxFeed feed);
     ~Driver();
     Driver(const Driver&) = delete;
     Driver& operator=(const Driver&) = delete;

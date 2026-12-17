@@ -19,8 +19,7 @@ namespace audio {
 enum class Video { Ntsc, Pal };
 
 struct ClockSoundSources {
-    driver::Snapshot snapshot;
-    assets::Bytes libsd;
+    driver::Sources driver;
     assets::Bytes spuRam;
     uint32_t spuTicks = 0;
 };

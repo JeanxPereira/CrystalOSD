@@ -1,4 +1,4 @@
-#include "Audio/Driver/SnapshotBuilder.hpp"
+#include "Audio/Driver/SoundSources.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -18,14 +18,16 @@ constexpr uint32_t kElfMagic = 0x464c457f;
 constexpr uint32_t kProgramLoad = 1;
 constexpr uint32_t kProgramIopMod = 0x70000080;
 constexpr uint32_t kSectionRel = 9;
-constexpr uint32_t kImportMagic = 0x41e00000;
-constexpr uint32_t kExportMagic = 0x41c00000;
-constexpr uint32_t kJumpReturn = 0x03e00008;
 constexpr uint32_t kRelocWord = 2, kRelocJump = 4, kRelocHigh = 5, kRelocLow = 6;
+constexpr int64_t kLibsdModuleBase = 0x8b830;
 
 constexpr std::string_view kOsdsndName = "sdr_driver";
 constexpr std::string_view kLibsdName = "Sound_Device_Library";
 constexpr uint32_t kOsdsndFile = 37360, kOsdsndMemory = 42304, kLibsdFile = 18528, kLibsdMemory = 18584;
+
+constexpr size_t kPitchAt = 0x8a30, kPanAt = 0x8ef0;
+constexpr size_t kRegisterBasesAt = 0x8f690 - 0x8b830, kEffectSizesAt = 0x8f7e8 - 0x8b830, kPresetsAt = 0x8f810 - 0x8b830, kAttrBitsAt = 0x90012 - 0x8b830;
+constexpr size_t kPresetSize = 0x44;
 
 struct Relocation {
     uint32_t offset;
@@ -115,30 +117,6 @@ assets::Bytes relocate(const Irx& irx, uint32_t base) {
     return img;
 }
 
-std::string tableName(assets::View img, size_t at) {
-    std::string name;
-    for (size_t k = 0; k < 8 && at + 12 + k < img.size() && img[at + 12 + k] != 0; ++k) name.push_back(char(img[at + 12 + k]));
-    return name;
-}
-
-void resolveImports(assets::Bytes& client, const assets::Bytes& provider, std::string_view library) {
-    std::vector<uint32_t> exports;
-    for (size_t at = 0; at + 20 <= provider.size(); at += 4) {
-        if (assets::le32(provider, at) != kExportMagic || tableName(provider, at) != library) continue;
-        for (size_t p = at + 20; p + 4 <= provider.size() && assets::le32(provider, p) != 0; p += 4) exports.push_back(assets::le32(provider, p));
-        break;
-    }
-    if (exports.empty()) throw std::runtime_error("the sound library exports nothing");
-    for (size_t at = 0; at + 20 <= client.size(); at += 4) {
-        if (assets::le32(client, at) != kImportMagic || tableName(client, at) != library) continue;
-        for (size_t p = at + 20; p + 8 <= client.size() && assets::le32(client, p) == kJumpReturn; p += 8) {
-            const uint32_t index = assets::le32(client, p + 4) & 0xffff;
-            if (index >= exports.size()) throw std::runtime_error("an import is past the export table");
-            put32(client, p, 0x08000000u | ((exports[index] >> 2) & 0x3ffffffu));
-        }
-    }
-}
-
 const Irx& pick(const std::vector<Irx>& modules, std::string_view name, uint32_t file, uint32_t memory) {
     const Irx* found = nullptr;
     for (const Irx& m : modules) {
@@ -149,11 +127,6 @@ const Irx& pick(const std::vector<Irx>& modules, std::string_view name, uint32_t
     if (!found) throw std::runtime_error("the program holds no " + std::string(name) + " module");
     if (found->image.size() != file || found->memory != memory) throw std::runtime_error(std::string(name) + " is not HDD OSD 1.10U's module");
     return *found;
-}
-
-void load(assets::Bytes& ram, int64_t at, assets::View data) {
-    if (at < 0 || size_t(at) + data.size() > ram.size()) throw std::runtime_error("sound image outside IOP RAM");
-    std::copy(data.begin(), data.end(), ram.begin() + at);
 }
 
 size_t round16(size_t v) { return (v + 15) & ~size_t(15); }
@@ -167,34 +140,26 @@ SoundImages buildSoundImages(assets::View program, const data::SndImage& sound) 
     const Irx& libsd = pick(modules, kLibsdName, kLibsdFile, kLibsdMemory);
 
     const assets::Bytes libsdImage = relocate(libsd, uint32_t(kLibsdModuleBase));
-    assets::Bytes osdsndImage = relocate(osdsnd, uint32_t(kOsdsndBase));
-    resolveImports(osdsndImage, libsdImage, "libsd");
 
-    assets::Bytes ram(IopMemory::kSize, 0);
-    load(ram, kLibsdModuleBase, libsdImage);
-    load(ram, kOsdsndBase, osdsndImage);
-
-    assets::Bytes area;
-    size_t bodyStart = 0;
-    for (std::string_view name : data::kSoundMembers) {
-        const assets::Bytes& member = sound.member(name);
-        const size_t start = round16(area.size());
-        area.resize(start + member.size(), 0);
-        std::copy(member.begin(), member.end(), area.begin() + std::ptrdiff_t(start));
-        if (name == "SNDOSDDB") bodyStart = start;
+    SoundImages out;
+    Tables& t = out.driver.tables;
+    const assets::View code = osdsnd.image, lib = libsdImage;
+    for (size_t k = 0; k < kPitchEntries; ++k) t.pitch[k] = assets::le16(code, kPitchAt + 2 * k);
+    for (size_t k = 0; k < kPanEntries; ++k) t.pan[k] = {code[kPanAt + 2 * k], code[kPanAt + 2 * k + 1]};
+    for (size_t k = 0; k < kRegisterBases; ++k) t.registerBases[k] = assets::le32(lib, kRegisterBasesAt + 4 * k);
+    for (size_t k = 0; k < kAttrBits; ++k) t.attrBits[k] = assets::le16(lib, kAttrBitsAt + 2 * k);
+    for (size_t m = 0; m < kEffectModes; ++m) {
+        t.effectSizes[m] = assets::le32(lib, kEffectSizesAt + 4 * m);
+        EffectPreset& preset = t.presets[m];
+        const size_t at = kPresetsAt + kPresetSize * m;
+        preset.flags = assets::le32(lib, at);
+        for (size_t bit = 0; bit < kPresetFields; ++bit) preset.values[bit] = assets::le16(lib, at + 4 + 2 * bit);
     }
-    const size_t window = size_t(kSoundIopBase + int64_t(kSoundIopSize) - kStagingBase);
-    load(ram, kStagingBase, assets::View(area).subspan(bodyStart, std::min(area.size() - bodyStart, window)));
     for (const StagedMember& m : kStagedMembers) {
         assets::Bytes padded = sound.member(m.name);
         padded.resize(round16(padded.size()), 0);
-        load(ram, m.address, padded);
+        out.driver.files.emplace_back(m.address, std::move(padded));
     }
-
-    SoundImages out;
-    out.snapshot.osdsnd.assign(ram.begin() + kOsdsndBase, ram.begin() + kOsdsndBase + int64_t(kOsdsndSize));
-    out.snapshot.iop.assign(ram.begin() + kSoundIopBase, ram.begin() + kSoundIopBase + int64_t(kSoundIopSize));
-    out.libsd.assign(ram.begin() + kLibsdBase, ram.begin() + kLibsdBase + int64_t(kLibsdImageSize));
     out.spuRam = sound.spuRam();
     return out;
 }

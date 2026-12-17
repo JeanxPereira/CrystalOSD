@@ -5,18 +5,12 @@
 
 #include "Assets/Bytes.hpp"
 #include "Audio/Data/SndImage.hpp"
-#include "Audio/Driver/Memory.hpp"
+#include "Audio/Driver/Tables.hpp"
 
 namespace audio::driver {
 
-inline constexpr int64_t kLibsdModuleBase = 0x8b830;
-inline constexpr size_t kLibsdImageSize = 0x10130;
-inline constexpr size_t kSoundIopSize = 0xf000;
-inline constexpr int64_t kStagingBase = 0xebc00;
-
 struct SoundImages {
-    Snapshot snapshot;
-    assets::Bytes libsd;
+    Sources driver;
     assets::Bytes spuRam;
 };
 
