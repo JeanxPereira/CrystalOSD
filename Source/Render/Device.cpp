@@ -122,6 +122,7 @@ Device::Device(SDL_Window* window, const DeviceOptions& options) : m_window(wind
     allocator.device = m_device.device;
     allocator.instance = m_instance.instance;
     allocator.vulkanApiVersion = VK_API_VERSION_1_4;
+    allocator.preferredLargeHeapBlockSize = 4ull << 20;
     check(vmaCreateAllocator(&allocator, &m_allocator), "allocator");
 
     if (!window) return;

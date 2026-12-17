@@ -287,7 +287,7 @@ NativeRenderer::Buffer NativeRenderer::createBuffer(VkDeviceSize size, VkBufferU
     info.usage = usage;
     VmaAllocationCreateInfo alloc{};
     alloc.usage = VMA_MEMORY_USAGE_AUTO;
-    alloc.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT |
+    alloc.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT | (usage & (VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT) ? VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT : 0) |
                   (usage & VK_BUFFER_USAGE_TRANSFER_DST_BIT ? VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT : VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
     VmaAllocationInfo result{};
     check(vmaCreateBuffer(m_device.allocator(), &info, &alloc, &buffer.buffer, &buffer.allocation, &result), "buffer");
