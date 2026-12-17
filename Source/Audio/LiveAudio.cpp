@@ -21,6 +21,7 @@ constexpr uint64_t kUnmeasuredSendSpacing = 26;
 constexpr uint64_t kEeStartAfterInit = 15000;
 constexpr uint16_t kRampId = 0x60D0;
 constexpr uint16_t kSpdifId = 0x8070;
+constexpr uint16_t kEffectId = 0x6300;
 
 uint64_t spacingAfter(uint16_t id) {
     switch (id) {
@@ -125,6 +126,7 @@ std::vector<SoundCommand> LiveAudio::drain() {
         previous = id;
     };
     for (const SoundCommand& c : sent) {
+        if (paused() && c.id == kEffectId) continue;
         DriverCommand d;
         d.id = c.id;
         d.words = {extend(c.a1), extend(c.a2), extend(c.a3), 0, 0};
@@ -148,7 +150,7 @@ void LiveAudio::step() {
     ++m_stats.frames;
     std::vector<int16_t>& out = m_last;
     out.assign(size_t(2) * count, 0);
-    guarded([&] { m_sound.render(out.data(), count); });
+    if (!paused()) guarded([&] { m_sound.render(out.data(), count); });
     if (m_stats.failed) return;
     m_stats.samples += count;
     for (int16_t v : out) {

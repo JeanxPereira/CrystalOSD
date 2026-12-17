@@ -49,6 +49,7 @@ public:
 
 private:
     template <class F> void guarded(F&& body);
+    bool paused() const { return m_muted && m_options.device && m_options.wav.empty(); }
 
     ClockSound m_sound;
     EeSoundQueue m_queue;
