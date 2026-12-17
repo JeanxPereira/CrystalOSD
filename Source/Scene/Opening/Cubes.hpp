@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Scene/Frame.hpp"
+#include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Program/ProgramImage.hpp"
 #include "Scene/Opening/Timeline.hpp"
@@ -49,7 +49,7 @@ public:
 
     // Per cube: turn, matrices, clip test, work record, then up to ten passes in the table's order (away faces into Extra, toward faces
     // into Display), the faces of a pass split wherever the antialiasing of a refracting face changes. field: the frame counter's parity.
-    void draw(const Matrices& matrices, const Vec4& cameraPosition, std::vector<Pass>& out, int32_t field = 0);
+    void draw(const Matrices& matrices, const Vec4& cameraPosition, DrawList& out, int32_t field = 0);
 
 private:
     struct State {

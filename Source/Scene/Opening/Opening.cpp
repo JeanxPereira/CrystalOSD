@@ -83,23 +83,21 @@ Frame Opening::frame() {
     flat.blurLevel = m_step.blurLevel;
     flat.fillSprites = counter < 2 && m_options.coldStart ? 1 : 2;
 
-    std::vector<Pass>& passes = out.passes;
-    Flat::scissor(flat, passes);
-    const size_t towers = passes.size();
-    m_towers.draw(counter, towerMatrices(m), m_camera, passes);
-    for (size_t i = towers; i < passes.size(); ++i) passes[i].scissor = kProcessScissor;
-    Flat::ghost(flat, passes);
-    Flat::copyToStore(flat, passes);
-    m_fog.draw(m.worldToScreen, passes);
+    DrawList list(out, true);
+    Flat::scissor(flat, list);
+    m_towers.draw(counter, towerMatrices(m), m_camera, list);
+    Flat::ghost(flat, list);
+    Flat::copyToStore(flat, list);
+    m_fog.draw(m.worldToScreen, list);
     if (m_camera[2] < kNearEnough) {
-        m_lights.draw(counter, m.worldToScreen, passes);
+        m_lights.draw(counter, m.worldToScreen, list);
         m_randCalls += kRandCallsPerQuad * static_cast<uint32_t>(m_lights.stats().quadsDrawn);
-        m_cubes.draw(m, m_camera, passes, counter & 1);
+        m_cubes.draw(m, m_camera, list, counter & 1);
     }
-    if (m_step.blurLevel > 0) Flat::blur(flat, passes);
-    if (m_step.fadeAlpha >= 0) Flat::fade(flat, passes);
-    if (m_step.logoAlpha >= 0) Flat::logo(flat, passes);
-    Flat::bars(flat, passes);
+    if (m_step.blurLevel > 0) Flat::blur(flat, list);
+    if (m_step.fadeAlpha >= 0) Flat::fade(flat, list);
+    if (m_step.logoAlpha >= 0) Flat::logo(flat, list);
+    Flat::bars(flat, list);
 
     m_sounds = m_step.sounds;
     m_commands.clear();

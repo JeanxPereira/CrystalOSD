@@ -261,10 +261,11 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
         m_frame = {};
         m_frame.depthBits = 24;
         m_frame.textureSet = scene::TextureSet::Opening;
-        scene::opening::Flat::scissor(m_frame.passes);
+        scene::DrawList list(m_frame, true);
+        scene::opening::Flat::scissor(list);
         scene::opening::FlatInputs fade;
         fade.fadeAlpha = fadeAlpha;
-        if (fadeAlpha >= 0) scene::opening::Flat::fade(fade, m_frame.passes);
+        if (fadeAlpha >= 0) scene::opening::Flat::fade(fade, list);
     }
 }
 

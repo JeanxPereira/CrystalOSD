@@ -35,7 +35,8 @@ void BootChain::blank() {
     m_frame = {};
     m_frame.textureSet = scene::TextureSet::Opening;
     m_frame.depthBits = 24;
-    scene::opening::Flat::scissor(m_frame.passes);
+    scene::DrawList list(m_frame, true);
+    scene::opening::Flat::scissor(list);
 }
 
 void BootChain::step() {

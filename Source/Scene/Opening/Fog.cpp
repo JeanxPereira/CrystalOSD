@@ -49,7 +49,7 @@ Fog::Fog() {
         }
 }
 
-void Fog::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
+void Fog::draw(const Mat4& worldToScreen, DrawList& out) {
     using V = Vu0;
     const float step = asFloat(kStepBits);
     for (int layer = 0; layer < 6; ++layer) {
@@ -58,20 +58,19 @@ void Fog::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
         m_offsets[layer] = scroll;
         const float drop = static_cast<float>(layer) * 5.0f;
 
-        Pass pass;
-        pass.name = "fog " + std::to_string(layer);
-        pass.target = TargetName::Display;
-        pass.topology = PassTopology::Triangles;
-        pass.material.source = SourceKind::Texture;
-        pass.material.texture = kTextures[layer];
-        pass.material.coordinates = CoordinateKind::Projective;
-        pass.material.sampling = Sampling::Repeat;
-        pass.material.bilinear = true;
-        pass.material.blend = BlendOp::FixedAdd;
-        pass.material.blendConstant = 20;
-        pass.material.depthTest = DepthTest::GreaterEqual;
-        pass.material.depthWrite = false;
-        pass.material.gouraud = true;
+        Material material;
+        material.source = SourceKind::Texture;
+        material.texture = kTextures[layer];
+        material.coordinates = CoordinateKind::Projective;
+        material.sampling = Sampling::Repeat;
+        material.bilinear = true;
+        material.blend = BlendOp::FixedAdd;
+        material.blendConstant = 20;
+        material.depthTest = DepthTest::GreaterEqual;
+        material.depthWrite = false;
+        material.gouraud = true;
+        out.cut();
+        out.state({"fog " + std::to_string(layer), TargetName::Display, PassTopology::Triangles, material, false});
 
         for (int row = 0; row < 16; ++row)
             for (int column = 0; column < 16; ++column) {
@@ -104,9 +103,8 @@ void Fog::draw(const Mat4& worldToScreen, std::vector<Pass>& out) {
                     v.b = static_cast<uint8_t>(level);
                     v.a = 0x80;
                 }
-                pass.vertices.insert(pass.vertices.end(), {quad[0], quad[1], quad[2], quad[1], quad[2], quad[3]});
+                out.strip(quad);
             }
-        if (!pass.vertices.empty()) out.push_back(std::move(pass));
     }
 }
 

@@ -26,36 +26,29 @@ std::array<Vec4, 4> cornersOf(int pair) {
 }
 constexpr float kCoordinates[4][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
 
-Pass spritePass() {
-    Pass pass;
-    pass.name = "light sprites";
-    pass.target = TargetName::Display;
-    pass.topology = PassTopology::Triangles;
-    pass.material.source = SourceKind::Texture;
-    pass.material.texture = kLightTexture;
-    pass.material.coordinates = CoordinateKind::Projective;
-    pass.material.sampling = Sampling::Repeat;
-    pass.material.bilinear = true;
-    pass.material.blend = BlendOp::Add;
-    pass.material.blendConstant = kAlphaFix;
-    pass.material.depthTest = DepthTest::Always;
-    pass.material.depthWrite = false;
-    pass.material.gouraud = true;
-    return pass;
+DrawState spriteState() {
+    Material m;
+    m.source = SourceKind::Texture;
+    m.texture = kLightTexture;
+    m.coordinates = CoordinateKind::Projective;
+    m.sampling = Sampling::Repeat;
+    m.bilinear = true;
+    m.blend = BlendOp::Add;
+    m.blendConstant = kAlphaFix;
+    m.depthTest = DepthTest::Always;
+    m.depthWrite = false;
+    m.gouraud = true;
+    return {"light sprites", TargetName::Display, PassTopology::Triangles, m, false};
 }
 
-Pass trailPass() {
-    Pass pass;
-    pass.name = "light trails";
-    pass.target = TargetName::Display;
-    pass.topology = PassTopology::Lines;
-    pass.material.blend = BlendOp::Add;
-    pass.material.blendConstant = kAlphaFix;
-    pass.material.depthTest = DepthTest::Always;
-    pass.material.depthWrite = false;
-    pass.material.gouraud = true;
-    pass.edgeSmoothing = true;
-    return pass;
+DrawState trailState() {
+    Material m;
+    m.blend = BlendOp::Add;
+    m.blendConstant = kAlphaFix;
+    m.depthTest = DepthTest::Always;
+    m.depthWrite = false;
+    m.gouraud = true;
+    return {"light trails", TargetName::Display, PassTopology::Lines, m, true};
 }
 
 }
@@ -65,7 +58,7 @@ Lights::Lights(uint32_t phase) : m_phase(static_cast<int32_t>(phase)) {
         for (Mat4& m : light) m = Vu0::unitMatrix();
 }
 
-void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>& out) {
+void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out) {
     m_stats = {};
     using V = Vu0;
     const float ka = asFloat(kFactorBits[0]), kb = asFloat(kFactorBits[1]), kc = asFloat(kFactorBits[2]), kd = asFloat(kFactorBits[3]);
@@ -80,7 +73,8 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>&
         ints[2] = toInt(p[2] * q * 16.0f) >> 4;
     };
 
-    Pass sprites = spritePass();
+    out.cut();
+    out.state(spriteState());
     for (int i = 0; i < kLights; ++i) {
         const float a = (static_cast<float>(counter + m_phase) + static_cast<float>(17 * i)) * ka * (static_cast<float>(i) + 10.0f) * kb;
         const float b = (static_cast<float>(counter + m_phase) + static_cast<float>(15 * i)) * kc * (static_cast<float>(i) + 10.0f) * kd;
@@ -133,16 +127,15 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>&
                     }
                     v[k].a = static_cast<uint8_t>(alpha);
                 }
-                sprites.vertices.insert(sprites.vertices.end(), {v[0], v[1], v[2], v[1], v[2], v[3]});
+                out.strip(v);
             }
         }
     }
-    if (!sprites.vertices.empty()) out.push_back(std::move(sprites));
-
     m_head = mod128(m_head + 1);
     if (m_head == m_tail) m_tail = mod128(m_tail + 1);
 
-    Pass trails = trailPass();
+    out.cut();
+    out.state(trailState());
     for (int i = 0; i < kLights; ++i) {
         const int32_t end = mod128(m_tail + 1);
         int32_t at = mod128(m_head + 127);
@@ -173,9 +166,8 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>&
             kicked.push_back(!hidden);
         }
         for (size_t j = 1; j < strip.size(); ++j)
-            if (kicked[j]) trails.vertices.insert(trails.vertices.end(), {strip[j - 1], strip[j]});
+            if (kicked[j]) out.lineStrip(std::array<Vertex, 2>{strip[j - 1], strip[j]});
     }
-    if (!trails.vertices.empty()) out.push_back(std::move(trails));
 }
 
 

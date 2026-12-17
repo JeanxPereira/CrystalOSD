@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "Scene/Math/Numeric.hpp"
-#include "Scene/Frame.hpp"
+#include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
 
 namespace scene::opening {
@@ -19,7 +19,7 @@ class Lights {
 public:
     static constexpr int kLights = 4, kRing = 128;
     explicit Lights(uint32_t phase);
-    void draw(int32_t counter, const Mat4& worldToScreen, std::vector<Pass>& out);
+    void draw(int32_t counter, const Mat4& worldToScreen, DrawList& out);
 
     int32_t head() const { return m_head; }
     int32_t tail() const { return m_tail; }

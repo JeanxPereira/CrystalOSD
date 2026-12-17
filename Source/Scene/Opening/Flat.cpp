@@ -1,5 +1,7 @@
 #include "Scene/Opening/Flat.hpp"
 
+#include <optional>
+
 
 namespace scene::opening {
 
@@ -34,16 +36,16 @@ Vertex corner(float x, float y, uint32_t z, float u, float v, uint8_t r, uint8_t
 }
 
 // pktSetTexRect (0x0021B7A0): half a texel in at the first corner, half a pixel in at the second.
-void texturedSprite(Pass& pass, const int32_t (&place)[4], const int32_t (&source)[4], uint32_t z, uint8_t grey, uint8_t alpha) {
-    pass.vertices.push_back(corner(static_cast<float>(place[0]), static_cast<float>(place[1]), z, static_cast<float>(source[0]) + 0.5f, static_cast<float>(source[1]) + 0.5f, grey, grey, grey, alpha));
-    pass.vertices.push_back(corner(static_cast<float>(place[0] + place[2]) - 0.5f, static_cast<float>(place[1] + place[3]) - 0.5f, z, static_cast<float>(source[0] + source[2]),
-                                   static_cast<float>(source[1] + source[3]), grey, grey, grey, alpha));
+void texturedSprite(DrawList& out, const int32_t (&place)[4], const int32_t (&source)[4], uint32_t z, uint8_t grey, uint8_t alpha) {
+    out.sprite(corner(static_cast<float>(place[0]), static_cast<float>(place[1]), z, static_cast<float>(source[0]) + 0.5f, static_cast<float>(source[1]) + 0.5f, grey, grey, grey, alpha),
+               corner(static_cast<float>(place[0] + place[2]) - 0.5f, static_cast<float>(place[1] + place[3]) - 0.5f, z, static_cast<float>(source[0] + source[2]),
+                      static_cast<float>(source[1] + source[3]), grey, grey, grey, alpha));
 }
 
 // pktSetFlatRect: the second corner one sixteenth in.
-void flatSprite(Pass& pass, const int32_t (&rect)[4], const uint8_t (&colour)[4], uint32_t z) {
-    pass.vertices.push_back(corner(static_cast<float>(rect[0]), static_cast<float>(rect[1]), z, 0, 0, colour[0], colour[1], colour[2], colour[3]));
-    pass.vertices.push_back(corner(static_cast<float>(rect[0] + rect[2]) - kPixel, static_cast<float>(rect[1] + rect[3]) - kPixel, z, 0, 0, colour[0], colour[1], colour[2], colour[3]));
+void flatSprite(DrawList& out, const int32_t (&rect)[4], const uint8_t (&colour)[4], uint32_t z) {
+    out.sprite(corner(static_cast<float>(rect[0]), static_cast<float>(rect[1]), z, 0, 0, colour[0], colour[1], colour[2], colour[3]),
+               corner(static_cast<float>(rect[0] + rect[2]) - kPixel, static_cast<float>(rect[1] + rect[3]) - kPixel, z, 0, 0, colour[0], colour[1], colour[2], colour[3]));
 }
 
 Material fromTarget(TargetName target, bool colourOnly) {
@@ -59,83 +61,68 @@ Material fromTarget(TargetName target, bool colourOnly) {
     return m;
 }
 
-Pass sprites(const char* name, TargetName target, const Material& material) {
-    Pass pass;
-    pass.name = name;
-    pass.target = target;
-    pass.topology = PassTopology::Sprites;
-    pass.material = material;
-    return pass;
+void begin(DrawList& out, const char* name, TargetName target, const Material& material, std::optional<std::array<int32_t, 4>> scissor = std::nullopt) {
+    out.cut();
+    out.state({name, target, PassTopology::Sprites, material, false, scissor});
 }
 
 }
 
 // The black fill that opens every frame in the dump (measured, writer not read; two sprites; one in the first frame after a cold boot (opening-full counter 1; a saved-state run has no dump frame for its first call)); OpeningProcess's own SCISSOR_1 write (vif1SetSCISSOR_1 with 1, 1, W - 2, H - 2) is the ghost's Pass::scissor
-void Flat::scissor(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::scissor(const FlatInputs& in, DrawList& out) {
     Material m;
     m.depthTest = DepthTest::Always;
     m.depthWrite = true;
-    Pass pass = sprites("scissor", TargetName::Display, m);
-    for (int i = 0; i < in.fillSprites; ++i) {
-        pass.vertices.push_back(corner(0, 0, 0, 0, 0, 0, 0, 0, 0));
-        pass.vertices.push_back(corner(static_cast<float>(kWidth), static_cast<float>(kHeight), 0, 0, 0, 0, 0, 0, 0));
-    }
-    out.push_back(std::move(pass));
+    begin(out, "scissor", TargetName::Display, m);
+    for (int i = 0; i < in.fillSprites; ++i) out.sprite(corner(0, 0, 0, 0, 0, 0, 0, 0, 0), corner(static_cast<float>(kWidth), static_cast<float>(kHeight), 0, 0, 0, 0, 0, 0, 0));
 }
 
-void Flat::scissor(std::vector<Pass>& out) {
+void Flat::scissor(DrawList& out) {
     scissor(FlatInputs{}, out);
 }
 
-void Flat::ghost(const FlatInputs&, std::vector<Pass>& out) {
+void Flat::ghost(const FlatInputs&, DrawList& out) {
     Material m = fromTarget(TargetName::Store, true);
     m.blend = BlendOp::FixedOver;
     m.blendConstant = 0x50;
     m.depthTest = DepthTest::Always;
-    Pass pass = sprites("ghost", TargetName::Display, m);
-    pass.scissor = kProcessScissor;
+    begin(out, "ghost", TargetName::Display, m, kProcessScissor);
     const int32_t place[4] = {0, 0, kWidth, kHeight}, source[4] = {0, 0, kWidth >> 1, kHeight};
-    texturedSprite(pass, place, source, kFarthest, 0x80, 0x80);
-    out.push_back(std::move(pass));
+    texturedSprite(out, place, source, kFarthest, 0x80, 0x80);
 }
 
-void Flat::copyToStore(const FlatInputs&, std::vector<Pass>& out) {
-    Material material = fromTarget(TargetName::Display, false);
-    Pass pass = sprites("copy", TargetName::Store, material);
+void Flat::copyToStore(const FlatInputs&, DrawList& out) {
+    begin(out, "copy", TargetName::Store, fromTarget(TargetName::Display, false));
     const int32_t place[4] = {0, 0, kWidth >> 1, kHeight}, source[4] = {0, 0, kWidth, kHeight};
-    texturedSprite(pass, place, source, kFarthest, kTextureColour, kTextureColour);
-    out.push_back(std::move(pass));
+    texturedSprite(out, place, source, kFarthest, kTextureColour, kTextureColour);
 }
 
-void Flat::blur(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::blur(const FlatInputs& in, DrawList& out) {
     const int32_t n = in.blurLevel;
     const int32_t full[4] = {0, 0, kWidth, kHeight};
     for (int32_t i = 0; i < n; ++i) {
         const int32_t shrink = i * (n - 1);
         const int32_t small[4] = {0, 0, ((kWidth * 7) >> 3) - 1 - shrink, ((kHeight * 7) >> 3) - 1 - shrink};
-        Pass into = sprites("blur into extra", TargetName::Extra, fromTarget(TargetName::Display, false));
-        texturedSprite(into, small, full, kFarthest, kTextureColour, kTextureColour);
-        out.push_back(std::move(into));
-        Pass back = sprites("blur back", TargetName::Display, fromTarget(TargetName::Extra, false));
-        texturedSprite(back, full, small, kFarthest, kTextureColour, kTextureColour);
-        out.push_back(std::move(back));
+        begin(out, "blur into extra", TargetName::Extra, fromTarget(TargetName::Display, false));
+        texturedSprite(out, small, full, kFarthest, kTextureColour, kTextureColour);
+        begin(out, "blur back", TargetName::Display, fromTarget(TargetName::Extra, false));
+        texturedSprite(out, full, small, kFarthest, kTextureColour, kTextureColour);
     }
 }
 
-void Flat::fade(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::fade(const FlatInputs& in, DrawList& out) {
     Material m;
     m.blend = BlendOp::AlphaOver;
     m.depthTest = DepthTest::Always;
     m.depthWrite = false;
-    Pass pass = sprites("fade", TargetName::Display, m);
+    begin(out, "fade", TargetName::Display, m);
     const uint8_t alpha = static_cast<uint8_t>(in.fadeAlpha >= 0 && in.fadeAlpha < 0x81 ? in.fadeAlpha : 0x80);
     const int32_t rect[4] = {0, 0, kWidth, kHeight};
     const uint8_t colour[4] = {0, 0, 0, alpha};
-    flatSprite(pass, rect, colour, kFarthest);
-    out.push_back(std::move(pass));
+    flatSprite(out, rect, colour, kFarthest);
 }
 
-void Flat::logo(const FlatInputs& in, std::vector<Pass>& out) {
+void Flat::logo(const FlatInputs& in, DrawList& out) {
     Material m;
     m.source = SourceKind::Texture;
     m.texture = 0;
@@ -146,26 +133,24 @@ void Flat::logo(const FlatInputs& in, std::vector<Pass>& out) {
     m.depthTest = DepthTest::GreaterEqual;
     m.depthWrite = false;
     m.blendConstant = static_cast<uint8_t>(in.logoAlpha);
-    Pass pass = sprites("logo", TargetName::Display, m);
+    begin(out, "logo", TargetName::Display, m);
     const uint8_t alpha = static_cast<uint8_t>(in.logoAlpha);
-    texturedSprite(pass, kLogoPlace[0], kLogoSource, 0xfffffe, 0x80, alpha);
+    texturedSprite(out, kLogoPlace[0], kLogoSource, 0xfffffe, 0x80, alpha);
     const int32_t lower[4] = {kLogoSource[0], kLogoSource[1] + 0x20, kLogoSource[2], kLogoSource[3]};
-    texturedSprite(pass, kLogoPlace[1], lower, 0xfffffe, 0x80, alpha);
-    out.push_back(std::move(pass));
+    texturedSprite(out, kLogoPlace[1], lower, 0xfffffe, 0x80, alpha);
 }
 
-void Flat::bars(const FlatInputs&, std::vector<Pass>& out) {
+void Flat::bars(const FlatInputs&, DrawList& out) {
     Material m;
     m.blend = BlendOp::SubtractFixed;
     m.blendConstant = 0x80;
     m.depthTest = DepthTest::Always;
     m.depthWrite = false;
-    Pass pass = sprites("bars", TargetName::Display, m);
+    begin(out, "bars", TargetName::Display, m);
     const int32_t open = pictureHeight(), bar = barRows();
     const int32_t above[4] = {0, 0, kWidth, bar}, below[4] = {0, bar + open, kWidth, bar};
-    flatSprite(pass, above, kBarColour, kFarthest);
-    flatSprite(pass, below, kBarColour, kFarthest);
-    out.push_back(std::move(pass));
+    flatSprite(out, above, kBarColour, kFarthest);
+    flatSprite(out, below, kBarColour, kFarthest);
 }
 
 int32_t Flat::pictureHeight() {

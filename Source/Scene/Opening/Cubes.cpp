@@ -63,14 +63,6 @@ struct Lib {
     static float absolute(float d) { return d < 0 ? -d : d; }
 };
 
-// A run of faces under one GS state is one pass: the next face joins the last pass when its state is the same.
-void append(std::vector<Pass>& out, const Pass& header, const std::vector<Vertex>& vertices) {
-    Pass* last = out.empty() ? nullptr : &out.back();
-    if (!last || last->name != header.name || last->target != header.target || !(last->material == header.material) || last->edgeSmoothing != header.edgeSmoothing)
-        last = &out.emplace_back(header);
-    last->vertices.insert(last->vertices.end(), vertices.begin(), vertices.end());
-}
-
 }
 
 // The table D_002B0F40 and the constants D_0036FA50..68 are read from the program.
@@ -89,7 +81,7 @@ Cubes::Cubes(const ProgramImage& program) {
     }
 }
 
-void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>& out, int32_t field) {
+void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, int32_t field) {
     using L = Lib;
     using V = Vu0;
     constexpr Vec4 kClipMin{1728.0f, 1936.0f, 0.0f, 5.0f}, kClipMax{2368.0f, 2160.0f, 0.0f, 16777215.0f};
@@ -153,33 +145,30 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
         }
 
         // module_opening_225728: the clear of the extra buffer (outside the scissor) and the copy of the frame into it, before the passes.
-        Pass clear;
-        clear.name = "cube" + std::to_string(n) + " clear";
-        clear.target = TargetName::Extra;
-        clear.topology = PassTopology::Sprites;
-        clear.material.depthWrite = false;
-        clear.vertices = {Vertex{-1728.0f, -1936.0f, 0, 0, 0, 1, 0, 0, 0, 0}, Vertex{-1088.0f, -1712.0f, 0, 0, 0, 1, 0, 0, 0, 0}};
-        out.push_back(clear);
-        Pass copy;
-        copy.name = "cube" + std::to_string(n) + " copy";
-        copy.target = TargetName::Extra;
-        copy.topology = PassTopology::Sprites;
-        copy.material.source = SourceKind::Target;
-        copy.material.sourceTarget = TargetName::Display;
-        copy.material.colourOnly = true;
-        copy.material.coordinates = CoordinateKind::Texel;
-        copy.material.sampling = Sampling::Repeat;
-        copy.material.bilinear = true;
-        copy.material.perPixelAlpha = true;
-        copy.material.depthWrite = false;
-        copy.vertices = {Vertex{0.0f, 0.0f, 0, 0.5f, 0.5f, 1, 128, 128, 128, 0}, Vertex{639.5f, 223.5f, 0, 640.0f, 224.0f, 1, 128, 128, 128, 0}};
-        out.push_back(copy);
+        Material cleared;
+        cleared.depthWrite = false;
+        out.cut();
+        out.state({"cube" + std::to_string(n) + " clear", TargetName::Extra, PassTopology::Sprites, cleared, false});
+        out.sprite(Vertex{-1728.0f, -1936.0f, 0, 0, 0, 1, 0, 0, 0, 0}, Vertex{-1088.0f, -1712.0f, 0, 0, 0, 1, 0, 0, 0, 0});
+        Material copied;
+        copied.source = SourceKind::Target;
+        copied.sourceTarget = TargetName::Display;
+        copied.colourOnly = true;
+        copied.coordinates = CoordinateKind::Texel;
+        copied.sampling = Sampling::Repeat;
+        copied.bilinear = true;
+        copied.perPixelAlpha = true;
+        copied.depthWrite = false;
+        out.cut();
+        out.state({"cube" + std::to_string(n) + " copy", TargetName::Extra, PassTopology::Sprites, copied, false});
+        out.sprite(Vertex{0.0f, 0.0f, 0, 0.5f, 0.5f, 1, 128, 128, 128, 0}, Vertex{639.5f, 223.5f, 0, 640.0f, 224.0f, 1, 128, 128, 128, 0});
 
         // The ten passes.
         for (int32_t p = 0; p < 10; ++p) {
             const CubePassSetup& setup = kSetups[static_cast<size_t>(p)];
             const Row& row = kRows[static_cast<size_t>(p)];
             const float fix = static_cast<float>(setup.fix);
+            out.cut();
             for (size_t f = 0; f < 6; ++f) {
                 const CubeFace& face = work.faces[f];
                 if ((face.facing < 0.0f) != setup.away) continue;
@@ -256,12 +245,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
                     v.a = 0x80;
                 }
 
-                Pass header;
-                header.name = "cube" + std::to_string(n) + " pass" + std::to_string(p);
-                header.target = setup.away ? TargetName::Extra : TargetName::Display;
-                header.topology = PassTopology::Triangles;
-                header.edgeSmoothing = smooth;
-                Material& m = header.material;
+                Material m;
                 m.coordinates = CoordinateKind::Projective;
                 m.sampling = Sampling::Repeat;
                 m.bilinear = true;
@@ -279,19 +263,8 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, std::vector<Pass>
                     m.blendConstant = setup.fix;
                 }
 
-                std::vector<Vertex> triangles;
-                triangles.reserve(6);
-                for (size_t i = 0; i + 2 < 4; ++i) {
-                    Vertex tri[3] = {corner[i], corner[i + 1], corner[i + 2]};
-                    for (Vertex& v : tri) {
-                        v.r = tri[2].r;
-                        v.g = tri[2].g;
-                        v.b = tri[2].b;
-                        v.a = tri[2].a;
-                    }
-                    triangles.insert(triangles.end(), tri, tri + 3);
-                }
-                append(out, header, triangles);
+                out.state({"cube" + std::to_string(n) + " pass" + std::to_string(p), setup.away ? TargetName::Extra : TargetName::Display, PassTopology::Triangles, m, smooth});
+                out.strip(corner);
             }
         }
     }

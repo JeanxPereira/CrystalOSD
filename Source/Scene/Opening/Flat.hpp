@@ -1,9 +1,8 @@
 #pragma once
 #include <cstdint>
-#include <vector>
 
 #include "Scene/Math/Numeric.hpp"
-#include "Scene/Frame.hpp"
+#include "Scene/DrawList.hpp"
 
 namespace scene::opening {
 
@@ -22,20 +21,20 @@ constexpr std::array<int32_t, 4> kProcessScissor{1, 1, 638, 222};
 
 struct Flat {
     // The fill at the frame's start (OpeningProcess).
-    static void scissor(const FlatInputs&, std::vector<Pass>&);
-    static void scissor(std::vector<Pass>&);
+    static void scissor(const FlatInputs&, DrawList&);
+    static void scissor(DrawList&);
     // func_0021D140(1, 2, 0x50, 0xFFFFFF, 0x80): the store over the frame, FixedOver 0x50.
-    static void ghost(const FlatInputs&, std::vector<Pass>&);
+    static void ghost(const FlatInputs&, DrawList&);
     // func_0021CF38: the page just drawn at half width into the store.
-    static void copyToStore(const FlatInputs&, std::vector<Pass>&);
+    static void copyToStore(const FlatInputs&, DrawList&);
     // func_0021D3D0: `blurLevel` round trips through Extra, two passes each.
-    static void blur(const FlatInputs&, std::vector<Pass>&);
+    static void blur(const FlatInputs&, DrawList&);
     // func_0021D848: the black rectangle with alpha capped at 0x80.
-    static void fade(const FlatInputs&, std::vector<Pass>&);
+    static void fade(const FlatInputs&, DrawList&);
     // func_0021D990: texture 0, rows 1..30 and 33..62 as the NTSC rectangles 0 and 1.
-    static void logo(const FlatInputs&, std::vector<Pass>&);
+    static void logo(const FlatInputs&, DrawList&);
     // func_0021D6C0: the letterbox bars, SubtractFixed 0x80.
-    static void bars(const FlatInputs&, std::vector<Pass>&);
+    static void bars(const FlatInputs&, DrawList&);
 
     // The helpers' own arguments, for tests: the picture's height, a bar's rows.
     static int32_t pictureHeight();

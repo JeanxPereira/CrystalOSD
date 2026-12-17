@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "Scene/Math/Numeric.hpp"
+#include "Scene/Opening/Flat.hpp"
 #include "Scene/Opening/Vu0.hpp"
 
 namespace scene::opening {
@@ -163,14 +164,9 @@ TowerCell Towers::cell(int32_t column, int32_t row, float sine, const TowerMatri
     return cell;
 }
 
-void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out) const {
+void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, DrawList& out) const {
     const float sine = swing(counter);
-    Pass pass;
-    pass.name = "towers";
-    pass.target = TargetName::Display;
-    pass.topology = PassTopology::Triangles;
-    pass.edgeSmoothing = true;
-    Material& m = pass.material;
+    Material m;
     m.source = SourceKind::Texture;
     m.texture = kTowerTexture;
     m.coordinates = CoordinateKind::Projective;
@@ -181,14 +177,17 @@ void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& ca
     m.depthTest = DepthTest::GreaterEqual;
     m.depthWrite = true;
     m.gouraud = true;
+    std::vector<Vertex>& triangles = out.scratch();
     for (int c = 0; c < kTowerColumns; ++c)
         for (int r = 0; r < kTowerRows; ++r) {
             const Vec4 d = Vu0::subVector(m_tables.place[c][r], camera);
             const float key = d[1] < 0 ? static_cast<float>(std::fabs(static_cast<double>(d[0])) - d[1]) : static_cast<float>(std::fabs(static_cast<double>(d[0])) + d[1]);
             if (!(0 < key) || m_tables.flag[c][r] == 0) continue;
-            towerVertices(m_shape, cell(c, r, sine, matrices), pass.vertices);
+            towerVertices(m_shape, cell(c, r, sine, matrices), triangles);
         }
-    if (!pass.vertices.empty()) out.push_back(std::move(pass));
+    out.cut();
+    out.state({"towers", TargetName::Display, PassTopology::Triangles, m, true, kProcessScissor});
+    for (size_t i = 0; i + 2 < triangles.size(); i += 3) out.strip(std::span<const Vertex>(triangles).subspan(i, 3));
 }
 
 

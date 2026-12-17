@@ -80,8 +80,8 @@ void DrawList::put(std::array<Vertex, N> primitive) {
         }
     Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
     if (!last || m_cut || last->target != m_state.target || last->topology != m_state.topology || !(last->material == m_state.material) ||
-        last->edgeSmoothing != m_state.edgeSmoothing) {
-        m_frame.passes.push_back({m_state.name, m_state.target, m_state.topology, m_state.material, m_state.edgeSmoothing, {}});
+        last->edgeSmoothing != m_state.edgeSmoothing || last->scissor != m_state.scissor) {
+        m_frame.passes.push_back({m_state.name, m_state.target, m_state.topology, m_state.material, m_state.edgeSmoothing, {}, m_state.scissor});
         last = &m_frame.passes.back();
         m_cut = false;
     }

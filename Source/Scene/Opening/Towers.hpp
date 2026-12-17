@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "Scene/Frame.hpp"
+#include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Program/ProgramImage.hpp"
 #include "Scene/Opening/TowerVertices.hpp"
@@ -38,7 +38,7 @@ public:
     float swing(int32_t counter) const;
     // func_002214F8: one pass over the grid, column by column, row by row, no sorting. The towers' triangles are
     // appended to `out` as one pass.
-    void draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, std::vector<Pass>& out) const;
+    void draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, DrawList& out) const;
     // What func_002214F8 sets for one cell.
     TowerCell cell(int32_t column, int32_t row, float sine, const TowerMatrices& matrices) const;
     const TowerShape& shape() const { return m_shape; }

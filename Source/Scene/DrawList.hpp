@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -22,6 +23,7 @@ struct DrawState {
     PassTopology topology = PassTopology::Triangles;
     Material material;
     bool edgeSmoothing = false;
+    std::optional<std::array<int32_t, 4>> scissor;
 };
 
 class DrawList {
