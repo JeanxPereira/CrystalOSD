@@ -2,9 +2,7 @@
 
 namespace audio::spu2 {
 
-namespace {
-
-constexpr std::array<int16_t, 512> kGauss = {
+const std::array<int16_t, 512> kGauss = {
     -0x0001, -0x0001, -0x0001, -0x0001, -0x0001, -0x0001, -0x0001, -0x0001,
     -0x0001, -0x0001, -0x0001, -0x0001, -0x0001, -0x0001, -0x0001, -0x0001,
     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0001,
@@ -70,18 +68,5 @@ constexpr std::array<int16_t, 512> kGauss = {
     0x593A, 0x5949, 0x5958, 0x5965, 0x5971, 0x597C, 0x5986, 0x598F,
     0x5997, 0x599E, 0x59A4, 0x59A9, 0x59AD, 0x59B0, 0x59B2, 0x59B3,
 };
-
-}
-
-int16_t gaussTap(uint32_t index) { return kGauss[index & 0x1FF]; }
-
-int32_t interpolate(const std::array<int16_t, 4>& samples, uint32_t counter) {
-    const uint32_t i = (counter >> 4) & 0xFF;
-    int32_t out = (gaussTap(0x0FF - i) * samples[0]) >> 15;
-    out += (gaussTap(0x1FF - i) * samples[1]) >> 15;
-    out += (gaussTap(0x100 + i) * samples[2]) >> 15;
-    out += (gaussTap(i) * samples[3]) >> 15;
-    return out;
-}
 
 }

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Assets/Bytes.hpp"
+#include "Audio/Spu2/Adpcm.hpp"
 #include "Audio/Spu2/Core.hpp"
 #include "Audio/Spu2/Reverb.hpp"
 
@@ -40,11 +41,11 @@ private:
     assets::Bytes m_ram;
     std::array<uint8_t, kRegBytes> m_raw{};
     std::array<Core, 2> m_core;
+    AdpcmCache m_adpcm;
     std::array<uint16_t, 8> m_spdif{};
     uint16_t m_outPos = 0;
     uint32_t m_ticks = 0;
     int m_playMode = 0;
-    ReverbPath m_reverbPath = ReverbPath::Avx;
     std::pair<int16_t, int16_t> m_final{0, 0};
 };
 

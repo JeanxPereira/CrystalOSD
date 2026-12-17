@@ -15,8 +15,11 @@ struct Envelope {
 
     void keyOn();
     void keyOff();
-    bool step();
+    bool step() { return phase == Phase::Off ? false : run(); }
     bool step(uint16_t adsr1, uint16_t adsr2);
+
+private:
+    bool run();
 };
 
 struct VolumeSweep {
@@ -25,8 +28,13 @@ struct VolumeSweep {
     uint32_t counter = 0;
 
     void write(uint16_t value);
-    void step();
+    void step() {
+        if (reg & 0x8000) sweep();
+    }
     void step(uint16_t value);
+
+private:
+    void sweep();
 };
 
 }

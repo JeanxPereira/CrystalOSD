@@ -57,7 +57,7 @@ void Envelope::keyOff() {
     counter = 0;
 }
 
-bool Envelope::step() {
+bool Envelope::run() {
     switch (phase) {
     case Phase::Off:
         return false;
@@ -91,8 +91,7 @@ void VolumeSweep::write(uint16_t value) {
     if (!(value & 0x8000)) level = int16_t(uint16_t(value << 1));
 }
 
-void VolumeSweep::step() {
-    if (!(reg & 0x8000)) return;
+void VolumeSweep::sweep() {
     const bool decrease = (reg >> 13) & 1;
     const int32_t sign = (reg >> 12) & 1 ? -1 : 1;
     const Ramp ramp{field(reg, 2, 5), signedStep(field(reg, 0, 2), decrease), bool((reg >> 14) & 1), decrease};

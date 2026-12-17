@@ -83,7 +83,7 @@ struct Mixer {
     static void decodeBlockAhead(Spu2& spu, Voice& voice) {
         const uint32_t at = (voice.nextAddress & ~kBlockMask & kAddressMask) * 2;
         AdpcmState state{voice.prev1, voice.prev2};
-        voice.block = decodeBlock(&spu.m_ram[at], state).pcm;
+        voice.block = spu.m_adpcm.decode(&spu.m_ram[at], state);
         voice.prev1 = state.prev1;
         voice.prev2 = state.prev2;
         voice.blockPending = false;
@@ -131,16 +131,18 @@ struct Mixer {
         voice.left.step();
         voice.right.step();
         refill(spu, core, voice);
-        const int32_t raw = voice.noise ? int16_t(core.noiseOut) : interpolated(voice);
-        const bool running = voice.envelope.phase != Phase::Off;
-        voice.envelope.step();
-        const int32_t shaped = scale(raw, voice.envelope.level);
-        if (running) voice.outX = shaped;
-        const int32_t left = scale(shaped, voice.left.level), right = scale(shaped, voice.right.level);
-        dry.left += voice.dryL & left;
-        dry.right += voice.dryR & right;
-        wet.left += voice.wetL & left;
-        wet.right += voice.wetR & right;
+        if (voice.envelope.phase != Phase::Off || voice.envelope.level != 0) {
+            const int32_t raw = voice.noise ? int16_t(core.noiseOut) : interpolated(voice);
+            const bool running = voice.envelope.phase != Phase::Off;
+            voice.envelope.step();
+            const int32_t shaped = scale(raw, voice.envelope.level);
+            if (running) voice.outX = shaped;
+            const int32_t left = scale(shaped, voice.left.level), right = scale(shaped, voice.right.level);
+            dry.left += voice.dryL & left;
+            dry.right += voice.dryR & right;
+            wet.left += voice.wetL & left;
+            wet.right += voice.wetR & right;
+        }
 
         voice.phase += int32_t(pitchOf(voice, previous));
         voice.fifoRead += uint32_t(voice.phase >> 12);
@@ -201,7 +203,7 @@ struct Mixer {
         stage.field[base + 4] = tw.left;
         stage.field[base + 5] = tw.right;
 
-        const Stereo reverb = runReverb(core, spu.m_ram, spu.m_ticks + 1, {tw.left, tw.right}, spu.m_reverbPath);
+        const Stereo reverb = runReverb(core, spu.m_ram, spu.m_ticks + 1, {tw.left, tw.right});
         stage.field[base + 6] = reverb.left;
         stage.field[base + 7] = reverb.right;
 
