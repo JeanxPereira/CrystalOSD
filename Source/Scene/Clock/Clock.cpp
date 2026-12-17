@@ -26,7 +26,7 @@ void emitClockText(DrawList& out, const TextFrame& text) {
 
 Clock::Clock(const ClockInputs& in)
     : m_state(in.state), m_head(in.head), m_rods(in.mesh, in.rodTemplate), m_orbs(in.orbs), m_constants(in.constants), m_textRamps(in.text.ramps), m_passNames(in.passNames) {
-    if (in.font && in.program) m_text.emplace(in.font, in.program, in.text);
+    if (in.font && in.program && in.textData) m_text.emplace(in.font, in.program, in.textData, in.text);
     if (in.menus) {
         m_menus.emplace(in.menus->options);
         m_cubes.emplace(in.menus->cubeMesh);

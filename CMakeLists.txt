@@ -168,6 +168,7 @@ add_library(Scene STATIC
     Source/Scene/Program/LoadBrowser.cpp
     Source/Scene/Program/LoadCold.cpp
     Source/Scene/Program/LoadOpening.cpp
+    Source/Scene/Program/LoadText.cpp
     Source/Scene/Program/ProgramData.cpp
     Source/Scene/Program/ProgramImage.cpp
     Source/Scene/Text/Font.cpp

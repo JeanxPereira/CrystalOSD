@@ -14,46 +14,10 @@ namespace scene {
 
 namespace {
 
-// The program data the text reads, by its address in hddosd.elf.
-constexpr uint32_t kLanguageTables = 0x002ad200;                 // langtblptrs: one string table per language
-constexpr uint32_t kEscapeColours = 0x00348b20;                  // the escape c's colours, three words each
-constexpr uint32_t kDateNone[3] = {0x00360d00, 0x00360d38, 0x00360d38};  // aP0P00P0P00P0P0, _0: a negative year
-constexpr uint32_t kDateYearFirst = 0x00360d28;                  // "%04d/%02d/%02d"
-constexpr uint32_t kDateYearLast = 0x00360d60;                   // "%02d/%02d/%04d"
-constexpr uint32_t kTimeNone[2] = {0x00360d70, 0x00360db0};      // aP0P00P0P00P0P0_1, _2: a negative hour
-constexpr uint32_t kTime24 = 0x00360d98;                         // "\ap@0%2d\ap00:%02d:%02d"
-constexpr uint32_t kTime12 = 0x00360df0;                         // the same and " %s"
-constexpr uint32_t kMorning = 0x00360e10, kAfternoon = 0x00360e28;  // "\ar0.80\ap@AA\ap00M\ar0.00", the same with P
-constexpr uint32_t kSummerMark = 0x00365558, kNoMark = 0x00370138;  // "\ar0.88\ao020\ar0.00", ""
-constexpr uint32_t kTimeLine = 0x00370130;                       // "%s %s"
-constexpr uint32_t kDateRatio = 0x0036fb94, kHintRatio = 0x0036fb98, kVersionRatio = 0x0036fbb0;
-constexpr uint32_t kVersionPal = 0x003656c8;
 // A Version row not filled yet holds null pointers (the record's count is 3 from the start, its table zero): the page draws the string at
 // address 0 of the console's RAM, the first eight bytes of the kernel's exception vector, before the job's list is in.
 constexpr char kNullPointerText[] = "\x01\x80\x1a\x3c\x38\x59\x59\xff";
-constexpr uint32_t kPalMultiply = 0x00365570, kPalDivide = 0x00365578;          // func_00226300
-constexpr uint32_t kHintPalMultiply = 0x00365590, kHintPalDivide = 0x00365598;  // func_00226958
-constexpr uint32_t kIconPalMultiply = 0x00365580, kIconPalDivide = 0x00365588;  // DrawIcon
-constexpr uint32_t kPanels = 0x002b2318;  // four string ids per panel, 0x14 apart; + 0xA0 by video mode
-constexpr uint32_t kSlots = 0x002b2470;                          // the four slots' x, 16 bytes per language
-constexpr uint32_t kSlotPictures = 0x002b24f0;                   // the picture of each slot
-constexpr uint32_t kHintColour = 0x002b2460;
-constexpr uint32_t kIconRecord = 0x002b2260;                     // DrawIcon's rectangle record
-constexpr uint32_t kIconPlaces = 0x002b22a0;                     // u0, v0, u1, v1 per picture
-
-// The menus' strings and colours (draw_clock_menu_items, browser_str_related, func_002311E8, clock_str_related).
-constexpr uint32_t kChosenColour = 0x002b2540, kPlainColour = 0x002b2550, kValueColour = 0x002b2560, kTitleColour = 0x002b2570;
-constexpr uint32_t kArrow = 0x003702c0;                          // "o018"
-constexpr uint32_t kLeftArrow = 0x003701e8, kRightArrow = 0x003701f0;  // the arrows of a value line
-constexpr uint32_t kOptionsDivisor = 0x0036fbb4, kZoneTable = 0x002ad988;
-constexpr uint32_t kZoneEntry = 24, kZoneName = 4, kZoneChange = 0x0022ccc0;
-constexpr uint32_t kAdjustTemplate = 0x003655b0;                 // year, month, day: item, lowest, highest (func_00226E68)
-constexpr uint32_t kFormatYear = 0x00370160, kFormat02 = 0x00370168, kFormat2 = 0x00370170;  // "%04d", "%02d", "%2d"
-constexpr uint32_t kFixedOpen = 0x00370178, kFixedClose = 0x00370180;                        // "p@0", "p00"
-constexpr uint32_t kSlash = 0x00370188, kSpace = 0x00370190, kColon = 0x00370198;
-constexpr uint32_t kValueTemplate12 = 0x003655d8, kValueTemplate24 = 0x00365600;
-constexpr uint32_t kFieldMorning = 0x00365618, kFieldAfternoon = 0x00365630;
-constexpr uint32_t kListPalChosen = 0x00365950, kListPalValue = 0x00365958;
+constexpr uint32_t kZoneChange = 0x0022ccc0;
 constexpr uint32_t kClockString = 0x00227420, kItemString = 0x00228470, kItemStringJump = 0x00227c60, kClockEdit = 0x00227ad0, kRowEdit = 0x00228660;
 
 int32_t clampTo(int32_t v, int32_t top) { return v < 0 ? 0 : v > top ? top : v; }
@@ -123,9 +87,9 @@ struct Text::Character {
     bool fresh = false;
 };
 
-Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, const TextInputs& inputs)
-    : m_fontFile(std::move(font)), m_program(std::move(program)), m_cache(inputs.cache), m_font(inputs.font), m_ramps(inputs.ramps), m_settings(inputs.settings) {
-    if (!m_fontFile || !m_program) throw std::runtime_error("text: no font or program");
+Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, std::shared_ptr<const TextData> data, const TextInputs& inputs)
+    : m_fontFile(std::move(font)), m_program(std::move(program)), m_data(std::move(data)), m_cache(inputs.cache), m_font(inputs.font), m_ramps(inputs.ramps), m_settings(inputs.settings) {
+    if (!m_fontFile || !m_program || !m_data) throw std::runtime_error("text: no font or program");
     // The library's context is read from the capture (scene.json's input.font); without it there is no cache to draw from.
     if (m_cache.list.empty()) throw std::runtime_error("text: the glyph cache is empty (the input has no font context); build the clock without text");
     m_libraryColour = m_font.colour;
@@ -142,7 +106,7 @@ Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage>
         m_font.dirty = 1;
         TextFrame scratch;
         m_templateFormat = inputs.settings.timeFormat;
-        m_templateWidth = widthOf(m_program->string(m_templateFormat == 1 ? kValueTemplate12 : kValueTemplate24), scratch);
+        m_templateWidth = widthOf(m_templateFormat == 1 ? m_data->valueTemplate12 : m_data->valueTemplate24, scratch);
         m_cache = cache;
         m_font = font;
         m_libraryColour = colour;
@@ -279,10 +243,9 @@ float Text::putString(const std::string& text, bool measuring, TextFrame& out) {
             const auto digit = [&] { return take() - 0x30; };
             if (letter == 'c') {
                 const int32_t n = digit();
-                const uint32_t at = kEscapeColours + 12u * static_cast<uint32_t>(n);
+                const TextColour& rgb = m_data->escapeColours.at(static_cast<size_t>(n));
                 const float step = asFloat(0x3c000000);
-                colour = {static_cast<float>(m_program->integer(at)) * step, static_cast<float>(m_program->integer(at + 4)) * step,
-                          static_cast<float>(m_program->integer(at + 8)) * step, colour[3]};
+                colour = {static_cast<float>(rgb[0]) * step, static_cast<float>(rgb[1]) * step, static_cast<float>(rgb[2]) * step, colour[3]};
             } else if (letter == 'a') {
                 const int32_t n = digit() * 100 + digit() * 10 + digit();
                 colour[3] = static_cast<float>(n) / 255.0f;
@@ -475,24 +438,24 @@ int32_t Text::stringWidth(const std::string& text) {
 void Text::icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const TextFrameInputs&, TextFrame& out) {
     const bool wide = picture >= 0 && picture < 2;
     const int32_t size = wide ? 0x1c : 0x19;
-    const ProgramImage& p = *m_program;
+    const IconRecord& record = m_data->iconRecord;
     Rect r;
-    for (int i = 0; i < 4; ++i) r.colour[i] = p.integer(kIconRecord + 4 * i);
-    r.z = p.integer(kIconRecord + 0x30);
-    r.blend = p.integer(kIconRecord + 0x34);
-    r.textured = p.integer(kIconRecord + 0x38);
+    for (int i = 0; i < 4; ++i) r.colour[i] = record.colour[i];
+    r.z = record.z;
+    r.blend = record.blend;
+    r.textured = record.textured;
     r.colour[3] = alpha;
     r.x0 = x << 4;
     r.y0 = y << 4;
     r.x1 = (x + size) << 4;
     r.y1 = (y + static_cast<int32_t>(static_cast<uint32_t>(size) >> 1)) << 4;
-    const uint32_t place = kIconPlaces + 16u * static_cast<uint32_t>(picture);
-    r.u0 = (p.integer(place) << 4) + 8;
-    r.v0 = (p.integer(place + 4) << 4) + 8;
-    r.u1 = (p.integer(place + 8) << 4) + 8;
-    r.v1 = (p.integer(place + 12) << 4) + 8;
+    const std::array<int32_t, 4>& place = m_data->iconPlaces.at(static_cast<size_t>(picture));
+    r.u0 = (place[0] << 4) + 8;
+    r.v0 = (place[1] << 4) + 8;
+    r.u1 = (place[2] << 4) + 8;
+    r.v1 = (place[3] << 4) + 8;
     if (pal())
-        r.y1 = static_cast<int32_t>(std::trunc(double(r.y0) + double(static_cast<float>(r.y1 - r.y0)) * p.doubleAt(kIconPalMultiply) / p.doubleAt(kIconPalDivide)));
+        r.y1 = static_cast<int32_t>(std::trunc(double(r.y0) + double(static_cast<float>(r.y1 - r.y0)) * m_data->iconPalY.multiply / m_data->iconPalY.divide));
     TextDraw draw;
     draw.kind = TextDraw::Kind::Icon;
     draw.icon = r;
@@ -503,27 +466,26 @@ void Text::icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const Text
 // draw_button_panel (0x00226770): the panel's four slots, each a string id (1 for none); a slot's picture at the
 // slot's x for the language and its text 28 to the right, one line lower; the fourth slot ends 24 from the right.
 void Text::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFrameInputs& in, TextFrame& out) {
-    const ProgramImage& p = *m_program;
+    const TextData& d = *m_data;
     const int32_t row = language();
-    setRatio(p.single(kHintRatio));
+    setRatio(d.hintRatio);
     const int32_t video = m_settings.videoMode > -1 ? m_settings.videoMode : 0;
-    const uint32_t table = kPanels + 0x14u * static_cast<uint32_t>(panel) + (video != 0 ? 0xa0u : 0u);
-    const uint32_t slots = kSlots + 16u * static_cast<uint32_t>(row);
     for (uint32_t slot = 0; slot < 4; ++slot) {
-        const int32_t id = panel == 8 ? m_panel8[slot] : p.integer(table + 4 * slot);
+        const int32_t id = panel == 8 ? m_panel8[slot] : d.panels[video != 0 ? 1 : 0].at(static_cast<size_t>(panel))[slot];
         if (id == 1) continue;
         const std::string text = languageString(id);
         int32_t x;
         if (slot == 3) {
             const int32_t reach = widthOf(text, out) + 0x18;
-            icon(p.integer(kSlotPictures + 0xc), in.width - reach - 0x1c, y, alpha, in, out);
+            icon(d.slotPictures[3], in.width - reach - 0x1c, y, alpha, in, out);
             x = in.width - reach;
         } else {
-            icon(p.integer(kSlotPictures + 4 * slot), p.integer(slots + 4 * slot), y, alpha, in, out);
-            x = p.integer(slots + 4 * slot) + 0x1c;
+            const int32_t slotX = d.slotX.at(static_cast<size_t>(row))[slot];
+            icon(d.slotPictures[slot], slotX, y, alpha, in, out);
+            x = slotX + 0x1c;
         }
         // DrawNonSelectableItem: the colour D_002B2460 with the panel's alpha, one line under the picture's top.
-        setColour(p.integer(kHintColour), p.integer(kHintColour + 4), p.integer(kHintColour + 8), alpha);
+        setColour(d.hintColour[0], d.hintColour[1], d.hintColour[2], alpha);
         setLocate(x, y + 1);
         putString(text, false, out);
     }
@@ -531,7 +493,7 @@ void Text::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFrameI
 }
 
 TextFrame Text::frame(const TextFrameInputs& in) {
-    const ProgramImage& p = *m_program;
+    const TextData& p = *m_data;
     m_width = in.width;
     m_height = in.height;
     if (!m_afterPages) startFrame();
@@ -542,8 +504,8 @@ TextFrame Text::frame(const TextFrameInputs& in) {
 
     // func_00226300: the date at the left and the time ending 22 from the right, 14 from the top (32 when item 0 is 2).
     int32_t y = in.item0 == 2 ? 0x20 : 0xe;
-    if (pal()) y = static_cast<int32_t>(std::trunc(double(static_cast<float>(y)) * p.doubleAt(kPalMultiply) / p.doubleAt(kPalDivide)));
-    setRatio(p.single(kDateRatio));
+    if (pal()) y = static_cast<int32_t>(std::trunc(double(static_cast<float>(y)) * p.palY.multiply / p.palY.divide));
+    setRatio(p.dateRatio);
     // func_00230008: 128 unless a dialog closes (or the first run's ramp holds it at 0), by the ramps of System
     // Configuration otherwise; times the overlay level.
     int32_t dateAlpha;
@@ -556,34 +518,34 @@ TextFrame Text::frame(const TextFrameInputs& in) {
     const ClockItems& t = in.items;
     std::string date;
     switch (m_settings.dateFormat) {
-    case 0: date = t.year < 0 ? p.string(kDateNone[0]) : format(p.string(kDateYearFirst), {}, {t.year, t.month, t.day}); break;
-    case 1: date = t.year < 0 ? p.string(kDateNone[1]) : format(p.string(kDateYearLast), {}, {t.month, t.day, t.year}); break;
-    case 2: date = t.year < 0 ? p.string(kDateNone[2]) : format(p.string(kDateYearLast), {}, {t.day, t.month, t.year}); break;
+    case 0: date = t.year < 0 ? p.dateNone[0] : format(p.dateYearFirst, {}, {t.year, t.month, t.day}); break;
+    case 1: date = t.year < 0 ? p.dateNone[1] : format(p.dateYearLast, {}, {t.month, t.day, t.year}); break;
+    case 2: date = t.year < 0 ? p.dateNone[2] : format(p.dateYearLast, {}, {t.day, t.month, t.year}); break;
     default: throw std::runtime_error("text: date format " + std::to_string(m_settings.dateFormat) + " gives no string");
     }
     setLocate(0x16, y);
     putString(date, false, out);
     // config_get_daylight_saving: bit 29 of the settings word.
-    const std::string mark = p.string(((m_settings.settingsWord >> 29) & 1) ? kSummerMark : kNoMark);
+    const std::string mark = ((m_settings.settingsWord >> 29) & 1) ? p.summerMark : p.noMark;
     std::string time;
     switch (m_settings.timeFormat) {
-    case 0: time = t.hour < 0 ? p.string(kTimeNone[0]) : format(p.string(kTime24), {}, {t.hour, t.minute, t.second}); break;
+    case 0: time = t.hour < 0 ? p.timeNone[0] : format(p.time24, {}, {t.hour, t.minute, t.second}); break;
     case 1: {
-        if (t.hour < 0) { time = p.string(kTimeNone[1]); break; }
+        if (t.hour < 0) { time = p.timeNone[1]; break; }
         const int32_t twelve = t.hour % 12 != 0 ? t.hour % 12 : 12;
-        time = format(p.string(kTime12), {p.string(t.hour < 12 ? kMorning : kAfternoon)}, {twelve, t.minute, t.second});
+        time = format(p.time12, {t.hour < 12 ? p.morning : p.afternoon}, {twelve, t.minute, t.second});
         break;
     }
     default: throw std::runtime_error("text: time format " + std::to_string(m_settings.timeFormat) + " gives no string");
     }
-    const std::string line = format(p.string(kTimeLine), {mark, time}, {});
+    const std::string line = format(p.timeLine, {mark, time}, {});
     const int32_t width = widthOf(line, out);
     setLocate(in.width - width - 0x16, y);
     putString(line, false, out);
 
     // func_002269E0: the button panels and their alpha; func_00226958: their line, 200 (182 when item 0 is 2).
     int32_t hintY = in.item0 == 2 ? 0xb6 : 0xc8;
-    if (pal()) hintY = static_cast<int32_t>(std::trunc(double(static_cast<float>(hintY)) * p.doubleAt(kHintPalMultiply) / p.doubleAt(kHintPalDivide)));
+    if (pal()) hintY = static_cast<int32_t>(std::trunc(double(static_cast<float>(hintY)) * p.hintPalY.multiply / p.hintPalY.divide));
     if (ramps.panel7 == 1) {
         buttonPanel(7, 0x80, hintY, in, out);
     } else {
@@ -628,21 +590,18 @@ TextFrame Text::frame(const TextFrameInputs& in) {
 
 // get_lang_string (0x002081B8): the language's table, as config_set_langtbl chose it.
 std::string Text::languageString(int32_t id) const {
-    const ProgramImage& p = *m_program;
     if (m_settings.videoMode > 0 && (id == 0x55 || id == 0x56)) id = 0x55 + 0x56 - id;
     const uint32_t language = ((m_settings.settingsWord >> 4) & 0x1f) ? ((m_settings.settingsWord >> 4) & 0x1f) : 1;
-    const uint32_t strings = p.word(kLanguageTables + 4 * language);
-    return p.string(p.word(strings + 4 * static_cast<uint32_t>(id)));
+    return m_data->languages.at(language).at(static_cast<size_t>(id));
 }
 
-void Text::colourFrom(uint32_t at, int32_t alpha) {
-    const ProgramImage& p = *m_program;
-    setColour(p.integer(at), p.integer(at + 4), p.integer(at + 8), alpha);
+void Text::colourFrom(const TextColour& colour, int32_t alpha) {
+    setColour(colour[0], colour[1], colour[2], alpha);
 }
 
 // DrawNonSelectableItem (0x002269E6..): the colour at `colour` with the alpha, the pen, the string; returns what
 // func_00213E90 gives the caller after it: (int)((int)(reach - start) + pitch x scale).
-int32_t Text::drawItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out) {
+int32_t Text::drawItem(int32_t x, int32_t y, const TextColour& colour, int32_t alpha, const std::string& text, TextFrame& out) {
     colourFrom(colour, alpha);
     setLocate(x, y);
     const float start = m_font.locate[0];
@@ -651,7 +610,7 @@ int32_t Text::drawItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, con
 }
 
 // draw_menu_item (0x00226C00): nothing under alpha 16; otherwise the string centred on x by its measured width.
-void Text::menuItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out) {
+void Text::menuItem(int32_t x, int32_t y, const TextColour& colour, int32_t alpha, const std::string& text, TextFrame& out) {
     if (alpha < 16) return;
     const int32_t width = widthOf(text, out);
     drawItem(x - half(width), y, colour, alpha, text, out);
@@ -659,10 +618,9 @@ void Text::menuItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const 
 
 // clock_str_related (0x002270A8): the width of the value's template, measured when the time format changes.
 int32_t Text::templateWidth(int32_t timeFormat, TextFrame& out) {
-    const ProgramImage& p = *m_program;
     if (m_templateWidth == 0 || m_templateFormat != timeFormat) {
         m_templateFormat = timeFormat;
-        m_templateWidth = widthOf(p.string(timeFormat == 1 ? kValueTemplate12 : kValueTemplate24), out);
+        m_templateWidth = widthOf(timeFormat == 1 ? m_data->valueTemplate12 : m_data->valueTemplate24, out);
     }
     return m_templateWidth;
 }
@@ -678,7 +636,7 @@ void Text::mainMenuItems(const PagesInputs& in, TextFrame& out) {
     setRatio(1.0f);
     for (int32_t n = 0; n < in.mainMenu.count; ++n) {
         const int32_t id = p.integer(in.mainMenu.items + 16u * static_cast<uint32_t>(n));
-        menuItem(430, half(in.height) - 14 + 16 * n, n == in.mainMenu.selected ? kChosenColour : kPlainColour, alpha, languageString(id), out);
+        menuItem(430, half(in.height) - 14 + 16 * n, n == in.mainMenu.selected ? m_data->chosenColour : m_data->plainColour, alpha, languageString(id), out);
     }
 }
 
@@ -689,28 +647,29 @@ void Text::versionPage(const PagesInputs& in, TextFrame& out) {
     const TextRamps& r = in.ramps;
     if (r.version.state == 0 || r.dialog.state == 2) return;
     const VersionPage& v = in.version;
-    const ProgramImage& p = *m_program;
+    const TextData& p = *m_data;
     const int32_t alpha = by128(int64_t(scaleOf(r.version, 0x80)) * (0x80 - scaleOf(r.dialog, 0x80)));
     const double centre = double(half(in.height));
-    const int32_t top = static_cast<int32_t>(std::trunc(centre - (pal() ? p.doubleAt(kVersionPal) : 6.0)));
-    const int32_t titleY = static_cast<int32_t>(std::trunc(double(top) - (pal() ? p.doubleAt(kVersionPal + 8) : 27.0)));
-    const int32_t first = static_cast<int32_t>(std::trunc(0.0 - (pal() ? p.doubleAt(kVersionPal + 16) : 17.0)));
+    const int32_t top = static_cast<int32_t>(std::trunc(centre - (pal() ? p.versionPal[0] : 6.0)));
+    const int32_t titleY = static_cast<int32_t>(std::trunc(double(top) - (pal() ? p.versionPal[1] : 27.0)));
+    const int32_t first = static_cast<int32_t>(std::trunc(0.0 - (pal() ? p.versionPal[2] : 17.0)));
     const int32_t step = pal() ? 13 : 11;
-    setRatio(p.single(kVersionRatio));
-    menuItem(0x194, titleY, kTitleColour, alpha, languageString(v.title), out);
+    setRatio(p.versionRatio);
+    menuItem(0x194, titleY, p.titleColour, alpha, languageString(v.title), out);
     int32_t y = first + top;
     for (int32_t row = v.first - 2; row < v.first + v.shown + 4; ++row, y += step) {
         if (row < 0 || row >= v.count || row < v.first || row >= v.first + v.shown) continue;
         const VersionRow& entry = v.rows.at(static_cast<size_t>(row));
         const std::string label = entry.label != 0 ? languageString(entry.label) : std::string(kNullPointerText);
         const std::string value = entry.value.empty() ? std::string(kNullPointerText) : entry.value;
-        uint32_t labelColour = kPlainColour, valueColour = kPlainColour;
+        const TextColour* labelColour = &p.plainColour;
+        const TextColour* valueColour = &p.plainColour;
         if (row == v.selected) {
-            labelColour = entry.subRows != 0 ? kChosenColour : kValueColour;
-            valueColour = kValueColour;
+            labelColour = entry.subRows != 0 ? &p.chosenColour : &p.valueColour;
+            valueColour = &p.valueColour;
         }
-        if (alpha >= 16) drawItem(0x187 - widthOf(label, out), y, labelColour, alpha, label, out);
-        drawItem(0x1a1, y, valueColour, alpha, value, out);
+        if (alpha >= 16) drawItem(0x187 - widthOf(label, out), y, *labelColour, alpha, label, out);
+        drawItem(0x1a1, y, *valueColour, alpha, value, out);
     }
 }
 
@@ -718,20 +677,20 @@ void Text::versionPage(const PagesInputs& in, TextFrame& out) {
 // entries of the crossfade (R4).
 std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::vector<uint32_t>& unmodelled) {
     const TextRamps& r = in.ramps;
-    const ProgramImage& p = *m_program;
+    const TextData& p = *m_data;
     const int32_t top = pal() ? 0x65 : 0x58;
-    const int32_t chosenY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalChosen) : 24.0)));
+    const int32_t chosenY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.listPalChosen : 24.0)));
     if (r.config.state == 0 || in.menuRamp.state == 2) return std::nullopt;
     const int32_t alpha = configAlphaOf(r, in.tail, in.menuRamp);
     setRatio(1.0f);
-    menuItem(430, top, kTitleColour, alpha, languageString(in.page.word0), out);
+    menuItem(430, top, p.titleColour, alpha, languageString(in.page.word0), out);
     int32_t widest = 0;
     for (int32_t i = 0; i < in.page.count; ++i) {
         const std::string name = languageString(in.entries.at(static_cast<size_t>(i)).id);
         widthOf(name, out);
         widest = std::max(widest, widthOf(name, out));
     }
-    const std::string arrow = p.string(kArrow);
+    const std::string& arrow = p.arrow;
     const int32_t reach = half(widest) + widthOf(arrow, out) + 0x1be;
     const int32_t centre = reach < in.width - 0x18 ? 430 : 430 - (reach + 0x18 - in.width);
     if (in.page.level != 1 && r.config.state == 2 && in.menuRamp.state == 0) {
@@ -739,7 +698,7 @@ std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::ve
         const int32_t period = (pal() ? 50 : 60) * 0x7aa8 / 60;
         const int32_t counter = static_cast<int32_t>(static_cast<uint32_t>(in.page.glow) * 0x7aa8u) / period;
         const int32_t pulse = toInt(std::sin(static_cast<float>(counter) / in.listConstants.divisor) * 128.0f);
-        drawItem(centre + half(widest) + 0x10, chosenY, kValueColour, pulse < 0 ? -pulse : pulse, arrow, out);
+        drawItem(centre + half(widest) + 0x10, chosenY, p.valueColour, pulse < 0 ? -pulse : pulse, arrow, out);
     }
     listEntry(in, in.page.selected, by128(int64_t(in.listFade.first) * alpha), out, unmodelled);
     if (in.listFade.second != 0) listEntry(in, in.listFade.secondIndex, by128(int64_t(in.listFade.second) * alpha), out, unmodelled);
@@ -748,18 +707,18 @@ std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::ve
 
 // func_002311E8: one entry of the list, its name under the title and its value under that.
 void Text::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFrame& out, std::vector<uint32_t>& unmodelled) {
-    const ProgramImage& p = *m_program;
+    const TextData& p = *m_data;
     const int32_t top = pal() ? 0x65 : 0x58;
-    const int32_t chosenY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalChosen) : 24.0)));
-    const int32_t valueY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalValue) : 42.0)));
+    const int32_t chosenY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.listPalChosen : 24.0)));
+    const int32_t valueY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.listPalValue : 42.0)));
     const ConfigEntry& entry = in.entries.at(static_cast<size_t>(index));
     const std::string name = languageString(entry.id);
-    const int32_t arrows = widthOf(p.string(kArrow), out) + 0x10;
+    const int32_t arrows = widthOf(p.arrow, out) + 0x10;
     const int32_t width = widthOf(name, out);
     const int32_t end = 430 + half(width) + arrows;
     const int32_t centre = end < in.width - 0x18 ? 430 : 430 - (end + 0x18 - in.width);
     const bool inside = in.page.level == 1;
-    menuItem(centre, chosenY, inside ? kValueColour : kChosenColour, alpha, name, out);
+    menuItem(centre, chosenY, inside ? p.valueColour : p.chosenColour, alpha, name, out);
     const bool editing = inside && in.page.selected == index;
     if (!entryValue(in, entry, 430, valueY, alpha, editing, out)) unmodelled.push_back(editing ? entry.frameCallback : entry.stringCallback);
 }
@@ -771,7 +730,7 @@ bool Text::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x
     if (callback == kClockString) {
         // func_00226E68: the first three fields in the order of the date format, from the template at D_003655B0.
         std::array<AdjustField, 6> fields = in.adjustFields;
-        const auto field = [&](uint32_t n) { return AdjustField{p.integer(kAdjustTemplate + 12 * n), p.integer(kAdjustTemplate + 12 * n + 4), p.integer(kAdjustTemplate + 12 * n + 8)}; };
+        const auto field = [&](size_t n) { return m_data->adjustTemplate[n]; };
         switch (in.items[0xe]) {
         case 0: fields[0] = field(0); fields[1] = field(1); fields[2] = field(2); break;
         case 1: fields[0] = field(1); fields[1] = field(2); fields[2] = field(0); break;
@@ -794,7 +753,7 @@ bool Text::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x
                     if (value == p.integer(table + 32u * static_cast<uint32_t>(row))) { index = row; break; }
             }
         }
-        menuItem(x, y, kValueColour, alpha, languageString(p.integer(table + 32u * static_cast<uint32_t>(index) + 4)), out);
+        menuItem(x, y, m_data->valueColour, alpha, languageString(p.integer(table + 32u * static_cast<uint32_t>(index) + 4)), out);
     } else if (callback == kRowEdit) {
         valueRow(entry, x, y, alpha, out);
     } else {
@@ -812,7 +771,7 @@ void Text::valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t alph
     total += (entry.valueCount - 1) * 16;
     int32_t at = x - half(total);
     for (int32_t row = 0; row < entry.valueCount; ++row) {
-        drawItem(at, y, row == entry.valueIndex ? kChosenColour : kPlainColour, alpha, name(row), out);
+        drawItem(at, y, row == entry.valueIndex ? m_data->chosenColour : m_data->plainColour, alpha, name(row), out);
         at += widthOf(name(row), out) + 16;
     }
 }
@@ -820,8 +779,9 @@ void Text::valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t alph
 // clock_str_related (0x002270A8): the date and time field by field (the program draws each as \ap@0, the digits, \ap00,
 // then the separator), the pen carried by func_00213E90; `editing` draws the chosen field in D_002B2540, the others in D_002B2550.
 bool Text::clockValue(const PagesInputs& in, const ConfigEntry& entry, const std::array<AdjustField, 6>& fields, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
-    const ProgramImage& p = *m_program;
-    const uint32_t chosen = editing ? kChosenColour : kValueColour, plain = editing ? kPlainColour : kValueColour;
+    const TextData& p = *m_data;
+    const TextColour& chosen = editing ? p.chosenColour : p.valueColour;
+    const TextColour& plain = editing ? p.plainColour : p.valueColour;
     const int32_t timeFormat = in.items[0xd];
     int32_t at = x - half(templateWidth(timeFormat, out));
     for (int32_t n = 0; n < entry.valueCount; ++n) {
@@ -830,21 +790,21 @@ bool Text::clockValue(const PagesInputs& in, const ConfigEntry& entry, const std
         const int32_t value = in.items[static_cast<size_t>(6 + kind)];
         std::string text;
         switch (kind) {
-        case 0: text = format(p.string(kFormatYear), {}, {value}); break;
-        case 3: text = format(p.string(kFormat2), {}, {timeFormat == 1 ? (value % 12 != 0 ? value % 12 : 12) : value}); break;
-        default: text = format(p.string(kFormat02), {}, {value}); break;
+        case 0: text = format(p.formatYear, {}, {value}); break;
+        case 3: text = format(p.format2, {}, {timeFormat == 1 ? (value % 12 != 0 ? value % 12 : 12) : value}); break;
+        default: text = format(p.format02, {}, {value}); break;
         }
-        putString(p.string(kFixedOpen), false, out);
+        putString(p.fixedOpen, false, out);
         at += drawItem(at, y, n == entry.valueIndex ? chosen : plain, alpha, text, out);
-        putString(p.string(kFixedClose), false, out);
+        putString(p.fixedClose, false, out);
         switch (n) {
         case 0:
-        case 1: at += drawItem(at, y, plain, alpha, p.string(kSlash), out); break;
-        case 2: at += 2 * widthOf(p.string(kSpace), out); break;
+        case 1: at += drawItem(at, y, plain, alpha, p.slash, out); break;
+        case 2: at += 2 * widthOf(p.space, out); break;
         case 3:
-        case 4: at += drawItem(at, y, plain, alpha, p.string(kColon), out); break;
+        case 4: at += drawItem(at, y, plain, alpha, p.colon, out); break;
         case 5:
-            if (timeFormat == 1) drawItem(at, y, plain, alpha, p.string(in.items[9] < 12 ? kFieldMorning : kFieldAfternoon), out);
+            if (timeFormat == 1) drawItem(at, y, plain, alpha, in.items[9] < 12 ? p.fieldMorning : p.fieldAfternoon, out);
             break;
         default: break;
         }
@@ -856,7 +816,7 @@ bool Text::clockValue(const PagesInputs& in, const ConfigEntry& entry, const std
 std::string Text::optionsValueName(const OptionsPage& page, size_t row) {
     const ProgramImage& p = *m_program;
     const ConfigEntry& entry = page.rows.at(row);
-    if (entry.rest[1] == kZoneChange) return languageString(p.integer(kZoneTable + kZoneEntry * static_cast<uint32_t>(page.words.at(row).at(static_cast<size_t>(entry.valueIndex))) + kZoneName));
+    if (entry.rest[1] == kZoneChange) return languageString(m_data->zoneNames.at(page.words.at(row).at(static_cast<size_t>(entry.valueIndex))));
     return languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(entry.valueIndex) + 4));
 }
 
@@ -867,7 +827,7 @@ void Text::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t
     const ProgramImage& p = *m_program;
     const ConfigEntry& entry = page.rows.at(row);
     if (!editing) {
-        menuItem(x, y, kValueColour, alpha, optionsValueName(page, row), out);
+        menuItem(x, y, m_data->valueColour, alpha, optionsValueName(page, row), out);
         return;
     }
     const bool zone = entry.rest[1] == kZoneChange;
@@ -885,7 +845,7 @@ void Text::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t
     if (!zone && left >= 24 && left + span < m_width - 24) {
         int32_t at = left;
         for (int32_t v = 0; v < entry.valueCount; ++v) {
-            drawItem(at, y, v == entry.valueIndex ? kChosenColour : kPlainColour, alpha, names[static_cast<size_t>(v)], out);
+            drawItem(at, y, v == entry.valueIndex ? m_data->chosenColour : m_data->plainColour, alpha, names[static_cast<size_t>(v)], out);
             at += 16 + widthOf(names[static_cast<size_t>(v)], out);
         }
         return;
@@ -893,12 +853,13 @@ void Text::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t
     const std::string name = optionsValueName(page, row);
     const int32_t side = ((zone ? widthOf(name, out) : widest) + 1) / 2 + 1;
     setColour(0x7f, 0x7f, 0x7f, alpha);
-    const std::string left5 = p.string(kLeftArrow), right5 = p.string(kRightArrow);
+    const std::string& left5 = m_data->leftArrow;
+    const std::string& right5 = m_data->rightArrow;
     setLocate(x - side - 16 - widthOf(left5, out), y);
     putString(left5, false, out);
     setLocate(x + side + 16, y);
     putString(right5, false, out);
-    menuItem(x, y, kChosenColour, alpha, name, out);
+    menuItem(x, y, m_data->chosenColour, alpha, name, out);
 }
 
 // HDD OSD 0x22AF60: the Options dialog's page.
@@ -908,24 +869,24 @@ void Text::optionsPage(const PagesInputs& in, TextFrame& out) {
     const OptionsPage& page = o.pages.at(static_cast<size_t>(o.current));
     const ConfigPage& state = page.page;
     if (state.ramp.state == 0) return;
-    const ProgramImage& p = *m_program;
+    const TextData& p = *m_data;
     const int32_t top = pal() ? 0x65 : 0x58;
-    const int32_t nameY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalChosen) : 24.0)));
-    const int32_t valueY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.doubleAt(kListPalValue) : 42.0)));
+    const int32_t nameY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.listPalChosen : 24.0)));
+    const int32_t valueY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.listPalValue : 42.0)));
     const int32_t alpha = scaleOf(state.ramp, 0x80);
     setRatio(1.0f);
-    menuItem(430, top, kTitleColour, alpha, languageString(state.word0), out);
+    menuItem(430, top, p.titleColour, alpha, languageString(state.word0), out);
     int32_t widest = 0;
     for (const ConfigEntry& row : page.rows) widest = std::max(widest, widthOf(languageString(row.id), out));
-    const std::string arrow = p.string(kArrow);
+    const std::string& arrow = p.arrow;
     const int32_t arrows = widthOf(arrow, out) + 0x10;
     int32_t pulseAt = 430;
     if (430 + half(widest) + arrows >= in.width - 0x18) pulseAt = in.width - (half(widest) + arrows + 0x18);
     if (state.count >= 2 && state.level != 1 && state.ramp.state == 2) {
         const int32_t period = (pal() ? 50 : 60) * 0x7aa8 / 60;
         const int32_t counter = static_cast<int32_t>(static_cast<uint32_t>(state.glow) * 0x7aa8u) / period;
-        const int32_t pulse = toInt(std::sin(static_cast<float>(counter) / p.single(kOptionsDivisor)) * 128.0f);
-        drawItem(pulseAt + half(widest) + 0x10, nameY, kValueColour, pulse < 0 ? -pulse : pulse, arrow, out);
+        const int32_t pulse = toInt(std::sin(static_cast<float>(counter) / p.optionsDivisor) * 128.0f);
+        drawItem(pulseAt + half(widest) + 0x10, nameY, p.valueColour, pulse < 0 ? -pulse : pulse, arrow, out);
     }
     const auto centre = [&](const std::string& name) {
         const int32_t end = 430 + half(widthOf(name, out)) + arrows;
@@ -935,13 +896,13 @@ void Text::optionsPage(const PagesInputs& in, TextFrame& out) {
         const size_t row = static_cast<size_t>(o.leftRow);
         const int32_t a = scaleOf(o.fading, alpha);
         const std::string name = languageString(page.rows.at(row).id);
-        menuItem(centre(name), nameY, state.level == 0 ? kChosenColour : kValueColour, a, name, out);
+        menuItem(centre(name), nameY, state.level == 0 ? p.chosenColour : p.valueColour, a, name, out);
         optionsValues(page, row, 430, valueY, a, false, out);
     }
     const size_t row = static_cast<size_t>(state.selected);
     const int32_t a = scaleOf(o.fresh, alpha);
     const std::string name = languageString(page.rows.at(row).id);
-    menuItem(centre(name), nameY, state.level == 0 ? kChosenColour : kValueColour, a, name, out);
+    menuItem(centre(name), nameY, state.level == 0 ? p.chosenColour : p.valueColour, a, name, out);
     optionsValues(page, row, 430, valueY, a, state.level == 1, out);
 }
 

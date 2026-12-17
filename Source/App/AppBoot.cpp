@@ -176,6 +176,7 @@ void App::attachModules() {
             cold.gsAllocator = assets::clockTexturesEnd();
             text.font = m_coldAssets->font;
             text.program = m_coldAssets->program;
+            text.textData = m_coldAssets->text;
             text.data = std::shared_ptr<const scene::browser::BrowserData>(m_programData, &m_programData->browser);
             text.inputs = scene::coldStart(*m_coldAssets, cold).clock.text;
             text.icons = m_browserIcons;

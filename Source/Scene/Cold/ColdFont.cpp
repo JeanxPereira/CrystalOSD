@@ -24,7 +24,7 @@ constexpr float kHalf = 0.5f;
 
 }
 
-ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
+ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_ptr<const TextData> textData, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
     const RoundTowardZero truncating;
     TextInputs inputs;
     FontState& s = inputs.font;
@@ -49,7 +49,7 @@ ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_pt
     laidOut.cellH = 4;
     inputs.cache = laidOut;
 
-    Text text(font, program, inputs);
+    Text text(font, program, std::move(textData), inputs);
     ColdFontOut out;
     const int32_t zones = program->integer(kZoneCount);
     for (int32_t language = 0; language < kLanguages; ++language) {

@@ -42,6 +42,7 @@ struct ClockInputs {
     // two files the frame has no text.
     std::shared_ptr<const Font> font;
     std::shared_ptr<const ProgramImage> program;
+    std::shared_ptr<const TextData> textData;
     TextInputs text;
     std::optional<MenusInputs> menus;            // absent: the clock screen alone, as before
     bool passNames = true;                       // false: the passes carry no names (labels, trace and parity read them)

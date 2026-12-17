@@ -14,7 +14,6 @@ constexpr uint32_t kRootAngle = 0x36fe84;
 constexpr uint32_t kRootY = 0x36feb0;
 constexpr uint32_t kBlendTable = 0x2bcfc0;
 
-constexpr uint32_t kColourTable = 0x348b20;
 constexpr uint32_t kHeaderRatio = 0x36fcd4;
 constexpr uint32_t kDateRatio = 0x36fcd8;
 constexpr uint32_t kSizeRatio = 0x36fcdc;
@@ -63,10 +62,9 @@ browser::FlareConstants loadFlare(const ProgramImage& program) {
     return c;
 }
 
-browser::DetailConstants loadDetail(const ProgramImage& program, const std::array<float, 8>& titleRatios) {
+browser::DetailConstants loadDetail(const ProgramImage& program, const TextData& text, const std::array<float, 8>& titleRatios) {
     browser::DetailConstants c;
-    for (uint32_t i = 0; i < 2; ++i)
-        for (uint32_t k = 0; k < 3; ++k) c.colours[i][k] = program.integer(kColourTable + 12u * i + 4u * k);
+    for (uint32_t i = 0; i < 2; ++i) c.colours[i] = text.escapeColours[i];
     c.headerRatio = program.single(kHeaderRatio);
     c.dateRatio = program.single(kDateRatio);
     c.sizeRatio = program.single(kSizeRatio);
@@ -109,12 +107,12 @@ browser::IconLightTables loadLights(const ProgramImage& program) {
 
 }
 
-browser::BrowserData loadBrowserData(const ProgramImage& program) {
+browser::BrowserData loadBrowserData(const ProgramImage& program, const TextData& text) {
     std::array<float, 8> titleRatios;
     for (uint32_t i = 0; i < 8; ++i) titleRatios[i] = program.single(kTitleRatios + 4u * i);
     browser::BrowserData data;
     data.chrome = loadChrome(program, titleRatios);
-    data.detail = loadDetail(program, titleRatios);
+    data.detail = loadDetail(program, text, titleRatios);
     data.flare = loadFlare(program);
     data.lights = loadLights(program);
     data.itemAngle = program.single(kItemAngle);

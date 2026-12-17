@@ -13,6 +13,7 @@
 #include "Scene/Menus/MenuTypes.hpp"
 #include "Scene/Program/ProgramImage.hpp"
 #include "Scene/Math/Ramp.hpp"
+#include "Scene/Text/TextData.hpp"
 
 namespace scene {
 
@@ -154,7 +155,7 @@ PagesInputs pagesOf(const MenusState& menus, const ClockState& clock, const Conf
 // (_scePFont_Putc 0x00291858), the cache carried from string to string and frame to frame.
 class Text {
 public:
-    Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, const TextInputs& inputs);
+    Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, std::shared_ptr<const TextData> data, const TextInputs& inputs);
     TextFrame frame(const TextFrameInputs& in);
     // The pages function's text (the main menu's items, System Configuration's list), before the bars, the cache carried.
     PagesFrame pages(const PagesInputs& in);
@@ -191,9 +192,9 @@ private:
     void icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const TextFrameInputs& in, TextFrame& out);
     int32_t language() const;
     std::string languageString(int32_t id) const;
-    void colourFrom(uint32_t at, int32_t alpha);
-    int32_t drawItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out);
-    void menuItem(int32_t x, int32_t y, uint32_t colour, int32_t alpha, const std::string& text, TextFrame& out);
+    void colourFrom(const TextColour& colour, int32_t alpha);
+    int32_t drawItem(int32_t x, int32_t y, const TextColour& colour, int32_t alpha, const std::string& text, TextFrame& out);
+    void menuItem(int32_t x, int32_t y, const TextColour& colour, int32_t alpha, const std::string& text, TextFrame& out);
     int32_t templateWidth(int32_t timeFormat, TextFrame& out);
     void mainMenuItems(const PagesInputs& in, TextFrame& out);
     std::optional<int32_t> list(const PagesInputs& in, TextFrame& out, std::vector<uint32_t>& unmodelled);
@@ -209,6 +210,7 @@ private:
 
     std::shared_ptr<const Font> m_fontFile;
     std::shared_ptr<const ProgramImage> m_program;
+    std::shared_ptr<const TextData> m_data;
     FontCache m_cache;
     FontState m_font;
     TextRamps m_ramps;

@@ -116,11 +116,12 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     c.text.settings = {config.items[13], config.items[14], config.param, videoMode};
 
     if (assets.font) {
-        const ColdFontOut font = coldFont(assets.program, assets.font, in.pal, in.gsAllocator);
+        const ColdFontOut font = coldFont(assets.program, assets.text, assets.font, in.pal, in.gsAllocator);
         c.text.cache = font.cache;
         c.text.font = font.state;
         c.font = assets.font;
         c.program = assets.program;
+        c.textData = assets.text;
     }
 
     MenusInputs menus;
