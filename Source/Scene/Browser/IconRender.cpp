@@ -1,6 +1,9 @@
 #include "Scene/Browser/IconRender.hpp"
 
+#include <span>
+
 #include "Scene/Browser/IconVertices.hpp"
+#include "Scene/DrawList.hpp"
 
 namespace scene::browser {
 
@@ -40,17 +43,9 @@ bool IconRenderer::draw(Frame& frame, int32_t slot, const IconDrawCall& call) {
     m.depthTest = DepthTest::GreaterEqual;
     m.depthWrite = true;
     m.gouraud = (data.mesh.flags & kIconFlagIip) != 0;
-    Pass* last = frame.passes.empty() ? nullptr : &frame.passes.back();
-    if (!last || last->name != "browser icon" || !(last->material == m) || !last->edgeSmoothing) {
-        Pass pass;
-        pass.name = "browser icon";
-        pass.topology = PassTopology::Triangles;
-        pass.material = m;
-        pass.edgeSmoothing = true;
-        frame.passes.push_back(std::move(pass));
-        last = &frame.passes.back();
-    }
-    last->vertices.insert(last->vertices.end(), vertices.begin(), vertices.end());
+    DrawList out(frame, true);
+    out.state({"browser icon", TargetName::Display, PassTopology::Triangles, m, true});
+    for (size_t i = 0; i + 2 < vertices.size(); i += 3) out.strip(std::span<const Vertex>(vertices).subspan(i, 3));
     return true;
 }
 
