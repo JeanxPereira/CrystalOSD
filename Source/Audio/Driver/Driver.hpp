@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "Audio/SpuWrite.hpp"
-#include "Audio/Driver/IopClock.hpp"
 #include "Audio/Driver/Memory.hpp"
 
 namespace audio::driver {
@@ -20,6 +19,7 @@ struct FillEvent {
     uint32_t start = 0;
     uint64_t bytes = 0;
     uint64_t transferred = 0;
+    uint32_t at = 0;
 };
 
 inline constexpr uint32_t kTickCyclesNtsc = 599776;
@@ -31,8 +31,6 @@ public:
     Driver(const Driver&) = delete;
     Driver& operator=(const Driver&) = delete;
 
-    void enableTiming();
-    void setDmaCompletion(DmaCompletion completion);
     void beginFrame(uint32_t frame);
     void command(const DriverCommand& command);
     void tick();

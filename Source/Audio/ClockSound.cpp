@@ -108,8 +108,6 @@ ClockSound::ClockSound(ClockSoundSources sources, ClockSoundOptions options) : m
     feed.tick = own;
     feed.allocation = own;
     m_driver = std::make_unique<driver::Driver>(sources.snapshot, std::move(sources.libsd), feed, true);
-    m_driver->enableTiming();
-    m_driver->setDmaCompletion(driver::nominalDmaCompletion());
     for (const Timed& t : kInitCommands) {
         DriverCommand c;
         c.id = t.id;

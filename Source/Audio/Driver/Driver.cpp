@@ -13,9 +13,6 @@ Driver::State::State(const Snapshot& snapshot, assets::Bytes libsdImage, EnvxFee
             for (int at : {0x24, 0x2c, 0x30}) lib.write32(kLibsdState + at + 20 * core, 0);
     mem.load(kOsdsndBase, snapshot.osdsnd);
     mem.load(kSoundIopBase, snapshot.iop);
-    this->snapshot = snapshot;
-    const assets::View image = lib.bytes();
-    libsdStart.assign(image.begin(), image.end());
 }
 
 uint32_t Driver::State::getSwitch(int64_t core, uint32_t offset0) const {
@@ -42,63 +39,39 @@ void Driver::beginFrame(uint32_t frame) { m_state->regs.frame = frame; }
 
 namespace {
 
-void stamp(Driver::State& s, size_t first, const HandlerTiming& timing, const std::string& what) {
+constexpr uint32_t kHandlerEntryCycles = 3000;
+constexpr uint32_t kCyclesPerWrite = 56;
+constexpr uint64_t kClearCycles = 420750;
+constexpr uint64_t kClearBytes = 28640;
+
+// IOP cycles from the handler's entry: the mean cost of one register write, and the reverb clear's DMA wait (28640 bytes in 420750
+// cycles), at the write the transfer stands before. These are the means the libsd code gave when it ran on an IOP interpreter.
+void time(Driver::State& s, size_t firstWrite, size_t firstFill) {
     auto& log = s.regs.log;
-    if (log.size() - first != timing.writes.size()) throw std::runtime_error(what + ": the IOP clock ran " + std::to_string(timing.writes.size()) + " writes, the driver " + std::to_string(log.size() - first));
-    for (size_t k = 0; k < timing.writes.size(); ++k) {
-        SpuWrite& w = log[first + k];
-        if (w.address != timing.writes[k].address || w.value != timing.writes[k].value)
-            throw std::runtime_error(what + ": the IOP clock write " + std::to_string(k) + " differs from the driver's");
-        w.cycle = timing.writes[k].cycle;
-        w.resume = timing.writes[k].resume;
+    uint64_t dma = 0;
+    size_t fill = firstFill;
+    for (size_t k = 0; k < log.size() - firstWrite; ++k) {
+        for (; fill < s.fills.size() && s.fills[fill].at - firstWrite <= k; ++fill) dma += s.fills[fill].bytes * kClearCycles / kClearBytes;
+        log[firstWrite + k].cycle = uint32_t(kHandlerEntryCycles + k * kCyclesPerWrite + dma);
     }
 }
 
 }
 
-void Driver::enableTiming() {
-    if (m_state->clock) return;
-    State& s = *m_state;
-    if (s.started) throw std::runtime_error("write timing is enabled before the first event");
-    s.clock = std::make_unique<IopClock>(s.libsdStart, s.snapshot.osdsnd, s.snapshot.iop);
-    for (const auto& [address, value] : s.regs.values) s.clock->seed(address, value);
-    EnvxFeed inner = s.feed;
-    s.feed.tick = [&s, inner](uint32_t core, uint32_t voice) {
-        const uint16_t v = inner.tick(core, voice);
-        s.envxLog.push_back({core, voice, v});
-        return v;
-    };
-    s.feed.allocation = [&s, inner](uint32_t core, uint32_t voice) {
-        const uint16_t v = inner.allocation(core, voice);
-        s.envxLog.push_back({core, voice, v});
-        return v;
-    };
-}
-
-void Driver::setDmaCompletion(DmaCompletion completion) {
-    if (!m_state->clock) throw std::runtime_error("the DMA completion is set before write timing is enabled");
-    m_state->clock->setDmaCompletion(std::move(completion));
-}
-
-
 void Driver::command(const DriverCommand& command) {
     State& s = *m_state;
-    const size_t first = s.regs.log.size();
-    s.started = true;
-    s.envxLog.clear();
+    const size_t firstWrite = s.regs.log.size(), firstFill = s.fills.size();
     if (command.id == 0x6300) s.effect(command);
     else if (command.id == 0x60d0 || command.id == 0x6120) s.ramp(command);
     else s.init(command);
-    if (s.clock) stamp(s, first, s.clock->command(command.id, command.words, s.envxLog), "command " + std::to_string(command.id));
+    time(s, firstWrite, firstFill);
 }
 
 void Driver::tick() {
     State& s = *m_state;
-    const size_t first = s.regs.log.size();
-    s.started = true;
-    s.envxLog.clear();
+    const size_t firstWrite = s.regs.log.size(), firstFill = s.fills.size();
     s.tick();
-    if (s.clock) stamp(s, first, s.clock->tick(s.envxLog), "tick");
+    time(s, firstWrite, firstFill);
 }
 
 WriteStream Driver::takeWrites() {

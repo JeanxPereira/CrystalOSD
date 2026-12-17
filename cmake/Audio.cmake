@@ -7,7 +7,7 @@ target_link_libraries(ClockAudioData PUBLIC ClockAudioCore ClockAssets)
 
 add_library(ClockAudioDriver STATIC
     Source/Audio/Driver/Driver.cpp Source/Audio/Driver/Sequencer.cpp Source/Audio/Driver/Ramp.cpp Source/Audio/Driver/Init.cpp Source/Audio/Driver/Effects.cpp Source/Audio/Driver/Libsd.cpp
-    Source/Audio/Driver/Memory.cpp Source/Audio/Driver/Registers.cpp Source/Audio/Driver/IopClock.cpp)
+    Source/Audio/Driver/Memory.cpp Source/Audio/Driver/Registers.cpp)
 target_include_directories(ClockAudioDriver PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
 target_link_libraries(ClockAudioDriver PUBLIC ClockAudioCore ClockAssets)
 

@@ -2,7 +2,6 @@
 #include <cstdint>
 
 #include "Audio/Driver/Driver.hpp"
-#include "Audio/Driver/IopClock.hpp"
 #include "Audio/Driver/Memory.hpp"
 #include "Audio/Driver/Registers.hpp"
 
@@ -45,11 +44,6 @@ struct Driver::State {
     Registers regs;
     EnvxFeed feed;
     std::vector<FillEvent> fills;
-    Snapshot snapshot;
-    assets::Bytes libsdStart;
-    std::unique_ptr<IopClock> clock;
-    std::vector<EnvxRead> envxLog;
-    bool started = false;
 
     uint32_t getSwitch(int64_t core, uint32_t offset0) const;
     void setSwitch(int64_t core, uint32_t offset0, uint32_t bits);

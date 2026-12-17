@@ -73,7 +73,7 @@ int Driver::State::setEffectAttr(const EffectAttr& attr) {
     const auto fill = [&](uint32_t m) {
         if (m == 0) return;
         const uint64_t bytes = size(m);
-        fills.push_back({uint32_t(core), startOf(m), bytes, (bytes + 63) / 64 * 64});
+        fills.push_back({uint32_t(core), startOf(m), bytes, (bytes + 63) / 64 * 64, uint32_t(regs.log.size())});
     };
     if (enabled) {
         regs.write(reg::core(core, reg::Attr), attrOf() & 0xff7f);
