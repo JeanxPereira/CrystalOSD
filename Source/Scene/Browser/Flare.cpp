@@ -4,7 +4,7 @@
 
 #include "Scene/Browser/IconDraw.hpp"
 #include "Scene/DrawList.hpp"
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::browser {
 
@@ -35,7 +35,7 @@ constexpr float kTexelMax = 63.0f;
 constexpr float kGsOrigin = 2048.0f;
 constexpr int32_t kSheetFirst = 0, kSheetSecond = 1;
 
-float whole(int32_t v) { return static_cast<float>(static_cast<double>(v)); }
+float whole(int32_t v) { return static_cast<float>(v); }
 
 // HDD OSD 0x24DA40: the target less the remaining (n - 1) / n of the distance, every operation single.
 float ease(int32_t n, float current, float target) {
@@ -77,8 +77,8 @@ void Flare::resetPosition() {
 
 // HDD OSD 0x257FD0 and 0x002551B0: the page matrix, TransMatrix(RotMatrix(unit, (angle, 0, 0)), (0, y, depth)).
 Mat4 Flare::pageMatrix(const FlareConstants& constants, float depth) {
-    using V = opening::Vu0;
-    return V::transMatrix(V::rotMatrix(V::unitMatrix(), {constants.rootAngle, 0.0f, 0.0f, 1.0f}), {0.0f, constants.rootY, depth, 1.0f});
+    using V = Matrix;
+    return V::translate(V::rotate(V::identity(), {constants.rootAngle, 0.0f, 0.0f, 1.0f}), {0.0f, constants.rootY, depth, 1.0f});
 }
 
 // HDD OSD 0x250768, modes 0 and 2 (mode 1 and mode 3, the hand-off to a program, are not set by any Browser navigation): the
@@ -91,7 +91,7 @@ void Flare::pageChange(int32_t mode, const Mat4& page) {
     } else if (mode == kFlareDeviceRow) {
         if (m_s.mode == kFlareGrid) {
             m_s.d8 = 0.0f;
-            m_s.position = opening::Vu0::apply(page, m_s.position);
+            m_s.position = Matrix::apply(page, m_s.position);
         }
         m_s.target = {kTargetFocus, kTargetFocus, kTargetFocus, kTargetAlpha};
         m_s.dc = m_constants.focusStep;
@@ -192,7 +192,7 @@ void Flare::gridPosition(const FlareView& view, const FlareGrid& grid) {
         position = {x, y, m_s.position[2], m_s.position[3]};
     }
     m_s.position = position;
-    m_s.current = opening::Vu0::apply(grid.page, position);
+    m_s.current = Matrix::apply(grid.page, position);
     m_s.ec = whole(toInt(std::sin(m_s.angle) * kGridAmplitude)) + kGridBase;
     const int32_t ramp = view.pal ? kAppearRampPal : kAppearRamp;
     if (grid.appear < ramp) {
@@ -220,7 +220,7 @@ void Flare::draw(Frame& frame, const Mat4& viewProjection) const {
     if (!m_s.drawing) return;
     const std::array<int32_t, 4>& b = m_constants.blend;
     if (!(b[0] == 0 && b[1] == 2 && b[2] == 0 && b[3] == 1)) throw std::runtime_error("browser flare: the blend table row 0 is not additive");
-    const Vec4 v = opening::Vu0::apply(viewProjection, m_s.current);
+    const Vec4 v = Matrix::apply(viewProjection, m_s.current);
     const float r = 1.0f / v[3];
     const float sx = v[0] * r, sy = v[1] * r, sz = v[2] * r;
     if (sz <= 0.0f || m_constants.limit <= sz || sx <= 0.0f || kSpriteLimit <= sx || sy <= 0.0f || kSpriteLimit <= sy) return;

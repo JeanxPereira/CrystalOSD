@@ -2,7 +2,7 @@
 
 #include <array>
 
-#include "Scene/Browser/VuFloat.hpp"
+#include "Scene/Math/Numeric.hpp"
 
 namespace scene::browser {
 
@@ -11,10 +11,9 @@ namespace {
 constexpr float kPositionScale = 0.0009765625f;
 constexpr float kNormalScale = 0.000244140625f;
 
-float rd(float x) { return vuRead(floatBits(x)); }
-float mul(float a, float b) { return vuSat(rd(a) * rd(b)); }
-float sub(float a, float b) { return vuSat(rd(a) - rd(b)); }
-float madd(float acc, float a, float b) { return vuSat(rd(acc) + vuSat(rd(a) * rd(b))); }
+float mul(float a, float b) { return a * b; }
+float sub(float a, float b) { return a - b; }
+float madd(float acc, float a, float b) { return acc + a * b; }
 
 // HDD OSD 0x002A6B10..0x002A7B40: every row of the matrix times one lane of the vector, a MUL then three MADDs.
 Vec4 transform(const Mat4& m, const Vec4& v) {
@@ -33,7 +32,7 @@ Mat4 iconClip(const Mat4& vp, const Mat4& world) {
 
 // HDD OSD 0x002A6B10..0x002A7B40: the position is the weighted sum of the shapes, the colour is the vertex colour times the lit colour
 // (the alpha too for 1, 2 and 4 shapes, the lit alpha alone for 6 and 8), a triangle is dropped when the z of (cur - prev2) x (prev1 - prev2)
-// less the bias has its sign bit set.
+// less the bias is negative.
 void iconVertices(const IconMesh& mesh, const IconShade& shade, float offsetX, float offsetY, std::vector<Vertex>& out) {
     const size_t shapes = mesh.shapes;
     if (shapes != 1 && shapes != 2 && shapes != 4 && shapes != 6 && shapes != 8) return;
@@ -54,35 +53,35 @@ void iconVertices(const IconMesh& mesh, const IconShade& shade, float offsetX, f
                           static_cast<float>(mesh.colours[c + 3])};
 
         const Vec4 clip = transform(shade.clip, position);
-        const float q = vuSat(quotientOrMax(1.0f, rd(clip[3])));
+        const float q = quotientOrMax(1.0f, clip[3]);
         Vec4 screen;
         for (size_t k = 0; k < 4; ++k) screen[k] = mul(clip[k], q);
 
         Vec4 light = transform(shade.normal, normal);
-        for (float& l : light) l = vuSat(rd(l) > 0.0f ? rd(l) : 0.0f);
+        for (float& l : light) l = l > 0.0f ? l : 0.0f;
         const Vec4 lit = transform(shade.colour, light);
         Vec4 shaded;
         for (size_t k = 0; k < 4; ++k) shaded[k] = k == 3 && shapes >= 6 ? lit[3] : mul(colour[k], lit[k]);
-        for (float& s : shaded) s = vuSat(rd(s) < 255.0f ? rd(s) : 255.0f);
+        for (float& s : shaded) s = s < 255.0f ? s : 255.0f;
 
         Vertex vertex;
-        vertex.x = static_cast<float>(static_cast<uint32_t>(toInt(rd(screen[0]) * 16.0f)) & 0xffffu) / 16.0f - offsetX;
-        vertex.y = static_cast<float>(static_cast<uint32_t>(toInt(rd(screen[1]) * 16.0f)) & 0xffffu) / 16.0f - offsetY;
-        vertex.z = (static_cast<uint32_t>(toInt(rd(screen[2]) * 16.0f)) >> 4) & 0xffffffu;
+        vertex.x = static_cast<float>(static_cast<uint32_t>(toInt(screen[0] * 16.0f)) & 0xffffu) / 16.0f - offsetX;
+        vertex.y = static_cast<float>(static_cast<uint32_t>(toInt(screen[1] * 16.0f)) & 0xffffu) / 16.0f - offsetY;
+        vertex.z = (static_cast<uint32_t>(toInt(screen[2] * 16.0f)) >> 4) & 0xffffffu;
         vertex.u = mul(u, q);
         vertex.v = mul(w, q);
         vertex.q = mul(1.0f, q);
-        vertex.r = static_cast<uint8_t>(toInt(rd(shaded[0])));
-        vertex.g = static_cast<uint8_t>(toInt(rd(shaded[1])));
-        vertex.b = static_cast<uint8_t>(toInt(rd(shaded[2])));
-        vertex.a = static_cast<uint8_t>(toInt(rd(shaded[3])));
+        vertex.r = static_cast<uint8_t>(toInt(shaded[0]));
+        vertex.g = static_cast<uint8_t>(toInt(shaded[1]));
+        vertex.b = static_cast<uint8_t>(toInt(shaded[2]));
+        vertex.a = static_cast<uint8_t>(toInt(shaded[3]));
         out.push_back(vertex);
 
         if (v % 3 == 2) {
             const float ax = sub(screen[0], previous[1][0]), ay = sub(screen[1], previous[1][1]);
             const float bx = sub(previous[0][0], previous[1][0]), by = sub(previous[0][1], previous[1][1]);
             const float z = mul(sub(sub(mul(ax, by), mul(bx, ay)), shade.cullBias), 1.0f);
-            if ((floatBits(z) >> 31) != 0) out.resize(out.size() - 3);
+            if (z < 0.0f) out.resize(out.size() - 3);
         }
         previous[1] = previous[0];
         previous[0] = screen;

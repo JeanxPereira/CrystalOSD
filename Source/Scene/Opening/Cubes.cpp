@@ -3,7 +3,7 @@
 #include <span>
 #include <string>
 
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::opening {
 
@@ -51,7 +51,7 @@ constexpr int32_t kOffsetX = 1728 * 16, kOffsetY = 1936 * 16;
 
 struct Lib {
     static Vec4 normalize(const Vec4& v) {
-        const float length = std::sqrt(std::fabs(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+        const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         const float q = quotientOrMax(1.0f, length);
         return {v[0] * q, v[1] * q, v[2] * q, 0.0f};
     }
@@ -84,7 +84,7 @@ Cubes::Cubes(const CubeData& data) {
 
 void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, int32_t field) {
     using L = Lib;
-    using V = Vu0;
+    using V = Matrix;
     constexpr Vec4 kClipMin{1728.0f, 1936.0f, 0.0f, 5.0f}, kClipMax{2368.0f, 2160.0f, 0.0f, 16777215.0f};
     const Vec4 colour{112.0f, 112.0f, 152.0f, 128.0f};
     std::array<Vec4, 8> vertices{};
@@ -105,9 +105,9 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
         work.index = n;
         work.angles = state.angles;
         work.angles[3] = 0.0f;
-        work.turned = V::rotMatrix(V::unitMatrix(), state.angles);
-        work.toWorld = V::transMatrix(work.turned, state.place);
-        work.toScreen = V::mulMatrix(matrices.worldToScreen, work.toWorld);
+        work.turned = V::rotate(V::identity(), state.angles);
+        work.toWorld = V::translate(work.turned, state.place);
+        work.toScreen = V::multiply(matrices.worldToScreen, work.toWorld);
         if (V::clipAll(kClipMin, kClipMax, work.toScreen, vertices)) continue;
 
         const Vec4 origin = V::apply(work.toScreen, {0.0f, 0.0f, 0.0f, 1.0f});
@@ -127,7 +127,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
         for (size_t f = 0; f < 6; ++f) {
             CubeFace& face = work.faces[f];
             for (size_t k = 0; k < 4; ++k) face.corners[k] = kFaces[f][k];
-            const Vec4 object = L::outer(V::subVector(vertices[kFaces[f][1]], vertices[kFaces[f][0]]), V::subVector(vertices[kFaces[f][2]], vertices[kFaces[f][0]]));
+            const Vec4 object = L::outer(V::subtract(vertices[kFaces[f][1]], vertices[kFaces[f][0]]), V::subtract(vertices[kFaces[f][2]], vertices[kFaces[f][0]]));
             const Vec4 world = V::apply(work.toWorld, object);
             const Vec4 view = V::apply(matrices.camera, world);
             const auto flat = [&](int32_t a, int32_t b) {
@@ -140,7 +140,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
             face.facing = a[0] * b[1] - a[1] * b[0];
             for (size_t k = 0; k < 4; ++k) face.colour[k] = colour[k] < 0.0f ? 0.0f : colour[k] > 127.0f ? 127.0f : colour[k];
             for (size_t k = 0; k < 4; ++k) {
-                const float d = L::inner(face.world, L::normalize(V::subVector(work.corners[kFaces[f][k]].world, camera)));
+                const float d = L::inner(face.world, L::normalize(V::subtract(work.corners[kFaces[f][k]].world, camera)));
                 face.edge[k] = L::absolute(d);
             }
         }

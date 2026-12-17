@@ -1,6 +1,6 @@
 #include "Scene/Opening/Timeline.hpp"
 
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::opening {
 
@@ -29,7 +29,7 @@ void Timeline::sceneSetUp() {
 }
 
 TimelineStep Timeline::step(uint32_t discState) {
-    using V = Vu0;
+    using V = Matrix;
     TimelineState& s = m_state;
     Block& b = s.block;
     TimelineStep out;
@@ -118,10 +118,10 @@ TimelineStep Timeline::step(uint32_t discState) {
 
     // Ay is D_0036F984, z range 1.. D_0036FA08
     Matrices& m = out.matrices;
-    m.normalLight = V::normalLightMatrix(s.lights[0], s.lights[1], s.lights[2]);
-    m.camera = V::cameraMatrix(s.camera, s.direction, s.up);
-    m.viewScreen = V::viewScreenMatrix(1024.0f, 1.0f, asFloat(0x3eea4e16u), 2048.0f, 2048.0f, 1.0f, asFloat(0x4b7fffffu), 1.0f, 65536.0f);
-    m.worldToScreen = V::mulMatrix(m.viewScreen, m.camera);
+    m.normalLight = V::normalLight(s.lights[0], s.lights[1], s.lights[2]);
+    m.camera = V::camera(s.camera, s.direction, s.up);
+    m.viewScreen = V::viewScreen(1024.0f, 1.0f, asFloat(0x3eea4e16u), 2048.0f, 2048.0f, 1.0f, asFloat(0x4b7fffffu), 1.0f, 65536.0f);
+    m.worldToScreen = V::multiply(m.viewScreen, m.camera);
 
     if (out.result == s.scene) {
         // func_00221B00 fade, func_00221A50 blur level, func_0021DB50 logo: the camera after the integrator

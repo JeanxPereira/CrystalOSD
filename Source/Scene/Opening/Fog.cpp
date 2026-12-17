@@ -2,14 +2,13 @@
 
 #include <string>
 
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::opening {
 
 namespace {
 
 constexpr float kRadiusSquared = 5202.0f;
-constexpr double kHalfPi = 1.5707963267948966;
 constexpr std::array<int32_t, 6> kTextures = {5, 3, 2, 5, 3, 2};
 
 // The clip box at 0x002B0C20, the scroll step at 0x0036F990
@@ -21,26 +20,17 @@ constexpr int32_t kCornerX = 1728 * 16, kCornerY = 1936 * 16;
 }
 
 Fog::Fog() {
-    const auto tableSine = [](int32_t angle) {
-        int32_t a = angle < 0 ? -angle : angle;
-        if (a >= 0x4000) a = 0x8000 - a;
-        const float s = std::sin(static_cast<float>(static_cast<double>(a) * kHalfPi * (1.0 / 16384.0)));
-        return angle < 0 ? -s : s;
-    };
-    const auto sum = [](float a, float b) { return static_cast<float>(static_cast<double>(a) + static_cast<double>(b)); };
-    const float radius = std::sqrt(std::fabs(kRadiusSquared));
+    const float radius = std::sqrt(kRadiusSquared);
     const float centre = -5.1f;
-    const int32_t angle = 0;
-    const float cosine = tableSine(angle + 0x4000), sine = tableSine(angle);
     for (int i = 0; i < kPoints; ++i)
         for (int j = 0; j < kPoints; ++j) {
-            const float x = sum(sum(static_cast<float>(j * 6), -48.0f), sum(cosine, cosine));
-            const float y = sum(sum(static_cast<float>(i * 6), -48.0f), sum(sine, sine));
-            const float dx = static_cast<float>(static_cast<double>(centre) - static_cast<double>(sum(static_cast<float>(2 * j - 16) * 6.0f * 0.5f, 3.0f)));
-            const float dy = static_cast<float>(0.0 - static_cast<double>(sum(static_cast<float>(2 * i - 16) * 6.0f * 0.5f, 3.0f)));
-            const float d = std::sqrt(std::fabs(sum(dx * dx, dy * dy)));
-            const float over = static_cast<float>(static_cast<double>(radius) - static_cast<double>(d * 4.0f));
-            float level = sum(quotientOrMax(over * 96.0f, radius), 0.0f);
+            const float x = static_cast<float>(j * 6) - 48.0f + 2.0f;
+            const float y = static_cast<float>(i * 6) - 48.0f;
+            const float dx = centre - (static_cast<float>(2 * j - 16) * 6.0f * 0.5f + 3.0f);
+            const float dy = -(static_cast<float>(2 * i - 16) * 6.0f * 0.5f + 3.0f);
+            const float d = std::sqrt(dx * dx + dy * dy);
+            const float over = radius - d * 4.0f;
+            float level = quotientOrMax(over * 96.0f, radius);
             level = level < 0 ? 0.0f : 127 < level ? 127.0f : level;
             const int32_t dark = toInt(level * 0.0f * 0.0078125f);
             const size_t at = static_cast<size_t>(j * kPoints + i);
@@ -50,7 +40,7 @@ Fog::Fog() {
 }
 
 void Fog::draw(const Mat4& worldToScreen, DrawList& out) {
-    using V = Vu0;
+    using V = Matrix;
     const float step = asFloat(kStepBits);
     for (int layer = 0; layer < 6; ++layer) {
         float scroll = m_offsets[layer] + (14.0f - static_cast<float>(layer)) * step * (static_cast<float>(layer) + 1.0f) * 0.5f;

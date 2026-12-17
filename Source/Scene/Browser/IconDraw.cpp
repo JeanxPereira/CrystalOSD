@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::browser {
 
@@ -22,30 +22,9 @@ const float kHeaderPose = asFloat(0x3f490fdbu), kHeaderX = asFloat(0xc3878000u),
 // HDD OSD 0x00259540 and 0x00258F38: the header's depth 400, the lift of its model 10 and the aspect step -14.
 constexpr float kHeaderDepth = 400.0f, kHeaderLift = 10.0f, kHeaderAspect = -14.0f;
 
-float intToFloat(int64_t v) { return static_cast<float>(static_cast<double>(v)); }
+float intToFloat(int64_t v) { return static_cast<float>(v); }
 
-float unsignedToFloat(uint32_t v) {
-    if (v < 0x80000000u) return static_cast<float>(static_cast<double>(v));
-    const float half = static_cast<float>(static_cast<double>((v >> 1) | (v & 1)));
-    return half + half;
-}
-
-Vec4 normalise(const Vec4& v) {
-    const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    const float q = 1.0f / length;
-    return {v[0] * q, v[1] * q, v[2] * q, 0.0f};
-}
-
-// sceVu0NormalLightMatrix: the three directions negated and normalised, as columns; the fourth column (0, 0, 0, 1).
-Mat4 normalLight(const std::array<Vec4, 3>& lights) {
-    Vec4 rows[4];
-    for (int i = 0; i < 3; ++i) rows[i] = normalise({lights[i][0] * -1.0f, lights[i][1] * -1.0f, lights[i][2] * -1.0f, lights[i][3] * -1.0f});
-    rows[3] = {0, 0, 0, 1};
-    Mat4 out{};
-    for (int r = 0; r < 4; ++r)
-        for (int c = 0; c < 4; ++c) out[r][c] = rows[c][r];
-    return out;
-}
+Mat4 normalLight(const std::array<Vec4, 3>& lights) { return Matrix::normalLight(lights[0], lights[1], lights[2]); }
 
 float keyValue(const IconKeyTrack& track, float t) {
     const auto time = [&](size_t i) { return asFloat(track.keys[i][0]); };
@@ -92,20 +71,20 @@ float IconDraw::wrapAngle(float x) {
 // HDD OSD 0x00248BA0: the camera block's angles a, b, c give zd = (cos a sin b, sin a, cos a cos b) and yd = (sin c, cos c, 0);
 // VP = MulMatrix(ViewScreenMatrix(distance, 1, yScale, 2048, 2048, 1, far, 1, 65536), CameraMatrix(position, zd, yd)).
 Mat4 IconDraw::viewProjection(const IconCamera& camera) {
-    using V = opening::Vu0;
+    using V = Matrix;
     const float a = camera.angles[0], b = camera.angles[1], c = camera.angles[2];
     const Vec4 zd{std::cos(a) * std::sin(b), std::sin(a), std::cos(a) * std::cos(b), 0.0f};
     const Vec4 yd{std::sin(c), std::cos(c), 0.0f, 0.0f};
-    const Mat4 view = V::cameraMatrix(camera.position, zd, yd);
-    const Mat4 screen = V::viewScreenMatrix(camera.distance, 1.0f, camera.pal ? kYScalePal : kYScaleNtsc, 2048.0f, 2048.0f, 1.0f, kDepth, 1.0f, 65536.0f);
-    return V::mulMatrix(screen, view);
+    const Mat4 view = V::camera(camera.position, zd, yd);
+    const Mat4 screen = V::viewScreen(camera.distance, 1.0f, camera.pal ? kYScalePal : kYScaleNtsc, 2048.0f, 2048.0f, 1.0f, kDepth, 1.0f, 65536.0f);
+    return V::multiply(screen, view);
 }
 
 // HDD OSD 0x00259240 and 0x00258F38: R = the wrapped angles; modes 1 and 12 lower P.y by the drop, call the item lights and store the
 // scale times the grow back; mode 0 turns R.y by pi / 8 where the caller asks; L = TransMatrix(RotMatrix(base, R), P) with rows 0..2
 // scaled by scale * S (S = (128 - offset) * 2^-7 unless the state is 5, 0x00264498); W = MulMatrix(page matrix, L).
 IconWorld IconDraw::place(IconItem& item, const Mat4& page, float z, const IconGlobals& globals, const Mat4& base, bool spin) {
-    using V = opening::Vu0;
+    using V = Matrix;
     IconWorld out;
     Vec4 angles{wrapAngle(item.angles[0]), wrapAngle(item.angles[1]), wrapAngle(item.angles[2]), 1.0f};
     Vec4 position{item.position[0], item.position[1], item.position[2], 1.0f};
@@ -120,20 +99,20 @@ IconWorld IconDraw::place(IconItem& item, const Mat4& page, float z, const IconG
     }
     const float s = globals.scaleState != 5 ? intToFloat(128 - globals.scaleOffset) * kS : 1.0f;
     const float scale = item.scale * s;
-    Mat4 local = V::transMatrix(V::rotMatrix(base, angles), position);
+    Mat4 local = V::translate(V::rotate(base, angles), position);
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 4; ++c) local[r][c] = local[r][c] * scale;
     out.local = local;
     out.angles = angles;
     out.position = position;
     out.scale = scale;
-    out.world = V::mulMatrix(page, local);
+    out.world = V::multiply(page, local);
     out.near = kLarge < z;
     return out;
 }
 
 IconWorld IconDraw::itemWorld(IconItem& item, const IconRoot& root, const IconGlobals& globals) {
-    return place(item, root.page, root.z, globals, opening::Vu0::unitMatrix(), true);
+    return place(item, root.page, root.z, globals, Matrix::identity(), true);
 }
 
 // HDD OSD 0x00259540: only with flags & 4; the counter is min(c + 1, cap) unless flags & 8 (cap 16, PAL 14); R = (pi / 4, 0, 0),
@@ -179,16 +158,16 @@ float iconHeaderY(int32_t mode) {
 // HDD OSD 0x00258F38: W = MulMatrix(I, L) with L from the record on TransMatrix(I, (0, 10, 0)), no page matrix; the draw is wanted
 // when 40.0 < root.z.
 IconWorld IconDraw::headerWorld(IconItem& item, float rootZ, const IconGlobals& globals) {
-    using V = opening::Vu0;
-    return place(item, V::unitMatrix(), rootZ, globals, V::transMatrix(V::unitMatrix(), {0.0f, kHeaderLift, 0.0f, 1.0f}), false);
+    using V = Matrix;
+    return place(item, V::identity(), rootZ, globals, V::translate(V::identity(), {0.0f, kHeaderLift, 0.0f, 1.0f}), false);
 }
 
 // HDD OSD 0x00258F38: T = (-271, Y', 400, 1) with Y' = Y - 14 for the aspect word 1, times 1.15 on PAL; VPp = MulMatrix(TransMatrix(I, T), VP).
 Mat4 IconDraw::headerView(int32_t mode, bool aspectOne, bool pal, const Mat4& vp) {
-    using V = opening::Vu0;
+    using V = Matrix;
     const float shifted = iconHeaderY(mode) + (aspectOne ? kHeaderAspect : 0.0f);
     const float y = pal ? shifted * kHeaderPal : shifted;
-    return V::mulMatrix(V::transMatrix(V::unitMatrix(), {kHeaderX, y, kHeaderDepth, 1.0f}), vp);
+    return V::multiply(V::translate(V::identity(), {kHeaderX, y, kHeaderDepth, 1.0f}), vp);
 }
 
 // HDD OSD 0x00256450: k = (a0 == 10); the directions, colours and ambient of row k; the ambient x, y, z through sub(a, 0).
@@ -229,7 +208,7 @@ IconBox IconDraw::box(std::span<const int16_t> positions) {
 // HDD OSD 0x002567D0: M = MulMatrix(VP, W); the eight corners (max x y z, then x of min, then y of min, then x of max, then the
 // same with min z) through sceVu0RotTransPersN: row * (x, y, z, 1), divided by w, x y z w times 16, cvt.w.
 std::array<std::array<int32_t, 4>, kIconBoxCorners> IconDraw::corners(const IconBox& box, const Mat4& world, const Mat4& vp) {
-    const Mat4 m = opening::Vu0::mulMatrix(vp, world);
+    const Mat4 m = Matrix::multiply(vp, world);
     const Vec4& lo = box.min;
     const Vec4& hi = box.max;
     const Vec4 points[kIconBoxCorners] = {{hi[0], hi[1], hi[2], 1}, {lo[0], hi[1], hi[2], 1}, {lo[0], lo[1], hi[2], 1}, {hi[0], lo[1], hi[2], 1},
@@ -254,17 +233,16 @@ bool IconDraw::culled(const IconBox& box, const Mat4& world, const Mat4& vp) {
 }
 
 // HDD OSD 0x0023ACC0: the first `shapes` weight words zeroed; phase = (cvt.w(time * speed) + offset + stamp) mod divisor,
-// unsigned, a negative time halved and doubled before the product; each shape's keys through 0x0023AEB8 into its index.
+// unsigned; each shape's keys through 0x0023AEB8 into its index.
 void IconDraw::weights(IconSlots::Slot& slot, int32_t counter, int32_t stamp) {
     const IconSlotData& data = slot.data;
     for (uint32_t i = 0; i < data.shapes && i < kIconWeightWords; ++i) slot.weights[i] = 0.0f;
     const IconTrack& track = data.track;
     if (track.length == 0) return;
     const uint32_t u = static_cast<uint32_t>(counter);
-    const float half = static_cast<float>(static_cast<double>((u >> 1) | (u & 1)));
-    const float product = (counter >= 0 ? static_cast<float>(static_cast<double>(counter)) : half + half) * asFloat(track.speedBits);
+    const float product = static_cast<float>(u) * asFloat(track.speedBits);
     const uint32_t sum = static_cast<uint32_t>(toInt(product)) + static_cast<uint32_t>(track.offset) + static_cast<uint32_t>(stamp);
-    const float phase = unsignedToFloat(sum % track.length);
+    const float phase = static_cast<float>(sum % track.length);
     for (const IconKeyTrack& shape : track.shapes)
         if (shape.shape < kIconWeightWords) slot.weights[shape.shape] = keyValue(shape, phase);
 }

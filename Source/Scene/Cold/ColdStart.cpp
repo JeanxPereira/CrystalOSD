@@ -26,7 +26,6 @@ constexpr float kScreenFar = 65536.0f;
 
 // HDD OSD 1.10U 0x225DB0 module_clock_init_resources and the thread set-up, in the order of its calls
 ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
-    const RoundTowardZero truncating;
     const MenuData& menuData = *assets.menus;
     const cold::ColdData& d = *assets.data;
     const ColdCameraOut camera = coldCamera(d.camera, in.pal, in.screenWidth, in.screenHeight, in.field);

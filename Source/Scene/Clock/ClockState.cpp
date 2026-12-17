@@ -22,7 +22,7 @@ void timeToAngles(ClockState& clock) {
     const ClockTime& time = clock.time;
     const float k1 = clock.logicConstants.rodEasing, k2 = clock.logicConstants.secondsEasing;
     const int32_t current = toInt(hours(time)) % 12;
-    const uint32_t turn = static_cast<uint32_t>(static_cast<double>(static_cast<uint32_t>(current) << 16) / 12.0);
+    const uint32_t turn = (static_cast<uint32_t>(current) << 16) / 12u;
     const int32_t oldSeconds = clock.state.secondsAngle, oldRod = clock.state.rodAngle;
     const bool snap = std::abs(s16(oldSeconds)) < 201 || s16(oldSeconds) == -32768;
     const int32_t secondsTurn = toInt(seconds(time) * 65536.0f / 60.0f);
@@ -105,8 +105,8 @@ void ClockLogic::logic(ClockState& clock) {
     colours(clock);
     const float step = clock.logicConstants.progressStep;
     const int32_t current = clock.state.currentRod;
-    const double quotient = static_cast<double>(clock.appearance.counter) * 128.0 / static_cast<double>(clock.appearance.length);
-    const float appearance = static_cast<float>(std::trunc(quotient) * 0.0078125);
+    const float quotient = static_cast<float>(clock.appearance.counter) * 128.0f / static_cast<float>(clock.appearance.length);
+    const float appearance = std::trunc(quotient) * 0.0078125f;
     for (int i = 0; i < 12; ++i) {
         float progress = 0;
         if (i == current) {

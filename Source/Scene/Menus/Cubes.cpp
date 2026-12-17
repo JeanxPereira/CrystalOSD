@@ -56,7 +56,7 @@ void place(CubeState& c, int32_t index, int32_t position, float scale, int32_t s
     const float size = index == c.list.pulsed ? scale + c.list.pulse : scale;
     record.sx = record.sy = record.sz = size;
     const std::array<float, 6>& k = c.constants;
-    const float raw = static_cast<float>(static_cast<double>(wrap(index * kStep - position, kTurn))) * k[2] / k[3] + k[4];
+    const float raw = static_cast<float>(wrap(index * kStep - position, kTurn)) * k[2] / k[3] + k[4];
     const float turns = std::floor((raw - k[5]) / k[2]);
     const float angle = raw - turns * k[2];
     const Vec4 at{(index & 1 ? 60.0f : 70.0f) + -80.0f, std::cos(angle) * 60.0f + 0.0f, 47.5f, 0.0f};
@@ -144,7 +144,7 @@ struct CubePass {
         const float edgeTerm = Rods::edgeTerm(face);
         const float square = edgeTerm * edgeTerm;
         const auto channel = [&](int32_t base) {
-            const int32_t value = toInt(square * static_cast<float>(static_cast<double>(base)));
+            const int32_t value = toInt(square * static_cast<float>(base));
             return value < 0x100 ? value : 0xff;
         };
         RodFaceDraw draw{true, {}};
@@ -258,7 +258,7 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     tickRamp(c.ramp);
     ringStep(c);
 
-    const float scale = static_cast<float>(static_cast<double>(c.ramp.counter)) / static_cast<float>(static_cast<double>(in.body));
+    const float scale = static_cast<float>(c.ramp.counter) / static_cast<float>(in.body);
     if (c.ramp.state == 0) return out;
 
     CubePass pass{c, c.view, c.screen, m_mesh, in, RodEmitters{in.width, in.height, in.field}, out};

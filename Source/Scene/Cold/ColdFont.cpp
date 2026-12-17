@@ -21,7 +21,6 @@ constexpr float kHalf = 0.5f;
 }
 
 ColdFontOut coldFont(std::shared_ptr<const MenuData> menuData, std::shared_ptr<const TextData> textData, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
-    const RoundTowardZero truncating;
     TextInputs inputs;
     FontState& s = inputs.font;
     s.ratio = 1.0f;

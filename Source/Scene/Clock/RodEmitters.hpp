@@ -36,13 +36,13 @@ struct RodEmitters {
         int32_t bright = toInt(rod.strength * 10.0f * edge * edge * edge * edge);
         if (kNineTenths < edge) {
             const int32_t angle = s16(toInt((1.0f - edge) * 32768.0f / kTenth));
-            bright = toInt(static_cast<float>(static_cast<double>(bright)) * ((1.0f - cos16(angle)) * 0.5f));
+            bright = toInt(static_cast<float>(bright) * ((1.0f - cos16(angle)) * 0.5f));
         }
         const auto channel = [&](int32_t base) { const int32_t value = bright + base + extra; return value < 0x100 ? value : 0xff; };
         const auto clampTo = [](int32_t value, int32_t top) { return value < 0 ? 0 : value > top ? top : value; };
         RodFaceDraw draw{!(kAlmostOne < edge), {}};
-        const float halfW = static_cast<float>(static_cast<double>(width / 2)), halfH = static_cast<float>(static_cast<double>(height / 2));
-        const float half = static_cast<float>(static_cast<double>(field)) * 0.5f;
+        const float halfW = static_cast<float>(width / 2), halfH = static_cast<float>(height / 2);
+        const float half = static_cast<float>(field) * 0.5f;
         for (size_t k = 0; k < 4; ++k) {
             const RodFaceVertex& vertex = face.vertices[k];
             const float push = face.normal[0] * 1000.0f * vertex.q * rod.refraction;
@@ -100,7 +100,7 @@ struct RodEmitters {
 
     // "Texture offsets handed to the textured emitter".
     static std::pair<float, float> offsets(const RodRecord& rod, const RodFace& face, float lift, bool paired) {
-        const float stepped = static_cast<float>(static_cast<double>(rod.number) * kTenth) + static_cast<float>(static_cast<double>(face.index) * kTenth);
+        const float stepped = static_cast<float>(rod.number) * kTenth + static_cast<float>(face.index) * kTenth;
         if (!paired) return {stepped, truthy(lift) ? stepped + lift : stepped};
         return {stepped + rod.pair[0], truthy(lift) ? stepped + rod.pair[1] + lift : stepped + rod.pair[1]};
     }

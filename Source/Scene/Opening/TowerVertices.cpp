@@ -1,13 +1,13 @@
 #include "Scene/Opening/TowerVertices.hpp"
 
 #include "Scene/Math/Numeric.hpp"
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::opening {
 
 void towerVertices(const TowerShape& shape, const TowerCell& cell, std::vector<Vertex>& out) {
     Mat4 matrix;
-    for (int i = 0; i < 4; ++i) matrix[i] = Vu0::apply(cell.worldToScreen, cell.local[i]);
+    for (int i = 0; i < 4; ++i) matrix[i] = Matrix::apply(cell.worldToScreen, cell.local[i]);
     const float corners[4][2] = {{cell.low, cell.low}, {cell.high, cell.low}, {cell.low, cell.high}, {cell.high, cell.high}};
     std::array<int32_t, 4> colour{};
     for (int face = 0; face < 6; ++face) {
@@ -15,10 +15,10 @@ void towerVertices(const TowerShape& shape, const TowerCell& cell, std::vector<V
         std::array<bool, 4> kicked;
         int wait = 0;
         for (int i = 0; i < 4; ++i) {
-            const float z = shape.signs[face * 4 + i] != 0 ? cell.height : static_cast<float>(0.0 - static_cast<double>(cell.height));
+            const float z = shape.signs[face * 4 + i] != 0 ? cell.height : -cell.height;
             const Vec4& corner = shape.position[face][i];
-            const Vec4 p = Vu0::apply(matrix, {corner[0], corner[1], z, corner[3]});
-            Vec4 n = Vu0::apply(cell.normal, shape.normal[face][i]);
+            const Vec4 p = Matrix::apply(matrix, {corner[0], corner[1], z, corner[3]});
+            Vec4 n = Matrix::apply(cell.normal, shape.normal[face][i]);
             const float tone = 0 < z ? 0.0f : shape.top[face] ? cell.light : cell.side;
             const Vec4 tint{tone, tone, tone, 128.0f};
             const float q = quotientOrMax(1.0f, p[3]);
@@ -29,7 +29,7 @@ void towerVertices(const TowerShape& shape, const TowerCell& cell, std::vector<V
             if (inside) {
                 kicked[i] = wait <= 0;
                 wait -= 1;
-                const Vec4 lit = Vu0::apply(shape.light, n);
+                const Vec4 lit = Matrix::apply(shape.light, n);
                 for (int k = 0; k < 4; ++k) colour[k] = toInt(tint[k] * lit[k]);
             } else {
                 kicked[i] = false;

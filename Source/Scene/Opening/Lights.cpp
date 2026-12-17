@@ -1,6 +1,6 @@
 #include "Scene/Opening/Lights.hpp"
 
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::opening {
 
@@ -55,14 +55,14 @@ DrawState trailState() {
 
 Lights::Lights(uint32_t phase) : m_phase(static_cast<int32_t>(phase)) {
     for (auto& light : m_matrices)
-        for (Mat4& m : light) m = Vu0::unitMatrix();
+        for (Mat4& m : light) m = Matrix::identity();
 }
 
 void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out) {
     m_stats = {};
-    using V = Vu0;
+    using V = Matrix;
     const float ka = asFloat(kFactorBits[0]), kb = asFloat(kFactorBits[1]), kc = asFloat(kFactorBits[2]), kd = asFloat(kFactorBits[3]);
-    const Mat4 base = V::unitMatrix();
+    const Mat4 base = V::identity();
     const Vec4 origin = {0, 0, 0, 1};
 
     const auto transform = [&](const Mat4& m, const Vec4& v, int32_t (&ints)[3], float& q) {
@@ -91,7 +91,7 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out) {
                 m_centres[i] = centre;
                 const Mat4 moved = {base[0], base[1], base[2],
                                     {base[3][0] + centre[0], base[3][1] + centre[1], base[3][2] + centre[2], base[3][3]}};
-                m = V::mulMatrix(worldToScreen, moved);
+                m = V::multiply(worldToScreen, moved);
                 m_matrices[i][3] = m;
             } else {
                 m_matrices[i][n] = m_matrices[i][n + 1];

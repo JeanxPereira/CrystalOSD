@@ -135,7 +135,7 @@ void Orbs::draw(DrawList& out, const OrbState& state, const ClockConstants& cons
     for (int32_t i = 0; i < points; ++i) {
         const OrbEntry& e = ring.entries[full ? (ring.head + 100 - i) % kRingLength : ring.head - i];
         const int32_t step = full ? i : (i * 50) / (ring.head - 1);
-        int32_t t = toInt(128.0f - static_cast<float>(static_cast<double>(step) * 3.0));
+        int32_t t = 128 - step * 3;
         if (t < 0) t = 0;
         const int32_t red = shift(imul(shift(imul(shift(imul(imul(e.colour[0], t), t), 7), t), 7), t), 14);
         const int32_t green = shift(imul(imul(e.colour[1], t), t), 14);

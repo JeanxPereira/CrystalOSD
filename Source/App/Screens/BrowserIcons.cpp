@@ -1,7 +1,7 @@
 #include "App/Screens/BrowserIcons.hpp"
 
 #include "Assets/Ico.hpp"
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace app {
 
@@ -9,7 +9,7 @@ namespace {
 
 using namespace scene;
 using namespace scene::browser;
-using V = opening::Vu0;
+using V = Matrix;
 
 constexpr int32_t kDeviceSlots = 16;
 

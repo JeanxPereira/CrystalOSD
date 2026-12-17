@@ -1,6 +1,6 @@
 #include "Scene/Browser/Transition.hpp"
 
-#include "Scene/Opening/Vu0.hpp"
+#include "Scene/Math/Matrix.hpp"
 
 namespace scene::browser {
 
@@ -17,7 +17,7 @@ constexpr int32_t kControlFocus = 2;
 constexpr int32_t kAppearCap = 16, kAppearCapPal = 14;
 constexpr float kAppearStep = 0.0625f;
 
-float whole(int32_t v) { return static_cast<float>(static_cast<double>(v)); }
+float whole(int32_t v) { return static_cast<float>(v); }
 
 // HDD OSD 0x24DA40 and 0x24DB60: one step of the ease of a lane toward its target over n frames (n below 1 counts as 1).
 float easeLane(float current, float target, int32_t n) {
@@ -75,8 +75,8 @@ void Transition::tick(PageMotion& page) {
     const Vec4& d = page.easedPosition;
     page.rotation = {e[0] - 0.0f, e[1], e[2] + 0.0f, page.rotation[3]};
     page.position = {d[0], d[1] + 0.0f, d[2] - 0.0f, page.position[3]};
-    using V = opening::Vu0;
-    page.matrix = V::transMatrix(V::rotMatrix(V::unitMatrix(), page.rotation), page.position);
+    using V = Matrix;
+    page.matrix = V::translate(V::rotate(V::identity(), page.rotation), page.position);
 }
 
 // HDD OSD 0x252EE8 and 0x253018: the kinds 0, 1, 10, 11 and the negative ones take the first setter, the cards and the kinds from 12 the second.
