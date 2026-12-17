@@ -103,7 +103,7 @@ Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const TextData> dat
         m_font.ratio = 1.0f;
         m_font.dirty = 1;
         TextFrame scratch;
-        m_templateFormat = inputs.settings.timeFormat;
+        m_templateFormat = inputs.settings.console.timeFormat;
         m_templateWidth = widthOf(m_templateFormat == 1 ? m_data->valueTemplate12 : m_data->valueTemplate24, scratch);
         m_cache = cache;
         m_font = font;
@@ -143,7 +143,7 @@ void Text::setLocate(int32_t x, int32_t y) {
 
 // config_get_osd_language (0x00203DD8) with get_vidmode_with_fallback: the layout row of the hints.
 int32_t Text::language() const {
-    const int32_t field = static_cast<int32_t>((m_settings.settingsWord >> 4) & 0x1f);
+    const int32_t field = m_settings.console.language;
     if (m_settings.videoMode <= 0) return field == 1 ? 1 : 0;
     if (field == 0 || field >= 8) return 1;
     return field;
@@ -515,18 +515,18 @@ TextFrame Text::frame(const TextFrameInputs& in) {
     // do_format_date (0x00214550) by item 0xE; do_format_time (0x00214640) by item 0xD.
     const ClockItems& t = in.items;
     std::string date;
-    switch (m_settings.dateFormat) {
+    switch (m_settings.console.dateFormatChoice()) {
     case 0: date = t.year < 0 ? p.dateNone[0] : format(p.dateYearFirst, {}, {t.year, t.month, t.day}); break;
     case 1: date = t.year < 0 ? p.dateNone[1] : format(p.dateYearLast, {}, {t.month, t.day, t.year}); break;
     case 2: date = t.year < 0 ? p.dateNone[2] : format(p.dateYearLast, {}, {t.day, t.month, t.year}); break;
-    default: throw std::runtime_error("text: date format " + std::to_string(m_settings.dateFormat) + " gives no string");
+    default: throw std::runtime_error("text: date format " + std::to_string(m_settings.console.dateFormatChoice()) + " gives no string");
     }
     setLocate(0x16, y);
     putString(date, false, out);
-    // config_get_daylight_saving: bit 29 of the settings word.
-    const std::string mark = ((m_settings.settingsWord >> 29) & 1) ? p.summerMark : p.noMark;
+    // config_get_daylight_saving.
+    const std::string mark = m_settings.console.summerTime ? p.summerMark : p.noMark;
     std::string time;
-    switch (m_settings.timeFormat) {
+    switch (m_settings.console.timeFormat) {
     case 0: time = t.hour < 0 ? p.timeNone[0] : format(p.time24, {}, {t.hour, t.minute, t.second}); break;
     case 1: {
         if (t.hour < 0) { time = p.timeNone[1]; break; }
@@ -534,7 +534,7 @@ TextFrame Text::frame(const TextFrameInputs& in) {
         time = format(p.time12, {t.hour < 12 ? p.morning : p.afternoon}, {twelve, t.minute, t.second});
         break;
     }
-    default: throw std::runtime_error("text: time format " + std::to_string(m_settings.timeFormat) + " gives no string");
+    default: throw std::runtime_error("text: time format " + std::to_string(m_settings.console.timeFormat) + " gives no string");
     }
     const std::string line = format(p.timeLine, {mark, time}, {});
     const int32_t width = widthOf(line, out);
@@ -589,7 +589,7 @@ TextFrame Text::frame(const TextFrameInputs& in) {
 // get_lang_string (0x002081B8): the language's table, as config_set_langtbl chose it.
 std::string Text::languageString(int32_t id) const {
     if (m_settings.videoMode > 0 && (id == 0x55 || id == 0x56)) id = 0x55 + 0x56 - id;
-    const uint32_t language = ((m_settings.settingsWord >> 4) & 0x1f) ? ((m_settings.settingsWord >> 4) & 0x1f) : 1;
+    const int32_t language = m_settings.console.language ? m_settings.console.language : 1;
     return m_data->languages.at(language).at(static_cast<size_t>(id));
 }
 
@@ -900,13 +900,7 @@ void Text::optionsPage(const PagesInputs& in, TextFrame& out) {
     optionsValues(page, row, 430, valueY, a, state.level == 1, out);
 }
 
-static void settingsOf(TextSettings& settings, uint32_t word, uint32_t date) {
-    settings.timeFormat = static_cast<int32_t>((word >> 30) & 1);
-    settings.dateFormat = (date & 3) < 3 ? static_cast<int32_t>(date & 3) : 0;
-    settings.settingsWord = word;
-}
-
-void Text::settingsSaved(uint32_t word, uint32_t date) { settingsOf(m_settings, word, date); }
+void Text::settingsSaved(const ConsoleSettings& settings) { m_settings.console = settings; }
 
 // The pages function: the main menu's items, then System Configuration's list.
 PagesFrame Text::pages(const PagesInputs& in) {

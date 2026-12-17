@@ -57,7 +57,7 @@ private:
     void openTrace();
 
     SystemClock::time_point wallNow() const { return m_fixedNow ? *m_fixedNow : SystemClock::now(); }
-    uint32_t zoneWord() const;
+    scene::ConsoleSettings settings() const;
     void setConsoleTo(const scene::DateWords& rtc);
 
     void queueSounds(const std::vector<scene::SoundCommand>& sounds);
@@ -118,7 +118,7 @@ private:
     std::optional<SystemClock::time_point> m_fixedNow;
     SystemClock::time_point m_goldenStart;
     uint64_t m_goldenTicks = 0;
-    uint32_t m_coldWord = 0;
+    scene::ConsoleSettings m_coldSettings;
     Bindings m_bindings = Bindings::defaults();
     PadReader m_reader;
     std::map<SDL_JoystickID, SDL_Gamepad*> m_gamepads;

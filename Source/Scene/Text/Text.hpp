@@ -8,6 +8,7 @@
 
 #include "Scene/Text/Font.hpp"
 #include "Scene/Frame.hpp"
+#include "Scene/Clock/ConsoleSettings.hpp"
 #include "Scene/Clock/FrameHead.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Menus/MenuData.hpp"
@@ -61,11 +62,9 @@ struct TextRamps {
     std::array<int32_t, 4> panel8Ids{1, 1, 1, 1};  // the string ids of panel 8, D_002B2300 (func_002266E0 writes them)
 };
 
-// The console's settings the text reads: configuration items 0xD (time format) and 0xE (date format), the settings
-// word at 0x00371818 (language in bits 4 to 8, summer time in bit 29) and the video mode as cached (D_002AD228).
+// The console's settings the text reads and the video mode as cached (D_002AD228).
 struct TextSettings {
-    int32_t timeFormat = 0, dateFormat = 0;
-    uint32_t settingsWord = 0;
+    ConsoleSettings console;
     int32_t videoMode = 0;
 };
 
@@ -160,7 +159,7 @@ public:
     // The pages function's text (the main menu's items, System Configuration's list), before the bars, the cache carried.
     PagesFrame pages(const PagesInputs& in);
     // The settings words the menus saved: time format (bit 30), date format (the date word's low two bits), the word itself.
-    void settingsSaved(uint32_t word, uint32_t date);
+    void settingsSaved(const ConsoleSettings& settings);
     // func_00213EE8: the width of a string through calcDrawArea at the font state as it stands.
     int32_t stringWidth(const std::string& text);
     void beginFrame(int32_t width, int32_t height);

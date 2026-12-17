@@ -59,12 +59,12 @@ std::string formatTime(int32_t hour, int32_t minute, int32_t second, int32_t for
 std::string detailDate(const SaveRecord& record, const DetailSettings& settings) {
     if (!dated(record.kind)) return {};
     const int32_t index = deviceIndex(settings.device);
-    const int32_t dateFormat = (settings.dateWord & 3) < 3 ? static_cast<int32_t>(settings.dateWord & 3) : 0;
-    const int32_t timeFormat = static_cast<int32_t>((settings.settingsWord >> 30) & 1);
+    const int32_t dateFormat = settings.console.dateFormatChoice();
+    const int32_t timeFormat = settings.console.timeFormat;
     int32_t y = -1, mo = 0, d = 0, h = -1, mi = 0, s = 0;
     if (index >= 8 || settings.deviceType == 2 || settings.deviceType == 6) {
         const SaveStamp& t = record.entry.modified;
-        const auto local = dateOf(zoned(secondsOf(t.year, t.month, t.day, t.hour, t.min, t.sec), settings.settingsWord));
+        const auto local = dateOf(zoned(secondsOf(t.year, t.month, t.day, t.hour, t.min, t.sec), settings.console));
         y = local[0], mo = local[1], d = local[2], h = local[3], mi = local[4], s = local[5];
     }
     return formatDate(y, mo, d, dateFormat) + kSeparator + formatTime(h, mi, s, timeFormat);

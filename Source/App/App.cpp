@@ -203,9 +203,9 @@ void App::releaseSession() {
     m_device.reset();
 }
 
-uint32_t App::zoneWord() const {
-    if (m_clock && m_clock->externals().mechaconParam) return m_clock->externals().mechaconParam->at(0);
-    return m_coldWord;
+scene::ConsoleSettings App::settings() const {
+    if (m_clock && m_clock->externals().settings) return *m_clock->externals().settings;
+    return m_coldSettings;
 }
 
 void App::setConsoleTo(const scene::DateWords& rtc) {

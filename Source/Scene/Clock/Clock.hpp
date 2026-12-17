@@ -56,7 +56,7 @@ struct FrameInputs {
     int32_t displayIndex = 0;
     int32_t item0 = 0;
     ClockItems items;
-    MenuExternals menu;                          // pad, disc, configDirty, rtcMirror, mechaconParam
+    MenuExternals menu;                          // pad, disc, configDirty, rtcMirror, settings
     std::optional<ConfigItems> configItems;      // items 1..0x13 external; item 0 the model's when the gate is modelled
     std::optional<int32_t> timeFilled;           // the time keeper's word
     std::optional<TextRamps> textRamps;          // the words of the text's alpha rules the menus' unmodelled code writes (panel flags, the dialog ramp)

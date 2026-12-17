@@ -13,25 +13,31 @@ constexpr int32_t kBaseCity = 0x33;
 constexpr int32_t kCityLimit = 0x80;
 constexpr int32_t kLanguageDefault = 1;
 
-int32_t languageOf(uint32_t& param, int videoMode) {
-    const uint32_t field = (param >> 4) & 0x1F;
+int32_t languageOf(ConsoleSettings& settings, int videoMode) {
+    const int32_t field = settings.language;
     if (videoMode == 0) return field == 1 ? 1 : 0;
     if (field == 0) {
-        param = (param & ~0x1F0u) | (static_cast<uint32_t>(kLanguageDefault) << 4);
+        settings.language = kLanguageDefault;
         return kLanguageDefault;
     }
-    return field < 8 ? static_cast<int32_t>(field) : kLanguageDefault;
+    return field < 8 ? field : kLanguageDefault;
 }
 
 }
 
-ColdSettingsWords coldSettingsWords(const MenuData& data, const ColdInputs& inputs) {
-    ColdSettingsWords w;
-    const uint32_t kept = data.settingsParam & 0x80000000u;
-    w.param = kept | (static_cast<uint32_t>(inputs.aspect) & 3u) << 1 | (static_cast<uint32_t>(inputs.language) & 0x1Fu) << 4 |
-              (static_cast<uint32_t>(inputs.timeZone) & 0x7FFu) << 9 | (static_cast<uint32_t>(inputs.city) & 0x1FFu) << 20 |
-              (inputs.summerTime ? 1u : 0u) << 29 | (static_cast<uint32_t>(inputs.timeFormat) & 1u) << 30;
-    w.date = (data.settingsDate & ~3u) | (static_cast<uint32_t>(inputs.dateFormat) & 3u);
+ColdSettings coldSettings(const MenuData& data, const ColdInputs& inputs) {
+    ColdSettings w;
+    ConsoleSettings& s = w.console;
+    s.aspect = inputs.aspect & 3;
+    s.language = inputs.language & 0x1F;
+    s.timeZone = static_cast<int32_t>(static_cast<uint32_t>(inputs.timeZone) << 21) >> 21;
+    s.city = inputs.city & 0x1FF;
+    s.summerTime = inputs.summerTime;
+    s.timeFormat = inputs.timeFormat & 1;
+    s.dateFormat = inputs.dateFormat & 3;
+    s.item17 = data.settings.item17;
+    s.item18 = data.settings.item18;
+    s.remote = data.settings.remote;
     w.keyboard = 0;
     return w;
 }
@@ -60,26 +66,23 @@ OptionsDialog coldOptions(const MenuData& data) {
     return out;
 }
 
-ColdConfigOut coldConfig(const MenuData& data, const ColdSettingsWords& words, int videoMode, const ColdLengths& lengths, const ColdTimeOut& time, int selected) {
+ColdConfigOut coldConfig(const MenuData& data, const ColdSettings& words, int videoMode, const ColdLengths& lengths, const ColdTimeOut& time, int selected) {
     ColdConfigOut out;
-    uint32_t param = words.param;
+    ConsoleSettings settings = words.console;
     ConfigItems& items = out.items;
     for (size_t i = 0; i < items.size(); ++i) items[i] = data.items[i];
-    const uint32_t aspect = (param >> 1) & 3;
-    items[0] = aspect < 3 ? static_cast<int32_t>(aspect) : 0;
-    items[1] = static_cast<int32_t>(param & 1);
-    items[2] = static_cast<int32_t>((param >> 3) & 1);
-    items[3] = languageOf(param, videoMode);
+    items[0] = settings.aspectChoice();
+    items[1] = settings.spdif ? 1 : 0;
+    items[2] = settings.videoOutput ? 1 : 0;
+    items[3] = languageOf(settings, videoMode);
     items[4] = static_cast<int32_t>(words.keyboard & 1);
-    items[13] = static_cast<int32_t>((param >> 30) & 1);
-    const uint32_t dateFormat = words.date & 3;
-    items[14] = dateFormat < 3 ? static_cast<int32_t>(dateFormat) : 0;
-    const int32_t city = static_cast<int32_t>((param >> 20) & 0x1FF);
-    items[15] = std::min(city, kCityLimit);
-    items[16] = static_cast<int32_t>((param >> 29) & 1);
-    items[17] = static_cast<int32_t>((words.date >> 2) & 1);
-    items[18] = static_cast<int32_t>((words.date >> 3) & 1);
-    items[19] = static_cast<int32_t>((words.date >> 4) & 1);
+    items[13] = settings.timeFormat;
+    items[14] = settings.dateFormatChoice();
+    items[15] = std::min(settings.city, kCityLimit);
+    items[16] = settings.summerTime ? 1 : 0;
+    items[17] = settings.item17 ? 1 : 0;
+    items[18] = settings.item18 ? 1 : 0;
+    items[19] = settings.remote ? 1 : 0;
     const float seconds = ClockLogic::seconds(time.time);
     const float minutes = static_cast<float>(time.time.minutes) + seconds / 60.0f;
     items[6] = time.year;
@@ -88,7 +91,7 @@ ColdConfigOut coldConfig(const MenuData& data, const ColdSettingsWords& words, i
     items[9] = toInt(ClockLogic::hours(time.time));
     items[10] = toInt(minutes);
     items[11] = toInt(seconds);
-    out.param = param;
+    out.settings = settings;
 
     out.entries = data.entries;
     out.page.word0 = data.page.word0;
@@ -135,7 +138,7 @@ ColdConfigOut coldConfig(const MenuData& data, const ColdSettingsWords& words, i
 }
 
 ColdConfigOut coldConfig(const MenuData& data, const ColdInputs& inputs, const ColdLengths& lengths, const ColdTimeOut& time) {
-    return coldConfig(data, coldSettingsWords(data, inputs), inputs.pal ? 2 : 1, lengths, time, 0);
+    return coldConfig(data, coldSettings(data, inputs), inputs.pal ? 2 : 1, lengths, time, 0);
 }
 
 

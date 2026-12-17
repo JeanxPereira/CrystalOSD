@@ -65,28 +65,28 @@ scene::Frame App::stepClock() {
     const SystemClock::time_point now = wallNow() + m_offset;
     scene::Frame produced;
     if (m_pendingYear) {
-        if (clockItems(now, zoneWord()).year != *m_pendingYear) m_adjustFailed = true;
+        if (clockItems(now, settings()).year != *m_pendingYear) m_adjustFailed = true;
         m_pendingYear.reset();
     }
     if (const scene::MenusState* menus = m_clock->menus()) {
         const int32_t level = menus->page.level;
         if (level != 1) {
-            const scene::ClockItems local = clockItems(wallNow() + m_offset, zoneWord());
+            const scene::ClockItems local = clockItems(wallNow() + m_offset, settings());
             m_yearOutside = local.year;
             m_items[6] = local.year, m_items[7] = local.month, m_items[8] = local.day, m_items[9] = local.hour, m_items[10] = local.minute, m_items[11] = local.second;
         }
         m_inputs.menu.pad = m_reader.frame();
-        m_inputs.menu.rtcMirror = consoleNow(now, zoneWord()).rtc;
+        m_inputs.menu.rtcMirror = consoleNow(now, settings()).rtc;
         m_inputs.configItems = m_items;
     }
     produced = m_clock->frame(m_inputs);
     queueSounds(m_clock->sounds());
-    if (const auto& saved = m_clock->externals().mechaconParam; saved && m_inputs.menu.mechaconParam && *saved != *m_inputs.menu.mechaconParam) {
-        m_inputs.menu.mechaconParam = saved;
+    if (const auto& saved = m_clock->externals().settings; saved && m_inputs.menu.settings && *saved != *m_inputs.menu.settings) {
+        m_inputs.menu.settings = saved;
         const auto keep = [&](StoredSettings& stored) {
-            stored.timeFormat = static_cast<int>(saved->at(0) >> 30 & 1);
-            stored.summerTime = (saved->at(0) >> 29 & 1) != 0;
-            stored.dateFormat = static_cast<int>(saved->at(1) & 3);
+            stored.timeFormat = saved->timeFormat;
+            stored.summerTime = saved->summerTime;
+            stored.dateFormat = saved->dateFormat;
         };
         keep(m_storedAtStart);
         if (m_save) {
@@ -147,7 +147,7 @@ void App::startClock(bool wide, std::optional<uint32_t> randState) {
     m_clockInputs.passNames = m_device->labels() || !m_options.traceFile.empty();
     m_clock = std::make_unique<scene::Clock>(m_clockInputs);
     m_inputs = start.frame;
-    m_coldWord = m_inputs.menu.mechaconParam ? m_inputs.menu.mechaconParam->at(0) : 0u;
+    m_coldSettings = m_inputs.menu.settings ? *m_inputs.menu.settings : scene::ConsoleSettings{};
     firstFrame(m_inputs);
     m_inputs.threadStep = false;
     m_items = m_clockInputs.menus->items;
@@ -210,8 +210,8 @@ template <typename Done>
 void App::settle(const Done& done) {
     for (int n = 0; !done() && n < 2000; ++n) {
         const SystemClock::time_point now = wallNow() + m_offset;
-        m_inputs.time = clockTime(now, zoneWord());
-        m_inputs.items = clockItems(now, zoneWord());
+        m_inputs.time = clockTime(now, settings());
+        m_inputs.items = clockItems(now, settings());
         stepClock();
     }
 }
@@ -268,8 +268,8 @@ std::string App::screenKey() const {
 void App::produce() {
     const Uint64 produceStart = SDL_GetTicksNS();
     const SystemClock::time_point now = wallNow() + m_offset;
-    m_inputs.time = clockTime(now, zoneWord());
-    m_inputs.items = clockItems(now, zoneWord());
+    m_inputs.time = clockTime(now, settings());
+    m_inputs.items = clockItems(now, settings());
     core::Log::get().setFrame(m_logicFrames);
     std::string sent;
     if (m_audio)

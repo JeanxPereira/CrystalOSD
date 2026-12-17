@@ -88,9 +88,9 @@ bool App::pollEvents() {
 
 void App::applyPanelTime() {
     if (m_panel.setTime) {
-        scene::DateWords wanted = consoleNow(wallNow() + m_offset, zoneWord()).local;
+        scene::DateWords wanted = consoleNow(wallNow() + m_offset, settings()).local;
         wanted[3] = m_panel.time[0], wanted[4] = m_panel.time[1], wanted[5] = m_panel.time[2];
-        setConsoleTo(scene::rtcOf(wanted, scene::zoneOf(zoneWord())));
+        setConsoleTo(scene::rtcOf(wanted, scene::zoneOf(settings())));
         m_panel.setTime = false;
     }
     if (m_panel.localTime) {
@@ -113,7 +113,7 @@ void App::advanceLogic(double delta) {
 }
 
 void App::updateInfo() {
-    const scene::ClockTime shownTime = clockTime(wallNow() + m_offset, zoneWord());
+    const scene::ClockTime shownTime = clockTime(wallNow() + m_offset, settings());
     char text[64];
     std::snprintf(text, sizeof text, "%02d:%02d:%02d", shownTime.hours, shownTime.minutes, shownTime.seconds);
     m_info.clock = text;

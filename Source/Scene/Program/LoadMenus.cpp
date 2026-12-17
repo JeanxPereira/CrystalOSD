@@ -155,8 +155,7 @@ MenuData loadMenuData(const ProgramImage& p) {
         }
     }
 
-    d.settingsParam = p.word(kParam);
-    d.settingsDate = p.word(kDateWord);
+    d.settings = consoleSettingsOf(p.word(kParam), p.word(kDateWord));
     for (size_t i = 0; i < d.items.size(); ++i) d.items[i] = p.integer(kItems + 4 * static_cast<uint32_t>(i));
     d.cities = p.integer(kCityCount);
     return d;

@@ -12,9 +12,9 @@ int64_t unixEpoch() { return secondsOf(1970, 1, 1, 0, 0, 0); }
 
 }
 
-// config_get_timezone_offset and config_get_daylight_saving: bits 9..19 signed, bit 29
-ConsoleZone zoneOf(uint32_t settingsWord) {
-    return {static_cast<int32_t>(settingsWord << 12) >> 21, ((settingsWord >> 29) & 1) != 0};
+// config_get_timezone_offset and config_get_daylight_saving
+ConsoleZone zoneOf(const ConsoleSettings& settings) {
+    return {settings.timeZone, settings.summerTime};
 }
 
 // func_00214728: from the base zone to the configured one, an hour more with summer time

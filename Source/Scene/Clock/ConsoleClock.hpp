@@ -2,6 +2,8 @@
 #include <array>
 #include <cstdint>
 
+#include "Scene/Clock/ConsoleSettings.hpp"
+
 namespace scene {
 
 using DateWords = std::array<int32_t, 6>;
@@ -11,7 +13,7 @@ struct ConsoleZone {
     bool summer = false;
 };
 
-ConsoleZone zoneOf(uint32_t settingsWord);
+ConsoleZone zoneOf(const ConsoleSettings& settings);
 DateWords localOf(const DateWords& rtc, ConsoleZone zone);
 DateWords rtcOf(const DateWords& local, ConsoleZone zone);
 DateWords rtcAt(int64_t hostUtcSeconds);

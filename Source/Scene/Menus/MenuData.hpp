@@ -47,7 +47,7 @@ struct MenuData {
     std::vector<std::vector<ValueRow>> valueTables;
     std::array<OptionsPageData, 3> optionPages{};
     std::array<int32_t, 5> pageWords{};
-    uint32_t settingsParam = 0, settingsDate = 0;
+    ConsoleSettings settings;
     std::array<int32_t, kItems> items{};
     int32_t cities = 0;
 };

@@ -31,9 +31,9 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     const ColdCameraOut camera = coldCamera(d.camera, in.pal, in.screenWidth, in.screenHeight, in.field);
     const ColdTimeOut time = coldTime(d.time, in.rtc, in.timeZone, in.summerTime, in.pal);
     const ColdLengths lengths = coldLengths(in.pal);
-    const ColdSettingsWords words = coldSettingsWords(menuData, in);
+    const ColdSettings settings = coldSettings(menuData, in);
     const int32_t videoMode = in.pal ? 2 : 1;
-    const ColdConfigOut config = coldConfig(menuData, words, videoMode, lengths, time);
+    const ColdConfigOut config = coldConfig(menuData, settings, videoMode, lengths, time);
     const ColdStateOut state = coldState(d.state, lengths, time.time, in.randState);
 
     ColdStartOut out;
@@ -112,7 +112,7 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     ramps.panel8On = d.start.panel8On;
     ramps.panel8 = d.start.panel8;
     ramps.adjustRow = 0;
-    c.text.settings = {config.items[13], config.items[14], config.param, videoMode};
+    c.text.settings = {config.settings, videoMode};
 
     if (assets.font) {
         const ColdFontOut font = coldFont(assets.menus, assets.text, assets.font, in.pal, in.gsAllocator);
@@ -173,7 +173,7 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     f.menu.disc = screenCode;
     f.menu.configDirty = std::array<int32_t, 3>{0, 0, 0};
     f.menu.rtcMirror = std::array<int32_t, 6>{in.rtc.year, in.rtc.month, in.rtc.day, in.rtc.hour, in.rtc.minute, in.rtc.second};
-    f.menu.mechaconParam = std::array<uint32_t, 2>{config.param, words.date};
+    f.menu.settings = config.settings;
     f.configItems = config.items;
     return out;
 }

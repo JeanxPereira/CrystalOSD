@@ -65,7 +65,7 @@ int unit() {
     DetailSettings base;
     CHECK(detailDate(saveOf(kSaveKindSave, 0x24, stamp), base) == "2026/06/30 \ap@023\ap00:30:45");
     DetailSettings summer = base;
-    summer.settingsWord = 1u << 29;
+    summer.console.summerTime = true;
     CHECK(detailDate(saveOf(kSaveKindSave, 0x24, stamp), summer) == "2026/07/01 \ap@0 0\ap00:30:45");
     DetailSettings other = base;
     other.deviceType = 3;

@@ -84,7 +84,7 @@ BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText
         m_chrome.emplace(std::shared_ptr<const scene::browser::ChromeData>(text.data, &text.data->chrome), *m_text);
         m_detailConstants = text.data->detail;
         const scene::TextSettings& settings = text.inputs.settings;
-        m_devices.setDetailSettings({settings.settingsWord, static_cast<uint32_t>(settings.dateFormat), pal});
+        m_devices.setDetailSettings({settings.console, pal});
         if (text.icons) m_icons.emplace(*text.data, text.icons, pal);
         scene::browser::IconCamera camera;
         camera.pal = pal;

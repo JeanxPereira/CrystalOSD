@@ -7,6 +7,7 @@
 
 #include "Scene/Clock/ClockState.hpp"
 #include "Scene/Clock/ConsoleClock.hpp"
+#include "Scene/Clock/ConsoleSettings.hpp"
 #include "Scene/Clock/FrameHead.hpp"
 #include "Scene/Math/Matrix.hpp"
 #include "Scene/Math/Ramp.hpp"
@@ -159,7 +160,7 @@ struct MenuExternals {
     int32_t disc = 0;
     std::optional<std::array<int32_t, 3>> configDirty;
     std::optional<std::array<int32_t, 6>> rtcMirror;
-    std::optional<std::array<uint32_t, 2>> mechaconParam;
+    std::optional<ConsoleSettings> settings;
 };
 
 // Everything the menus' code reads and writes; configuration item 0 is items[0] (the same word, 0x00409130).

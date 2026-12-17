@@ -152,6 +152,7 @@ add_library(Scene STATIC
     Source/Scene/Clock/ClockDate.cpp
     Source/Scene/Clock/ClockState.cpp
     Source/Scene/Clock/ConsoleClock.cpp
+    Source/Scene/Clock/ConsoleSettings.cpp
     Source/Scene/Clock/FrameHead.cpp
     Source/Scene/Clock/Orbs.cpp
     Source/Scene/Clock/Rods.cpp

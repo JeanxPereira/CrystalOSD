@@ -58,7 +58,7 @@ Frame Clock::frame(const FrameInputs& in) {
         ext = in.menu;
         if (in.timeFilled) m_state.timeFilled = *in.timeFilled;
         if (in.configItems) {
-            const bool modelsItem0 = m_menusState.configGate.has_value() && ext.mechaconParam.has_value();
+            const bool modelsItem0 = m_menusState.configGate.has_value() && ext.settings.has_value();
             for (size_t i = modelsItem0 ? 1 : 0; i < m_items.size(); ++i) m_items[i] = (*in.configItems)[i];
         }
         if (in.threadStep) {
@@ -127,8 +127,8 @@ Frame Clock::frame(const FrameInputs& in) {
             m_notes.push_back("an entry whose value is not modelled cannot be entered");
         }
         m_menus->step(world, ext, m_notes);
-        if (m_text && ext.mechaconParam && in.menu.mechaconParam && *ext.mechaconParam != *in.menu.mechaconParam)
-            m_text->settingsSaved(ext.mechaconParam->at(0), ext.mechaconParam->at(1));
+        if (m_text && ext.settings && in.menu.settings && *ext.settings != *in.menu.settings)
+            m_text->settingsSaved(*ext.settings);
         const TextRamps& constants = in.textRamps ? *in.textRamps : m_textRamps;
         pageRamps = textRampsOf(menusAtPages(before, m_menusState), constants);
         pages = pagesOf(menusAtPages(before, m_menusState), atMenus, atItems, pageRamps, m_constants.width, m_constants.height);

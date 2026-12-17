@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Scene/Browser/Saves.hpp"
+#include "Scene/Clock/ConsoleSettings.hpp"
 
 namespace scene::browser {
 
@@ -14,8 +15,7 @@ constexpr int32_t kCardDeviceType = 2;
 constexpr int32_t kOptionNotWritten = -1;
 
 struct DetailSettings {
-    uint32_t settingsWord = 0;
-    uint32_t dateWord = 0;
+    ConsoleSettings console;
     bool pal = false;
     int32_t device = kCardDevice;
     int32_t deviceType = kCardDeviceType;

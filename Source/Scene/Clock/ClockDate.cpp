@@ -24,7 +24,7 @@ int32_t daysIn(int32_t y, int32_t month) {
 
 }
 
-int64_t zoned(int64_t seconds, uint32_t settings) {
+int64_t zoned(int64_t seconds, const ConsoleSettings& settings) {
     const ConsoleZone zone = zoneOf(settings);
     const int64_t t = seconds - int64_t(kBaseZone) * 60 + int64_t(zone.minutes) * 60;
     return zone.summer ? t + 3600 : t;
@@ -84,7 +84,7 @@ std::array<int32_t, 6> dateOf(int64_t seconds) {
     return {y, m + 1, static_cast<int32_t>(t) + 1, h, mi, s};
 }
 
-DateCheck dateCheck(const std::array<int32_t, 6>& items, uint32_t settings) {
+DateCheck dateCheck(const std::array<int32_t, 6>& items, const ConsoleSettings& settings) {
     const auto lo = dateOf(zoned(0x2f0605980, settings));
     const auto hi = dateOf(zoned(0x3ac796cff, settings));
     const int32_t y = items[0], mo = items[1], d = items[2], h = items[3];

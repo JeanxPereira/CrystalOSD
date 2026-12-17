@@ -14,10 +14,10 @@ struct ConsoleNow {
 };
 
 int64_t utcSeconds(std::chrono::system_clock::time_point now);
-ConsoleNow consoleNow(std::chrono::system_clock::time_point now, uint32_t zoneWord);
+ConsoleNow consoleNow(std::chrono::system_clock::time_point now, const scene::ConsoleSettings& settings);
 // The OSD's time keeper gives hours, minutes, seconds and the milliseconds into the second; here the console's local time.
-scene::ClockTime clockTime(std::chrono::system_clock::time_point now, uint32_t zoneWord);
+scene::ClockTime clockTime(std::chrono::system_clock::time_point now, const scene::ConsoleSettings& settings);
 // Configuration items 6 to 0xB, which the clock screen's text formats: the local date and time.
-scene::ClockItems clockItems(std::chrono::system_clock::time_point now, uint32_t zoneWord);
+scene::ClockItems clockItems(std::chrono::system_clock::time_point now, const scene::ConsoleSettings& settings);
 
 }

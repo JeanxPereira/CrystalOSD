@@ -46,13 +46,12 @@ void appearance(MenuWorld& w, bool up) {
 }
 
 int32_t aspectOf(const MenuExternals& ext) {
-    if (!ext.mechaconParam) throw std::runtime_error("mechaconParam is not in the inputs");
-    const int32_t ratio = static_cast<int32_t>((ext.mechaconParam->at(0) >> 1) & 3);
-    return ratio < 3 ? ratio : 0;
+    if (!ext.settings) throw std::runtime_error("settings is not in the inputs");
+    return ext.settings->aspectChoice();
 }
 
 void reloadItem0(MenuWorld& w, const MenuExternals& ext) {
-    if (w.menus.configGate && ext.mechaconParam && *w.menus.configGate == 1) w.items[0] = aspectOf(ext);
+    if (w.menus.configGate && ext.settings && *w.menus.configGate == 1) w.items[0] = aspectOf(ext);
 }
 
 bool dirty(const MenuExternals& ext) {
@@ -80,11 +79,11 @@ void timeFromItems(MenuWorld& w) {
 }
 
 void timeFromClock(MenuWorld& w, const MenuExternals& ext, std::vector<std::string>& notes) {
-    if (!ext.rtcMirror || !ext.mechaconParam) {
+    if (!ext.rtcMirror || !ext.settings) {
         notes.push_back("the console clock is not in the capture: the time after a cancel is not modelled");
         return;
     }
-    const DateWords moved = localOf(*ext.rtcMirror, zoneOf(ext.mechaconParam->at(0)));
+    const DateWords moved = localOf(*ext.rtcMirror, zoneOf(*ext.settings));
     w.clock.time.milliseconds = 0;
     w.clock.time.seconds = moved[5];
     w.clock.time.minutes = moved[4];
@@ -93,12 +92,12 @@ void timeFromClock(MenuWorld& w, const MenuExternals& ext, std::vector<std::stri
 }
 
 void orderFields(MenuWorld& w, const MenuExternals& ext) {
-    if (!ext.mechaconParam) return;
+    if (!ext.settings) return;
     struct Field {
         int32_t item, low, high;
     };
     static constexpr Field year{6, 2000, 2099}, month{7, 1, 12}, day{8, 1, 31};
-    const uint32_t format = ext.mechaconParam->at(1) & 3;
+    const int32_t format = ext.settings->dateFormat;
     const Field* order[3];
     if (format == 1) { order[0] = &month; order[1] = &day; order[2] = &year; }
     else if (format == 2) { order[0] = &day; order[1] = &month; order[2] = &year; }
@@ -108,9 +107,9 @@ void orderFields(MenuWorld& w, const MenuExternals& ext) {
 }
 
 void checkDate(MenuWorld& w, const MenuExternals& ext, const ConfigEntry& entry) {
-    if (!ext.mechaconParam) return;
+    if (!ext.settings) return;
     const std::array<int32_t, 6> now{w.items[6], w.items[7], w.items[8], w.items[9], w.items[10], w.items[11]};
-    const DateCheck check = dateCheck(now, ext.mechaconParam->at(0));
+    const DateCheck check = dateCheck(now, *ext.settings);
     for (size_t i = 0; i < 6; ++i) w.items[6 + i] = check.items[i];
     for (int32_t k = 0; k < entry.valueCount; ++k) {
         AdjustField& field = w.menus.adjustFields.at(static_cast<size_t>(k));
@@ -138,8 +137,8 @@ void callback(MenuWorld& w, MenuExternals& ext, Slot slot, std::vector<std::stri
         break;
     case EntryCall::AdjustEnter: adjustmentOpens(w, ext, entry); break;
     case EntryCall::AdjustConfirm:
-        if (w.rtcWrite && ext.mechaconParam)
-            *w.rtcWrite = rtcOf({w.items[6], w.items[7], w.items[8], w.items[9], w.items[10], w.items[11]}, zoneOf(ext.mechaconParam->at(0)));
+        if (w.rtcWrite && ext.settings)
+            *w.rtcWrite = rtcOf({w.items[6], w.items[7], w.items[8], w.items[9], w.items[10], w.items[11]}, zoneOf(*ext.settings));
         w.clock.scaleTarget = 1;
         spritesShow(w);
         break;
@@ -296,21 +295,20 @@ void zoneOpens(MenuWorld& w, OptionsPage& page, size_t r) {
 
 // HDD OSD 0x234F78 config_load_clock_osd, items 13 to 16.
 void settingsLoaded(MenuWorld& w, const MenuExternals& ext) {
-    if (!ext.mechaconParam) return;
-    const uint32_t param = ext.mechaconParam->at(0), date = ext.mechaconParam->at(1) & 3;
-    w.items[kTimeFormat] = static_cast<int32_t>((param >> 30) & 1);
-    w.items[kDateFormat] = date < 3 ? static_cast<int32_t>(date) : 0;
-    w.items[kCity] = std::min(static_cast<int32_t>((param >> 20) & 0x1FF), kCityLimit);
-    w.items[kSummerTime] = static_cast<int32_t>((param >> 29) & 1);
+    if (!ext.settings) return;
+    const ConsoleSettings& s = *ext.settings;
+    w.items[kTimeFormat] = s.timeFormat;
+    w.items[kDateFormat] = s.dateFormatChoice();
+    w.items[kCity] = std::min(s.city, kCityLimit);
+    w.items[kSummerTime] = s.summerTime ? 1 : 0;
 }
 
-// The inverse for the three the host keeps: time format bit 30 and summer time bit 29 of the settings word, date format the low two bits of the date word.
+// The inverse for the three the host keeps: time format, summer time and date format.
 void settingsSaved(MenuWorld& w, MenuExternals& ext) {
-    if (!ext.mechaconParam) return;
-    uint32_t& param = ext.mechaconParam->at(0);
-    uint32_t& date = ext.mechaconParam->at(1);
-    param = (param & ~0x60000000u) | (static_cast<uint32_t>(w.items[kTimeFormat] & 1) << 30) | (static_cast<uint32_t>(w.items[kSummerTime] & 1) << 29);
-    date = (date & ~3u) | static_cast<uint32_t>(w.items[kDateFormat] & 3);
+    if (!ext.settings) return;
+    ext.settings->timeFormat = w.items[kTimeFormat] & 1;
+    ext.settings->summerTime = (w.items[kSummerTime] & 1) != 0;
+    ext.settings->dateFormat = w.items[kDateFormat] & 3;
 }
 
 void optionsPush(MenuWorld& w, std::vector<std::string>& notes) {
