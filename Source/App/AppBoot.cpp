@@ -298,6 +298,7 @@ void App::produce() {
     if (m_audio) {
         m_audio->setMuted(m_panel.mute);
         m_audio->setVolume(m_panel.volume);
+        m_audio->setInterpolation(m_panel.cleanSound ? audio::spu2::Interpolation::Cubic : audio::spu2::Interpolation::Gauss);
         m_audio->step();
     }
     ++m_logicFrames;

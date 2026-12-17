@@ -113,9 +113,10 @@ struct Mixer {
         voice.nextAddress = (voice.nextAddress + 1) & kAddressMask;
     }
 
-    static int32_t interpolated(const Voice& voice) {
+    static int32_t interpolated(const Voice& voice, Interpolation interpolation) {
         std::array<int16_t, 4> taps;
         for (uint32_t k = 0; k < 4; ++k) taps[k] = int16_t(voice.fifo[(voice.fifoRead + k) & kFifoMask]);
+        if (interpolation == Interpolation::Cubic) return interpolateCubic(taps, uint32_t(voice.phase));
         return interpolate(taps, uint32_t(voice.phase));
     }
 
@@ -132,7 +133,7 @@ struct Mixer {
         voice.right.step();
         refill(spu, core, voice);
         if (voice.envelope.phase != Phase::Off || voice.envelope.level != 0) {
-            const int32_t raw = voice.noise ? int16_t(core.noiseOut) : interpolated(voice);
+            const int32_t raw = voice.noise ? int16_t(core.noiseOut) : interpolated(voice, spu.m_interpolation);
             const bool running = voice.envelope.phase != Phase::Off;
             voice.envelope.step();
             const int32_t shaped = scale(raw, voice.envelope.level);

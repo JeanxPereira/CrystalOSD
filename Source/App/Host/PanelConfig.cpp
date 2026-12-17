@@ -20,6 +20,7 @@ constexpr std::array<uint32_t, 4> kSamples{1, 2, 4, 8};
 constexpr std::array<std::string_view, 3> kShown{"display", "refraction", "work"};
 constexpr std::array<std::string_view, 2> kPictures{"4:3", "640x448"};
 constexpr std::array<std::string_view, 2> kSwitches{"off", "on"};
+constexpr std::array<std::string_view, 2> kSounds{"console", "clean"};
 
 std::string_view trim(std::string_view text) {
     const size_t first = text.find_first_not_of(" \t\r");
@@ -52,6 +53,7 @@ PanelConfig parsePanelConfig(const std::string& text) {
         else if (key == "show") config.shown = pick(kShown, value, key, line);
         else if (key == "picture") config.tvAspect = pick(kPictures, value, key, line) == 0;
         else if (key == "mute") config.mute = pick(kSwitches, value, key, line) == 1;
+        else if (key == "sound") config.cleanSound = pick(kSounds, value, key, line) == 1;
         else if (key == "volume") {
             float volume = 0;
             const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), volume);
@@ -69,8 +71,8 @@ std::string formatPanelConfig(const PanelConfig& config) {
     size_t msaa = 0;
     for (size_t i = 0; i < kSamples.size(); ++i)
         if (kSamples[i] == config.samples) msaa = i;
-    return std::format("resolution = {}\nmsaa = {}\nshow = {}\npicture = {}\nmute = {}\nvolume = {}\n", kResolutions.at(size_t(config.resolution)), kMsaa[msaa],
-                       kShown.at(size_t(config.shown)), kPictures[config.tvAspect ? 0 : 1], kSwitches[config.mute ? 1 : 0], config.volume);
+    return std::format("resolution = {}\nmsaa = {}\nshow = {}\npicture = {}\nmute = {}\nvolume = {}\nsound = {}\n", kResolutions.at(size_t(config.resolution)), kMsaa[msaa],
+                       kShown.at(size_t(config.shown)), kPictures[config.tvAspect ? 0 : 1], kSwitches[config.mute ? 1 : 0], config.volume, kSounds[config.cleanSound ? 1 : 0]);
 }
 
 PanelConfig readPanelConfig(const std::filesystem::path& path) {

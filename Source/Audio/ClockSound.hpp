@@ -44,6 +44,7 @@ public:
     ClockSound& operator=(const ClockSound&) = delete;
 
     void queue(const DriverCommand& command);
+    void setInterpolation(audio::spu2::Interpolation interpolation);
     void render(int16_t* interleavedStereo, size_t frames);
     uint64_t position() const;
     std::vector<LoggedCommand> commandLog() const;

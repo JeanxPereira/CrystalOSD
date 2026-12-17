@@ -34,6 +34,7 @@ struct Options {
     std::filesystem::path resources;
     std::filesystem::path bios;
     bool mute = false;
+    std::optional<bool> cleanSound;
     std::filesystem::path audioWav;
     std::filesystem::path logFile;
     std::filesystem::path traceFile;

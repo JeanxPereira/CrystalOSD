@@ -7,6 +7,7 @@
 #include "Assets/Bytes.hpp"
 #include "Audio/Spu2/Adpcm.hpp"
 #include "Audio/Spu2/Core.hpp"
+#include "Audio/Spu2/Gauss.hpp"
 #include "Audio/Spu2/Reverb.hpp"
 
 namespace audio::spu2 {
@@ -27,6 +28,8 @@ public:
     const Core& core(int index) const { return m_core[index]; }
     const Voice& voice(int core, int voice) const { return m_core[core].voices[voice]; }
     void setTicks(uint32_t ticks) { m_ticks = ticks; }
+    void setInterpolation(Interpolation interpolation) { m_interpolation = interpolation; }
+    Interpolation interpolation() const { return m_interpolation; }
     StageSample mix();
     int16_t finalLeft() const;
     int16_t finalRight() const;
@@ -45,6 +48,7 @@ private:
     std::array<uint16_t, 8> m_spdif{};
     uint16_t m_outPos = 0;
     uint32_t m_ticks = 0;
+    Interpolation m_interpolation = Interpolation::Gauss;
     int m_playMode = 0;
     std::pair<int16_t, int16_t> m_final{0, 0};
 };

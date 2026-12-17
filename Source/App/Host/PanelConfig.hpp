@@ -13,6 +13,7 @@ struct PanelConfig {
     bool tvAspect = true;
     bool mute = false;
     float volume = 1.0f;
+    bool cleanSound = false;
 
     bool operator==(const PanelConfig&) const = default;
 };

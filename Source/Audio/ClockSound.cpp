@@ -150,6 +150,11 @@ void ClockSound::queue(const DriverCommand& command) {
     enqueue(std::max<uint64_t>(command.sample, m_mixed), command);
 }
 
+void ClockSound::setInterpolation(audio::spu2::Interpolation interpolation) {
+    std::lock_guard lock(m_lock);
+    m_spu.setInterpolation(interpolation);
+}
+
 std::vector<LoggedCommand> ClockSound::commandLog() const {
     std::lock_guard lock(m_lock);
     return m_log;

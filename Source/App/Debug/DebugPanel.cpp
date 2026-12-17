@@ -62,6 +62,11 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
         ImGui::Checkbox("mute", &state.mute);
         ImGui::SetNextItemWidth(160);
         ImGui::SliderFloat("volume", &state.volume, 0.0f, 1.0f, "%.2f");
+        ImGui::Text("sound");
+        ImGui::SameLine();
+        if (ImGui::RadioButton("console", !state.cleanSound)) state.cleanSound = false;
+        ImGui::SameLine();
+        if (ImGui::RadioButton("clean", state.cleanSound)) state.cleanSound = true;
         ImGui::Text("audio: %s", info.audio.c_str());
     } else {
         ImGui::Text("audio: off");
@@ -74,7 +79,7 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
 }
 
 PanelConfig lastingOf(const PanelState& state) {
-    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), state.tvAspect, state.mute, state.volume};
+    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), state.tvAspect, state.mute, state.volume, state.cleanSound};
 }
 
 void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts) {
@@ -84,6 +89,7 @@ void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts
     state.tvAspect = config.tvAspect;
     state.mute = config.mute;
     state.volume = config.volume;
+    state.cleanSound = config.cleanSound;
 }
 
 }  // namespace app

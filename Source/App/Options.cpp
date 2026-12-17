@@ -44,6 +44,7 @@ std::optional<Options> parseOptions(int argc, char** argv) {
         else if (arg == "--resources" && more) options.resources = argv[++i];
         else if (arg == "--bios" && more) options.bios = argv[++i];
         else if (arg == "--mute") options.mute = true;
+        else if (arg == "--sound" && more && (std::string(argv[i + 1]) == "console" || std::string(argv[i + 1]) == "clean")) options.cleanSound = std::string(argv[++i]) == "clean";
         else if (arg == "--audio-wav" && more) options.audioWav = argv[++i];
         else if (arg == "--log" && more) options.logFile = argv[++i];
         else if (arg == "--profile") options.profile = true;
@@ -55,7 +56,7 @@ std::optional<Options> parseOptions(int argc, char** argv) {
         else if (arg == "--golden-tolerance" && more && parseTolerance(argv[i + 1])) options.goldenTolerance = *parseTolerance(argv[++i]);
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--mute] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--validate on|sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--mute] [--sound console|clean] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--validate on|sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return std::nullopt;
         }
@@ -69,6 +70,7 @@ void applyOverrides(Options& options) {
         options.language.reset();
         options.aspect.reset();
         options.mute = true;
+        options.cleanSound = false;
         options.boot = true;
         options.browser = false;
         if (!options.goldenBrowser) options.card1.reset();

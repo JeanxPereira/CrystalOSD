@@ -39,6 +39,7 @@ public:
     std::vector<SoundCommand> drain();
     void step();
     void setMuted(bool muted) { m_muted = muted; }
+    void setInterpolation(spu2::Interpolation interpolation) { m_sound.setInterpolation(interpolation); }
     bool muted() const { return m_muted; }
     void setVolume(float volume) { m_volume = volume; }
     float volume() const { return m_volume; }

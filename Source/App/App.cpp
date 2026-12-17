@@ -174,6 +174,7 @@ void App::restorePanel() {
         }
     }
     if (m_options.mute) m_panel.mute = true;
+    if (m_options.cleanSound) m_panel.cleanSound = *m_options.cleanSound;
     m_savedPanel = lastingOf(m_panel);
     m_info.sampleCounts = m_device->sampleCounts();
 }

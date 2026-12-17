@@ -26,6 +26,7 @@ struct PanelState {
     bool skipOpening = false;
     bool mute = false;
     float volume = 1.0f;
+    bool cleanSound = false;
 };
 
 // What the panel shows.
