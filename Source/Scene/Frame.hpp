@@ -71,13 +71,12 @@ struct Pass {
 };
 
 // The font library's glyph cache, sampled as texture kGlyphTexture. Cells of cellWidth x
-// cellHeight, row by row across `width` texels, in a texture of 2^logWidth x 2^logHeight at GS word `address`;
+// cellHeight, row by row across `width` texels, in a texture of 2^logWidth x 2^logHeight;
 // cells[n] is the code whose picture cell n holds (0 for none).
 constexpr int32_t kGlyphTexture = 10;
 // The Browser's icon textures: slot n of the 44 icon slots is Browser texture kIconTextureBase + n (128 x 128).
 constexpr int32_t kIconTextureBase = 100;
 struct GlyphCache {
-    uint32_t address = 0;
     int32_t cellWidth = 0, cellHeight = 0, width = 0, logWidth = 0, logHeight = 0;
     std::vector<int32_t> cells;
     bool operator==(const GlyphCache&) const = default;

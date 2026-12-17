@@ -28,12 +28,11 @@ struct FontCacheEntry {
     bool operator==(const FontCacheEntry&) const = default;
 };
 
-// The library's cache (_scePFontSetupTexCache 0x00290B10): the list, the cells' layout in the texture at GS word
-// `texture`, its colour table at `table`, and the block (offset in the font file) it was laid out for.
+// The library's cache (_scePFontSetupTexCache 0x00290B10): the list, the cells' layout in its texture and the block (offset in the font file) it was laid out for.
 struct FontCache {
     std::vector<FontCacheEntry> list;
     int32_t format = 0, cellW = 0, cellH = 0, cells = 0, width = 0, height = 0, logW = 0, logH = 0, setUp = 0;
-    uint32_t block = 0, memory = 0, texture = 0, table = 0;
+    uint32_t block = 0, memory = 0;
 };
 
 // The program's font state at 0x003979B0 (Font_Set*, the escapes, updateTransMatrix).

@@ -14,23 +14,15 @@ struct ClockTextureInfo {
     std::string_view name;
     uint32_t width, height;
     PixelForm form;
-    uint32_t tbp;
 };
 
 inline constexpr std::array<ClockTextureInfo, 10> kClockTextures{{
-    {"TEXCFLOW", 64, 64, PixelForm::Grey, 0x2bc0},       {"TEXCKABE", 128, 128, PixelForm::RgbQuarter, 0x2c00},
-    {"TEXCBUMP", 64, 64, PixelForm::Grey, 0x2d00},       {"TEXCBINV", 64, 64, PixelForm::Grey, 0x2d40},
-    {"TEXCSMOK", 64, 64, PixelForm::Alpha, 0x2d80},      {"TEXCREFA", 64, 64, PixelForm::Grey, 0x2dc0},
-    {"TEXCNAVI", 64, 64, PixelForm::Alpha, 0x2e00},      {"TEXCBLUR", 64, 64, PixelForm::Alpha, 0x2e40},
-    {"TEXCSTSL", 64, 64, PixelForm::GreyAlpha, 0x2e80},  {"TEXCMARU", 64, 64, PixelForm::Rgba, 0x2ec0},
+    {"TEXCFLOW", 64, 64, PixelForm::Grey},       {"TEXCKABE", 128, 128, PixelForm::RgbQuarter},
+    {"TEXCBUMP", 64, 64, PixelForm::Grey},       {"TEXCBINV", 64, 64, PixelForm::Grey},
+    {"TEXCSMOK", 64, 64, PixelForm::Alpha},      {"TEXCREFA", 64, 64, PixelForm::Grey},
+    {"TEXCNAVI", 64, 64, PixelForm::Alpha},      {"TEXCBLUR", 64, 64, PixelForm::Alpha},
+    {"TEXCSTSL", 64, 64, PixelForm::GreyAlpha},  {"TEXCMARU", 64, 64, PixelForm::Rgba},
 }};
-
-// The GS word address the clock's texture allocator reaches once the ten textures are placed: the end of the last one (a block is 64 words).
-constexpr uint32_t clockTexturesEnd() {
-    constexpr uint32_t kWordsPerBlock = 64, kBytesPerBlock = 256;
-    const ClockTextureInfo& last = kClockTextures.back();
-    return (last.tbp + last.width * last.height * 4 / kBytesPerBlock) * kWordsPerBlock;
-}
 
 // The opening's textures: the OSD's resources 35, 29, 34, 30, 26, 36, 31, 27, 32 are the
 // TEXO* members of TEXIMAGE; index is the opening's own texture index. BlackAlpha: (0, 0, 0, a). Rgb555: a 16-byte header,
@@ -41,15 +33,14 @@ struct OpeningTextureInfo {
     int32_t index;
     uint32_t width, height;
     PixelForm form;
-    uint32_t tbp;
 };
 
 inline constexpr std::array<OpeningTextureInfo, 9> kOpeningTextures{{
-    {"TEXOSCE", 0, 256, 64, PixelForm::GreyAlpha, 0x2bc0},  {"TEXOFOG1", 2, 64, 64, PixelForm::Rgb555, 0x2cc0},
-    {"TEXOFOG2", 3, 64, 64, PixelForm::Rgb555, 0x2ce0},     {"TEXOFOG4", 5, 64, 64, PixelForm::Rgb555, 0x2d20},
-    {"TEXOWAL0", 6, 256, 256, PixelForm::Rgb555, 0x2d40},   {"TEXOCRBL", 8, 64, 64, PixelForm::Rgba, 0x3020},
-    {"TEXOREF", 10, 128, 128, PixelForm::Rgb555, 0x3060},   {"TEXOBLP", 11, 64, 64, PixelForm::BlackAlpha, 0x30e0},
-    {"TEXOBLPR", 12, 64, 64, PixelForm::BlackAlpha, 0x3120},
+    {"TEXOSCE", 0, 256, 64, PixelForm::GreyAlpha},  {"TEXOFOG1", 2, 64, 64, PixelForm::Rgb555},
+    {"TEXOFOG2", 3, 64, 64, PixelForm::Rgb555},     {"TEXOFOG4", 5, 64, 64, PixelForm::Rgb555},
+    {"TEXOWAL0", 6, 256, 256, PixelForm::Rgb555},   {"TEXOCRBL", 8, 64, 64, PixelForm::Rgba},
+    {"TEXOREF", 10, 128, 128, PixelForm::Rgb555},   {"TEXOBLP", 11, 64, 64, PixelForm::BlackAlpha},
+    {"TEXOBLPR", 12, 64, 64, PixelForm::BlackAlpha},
 }};
 
 // The bytes the form reads: width x height x (1, 2 or 4), or a quarter at 3 bytes for RgbQuarter.

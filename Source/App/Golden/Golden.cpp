@@ -47,7 +47,7 @@ uint64_t hashFrame(const scene::Frame& f) {
     Hasher x;
     x.value(f.width); x.value(f.height);
     x.value(f.textureSet); x.value(f.depthBits);
-    x.value(f.glyphs.address); x.value(f.glyphs.cellWidth); x.value(f.glyphs.cellHeight); x.value(f.glyphs.width);
+    x.value(f.glyphs.cellWidth); x.value(f.glyphs.cellHeight); x.value(f.glyphs.width);
     x.value(f.glyphs.logWidth); x.value(f.glyphs.logHeight);
     x.value(f.glyphs.cells.size()); x.bytes(f.glyphs.cells.data(), f.glyphs.cells.size() * sizeof(int32_t));
     x.value(f.passes.size());

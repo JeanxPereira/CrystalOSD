@@ -13,14 +13,13 @@ constexpr int32_t kLanguages = 8;
 constexpr int32_t kCacheBytes = 0x1000;
 constexpr int32_t kCacheHead = 0x3A0;
 constexpr int32_t kCacheEntry = 0x20;
-constexpr int32_t kTextureBlocks = 4;
 constexpr int32_t kCacheBlocks = 0x120;
 constexpr int32_t kBlockShift = 6;
 constexpr float kHalf = 0.5f;
 
 }
 
-ColdFontOut coldFont(std::shared_ptr<const MenuData> menuData, std::shared_ptr<const TextData> textData, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
+ColdFontOut coldFont(std::shared_ptr<const MenuData> menuData, std::shared_ptr<const TextData> textData, std::shared_ptr<const Font> font, bool pal) {
     TextInputs inputs;
     FontState& s = inputs.font;
     s.ratio = 1.0f;
@@ -34,8 +33,6 @@ ColdFontOut coldFont(std::shared_ptr<const MenuData> menuData, std::shared_ptr<c
     FontCache& cache = inputs.cache;
     cache.list.assign(static_cast<size_t>((kCacheBytes - kCacheHead) / kCacheEntry), FontCacheEntry{});
     cache.memory = static_cast<uint32_t>(kCacheBlocks << kBlockShift);
-    cache.table = gsAllocator;
-    cache.texture = gsAllocator + static_cast<uint32_t>(kTextureBlocks << kBlockShift);
 
     const FontCache cold = cache;
     FontCache laidOut = cold;

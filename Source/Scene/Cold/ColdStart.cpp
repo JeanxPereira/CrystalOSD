@@ -115,7 +115,7 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     c.text.settings = {config.settings, videoMode};
 
     if (assets.font) {
-        const ColdFontOut font = coldFont(assets.menus, assets.text, assets.font, in.pal, in.gsAllocator);
+        const ColdFontOut font = coldFont(assets.menus, assets.text, assets.font, in.pal);
         c.text.cache = font.cache;
         c.text.font = font.state;
         c.font = assets.font;

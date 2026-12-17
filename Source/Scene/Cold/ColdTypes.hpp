@@ -24,7 +24,6 @@ struct ColdInputs {
     bool wide = false;
     uint32_t screenCode = 0;
     uint32_t field = 0;
-    uint32_t gsAllocator = 0;
 };
 
 }

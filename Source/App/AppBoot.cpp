@@ -141,7 +141,6 @@ void App::startClock(bool wide, std::optional<uint32_t> randState) {
     m_nextRand = cold.randState;
     for (int draw = 0; draw < 7; ++draw) *m_nextRand = *m_nextRand * 0x41C64E6Du + 12345u;
     m_clockStarted = true;
-    cold.gsAllocator = assets::clockTexturesEnd();
     scene::ColdStartOut start = scene::coldStart(*m_coldAssets, cold);
     m_clockInputs = std::move(start.clock);
     m_clockInputs.passNames = m_device->labels() || !m_options.traceFile.empty();
@@ -173,7 +172,6 @@ void App::attachModules() {
         BrowserText text;
         if (m_browserTextures && m_coldAssets->font) {
             scene::ColdInputs cold = hostInputs({m_options.pal, m_options.language, m_options.aspect}, wallNow(), m_storedAtStart, *m_hostZone);
-            cold.gsAllocator = assets::clockTexturesEnd();
             text.font = m_coldAssets->font;
             text.textData = m_coldAssets->text;
             text.menuData = m_coldAssets->menus;

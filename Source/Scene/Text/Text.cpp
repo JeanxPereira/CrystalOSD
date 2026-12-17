@@ -1023,7 +1023,6 @@ void Text::assignGlyphs(Frame& frame) const {
 
 // The cache as GS memory holds it once the frame's text is drawn.
 void Text::finish(TextFrame& out) const {
-    out.glyphs.address = m_cache.texture;
     out.glyphs.cellWidth = m_cache.cellW;
     out.glyphs.cellHeight = m_cache.cellH;
     out.glyphs.width = m_cache.width;
