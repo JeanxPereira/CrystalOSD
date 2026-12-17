@@ -56,7 +56,7 @@ The console's raw resource files (`TEXIMAGE`, `FNTOSD`, `SNDIMAGE`, `ICOIMAGE`, 
 | `--skip-boot`, `--clock` | Start at the main menu, or at the clock alone |
 | `--pal`, `--language N`, `--aspect N` | Video mode and console settings for this run |
 | `--golden record\|check <file>` | Record or check the golden frames (`--golden-route browser --card1 <card.ps2>` for the Browser) |
-| `--soak N`, `--validate sync` | An unattended session; Vulkan validation |
+| `--soak N`, `--validate on\|sync` | An unattended session; Vulkan validation, off unless asked (`sync` adds synchronization checks) |
 
 Settings live in `%LOCALAPPDATA%/CrystalOSD/settings.json`.
 

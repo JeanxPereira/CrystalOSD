@@ -10,7 +10,7 @@
 namespace app {
 
 struct Options {
-    bool validation = true;
+    bool validation = false;
     bool syncValidation = false;
     double soak = 0;
     bool profile = false;
