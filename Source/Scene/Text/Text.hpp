@@ -16,6 +16,8 @@
 
 namespace scene {
 
+class DrawList;
+
 // One entry of the glyph cache's list (most recently used first). `block` is the
 // offset in the font file of the block the code's glyph is in, 0 for none.
 struct FontCacheEntry {
@@ -222,6 +224,9 @@ private:
     std::array<int32_t, 4> m_panel8{1, 1, 1, 1};
 };
 
+
+// The text's draws into the list: each glyph a Gouraud fan under `glyphName`, each hint picture a sprite.
+void emitText(DrawList& out, const TextFrame& text, const char* glyphName);
 
 // The cache's texture as the GS samples it: each cell's picture one texel in from its
 // corner, through its block's colour table (the GS looks the colour up before it filters); the rest clear.

@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Scene/Browser/Dialog.hpp"
+#include "Scene/DrawList.hpp"
 
 namespace scene::browser {
 
@@ -48,72 +49,8 @@ Blend blendOf(const ProgramImage& program, int32_t mode, int32_t fix = -1) {
     throw std::runtime_error("browser chrome: blend mode " + std::to_string(mode) + " is not one the page uses");
 }
 
-class Emitter {
-public:
-    explicit Emitter(Frame& frame) : m_frame(frame) {}
-
-    void use(const char* name, PassTopology topology, Material material) {
-        m_name = name;
-        m_topology = topology;
-        m_material = material;
-    }
-    void cut() { m_cut = true; }
-
-    void sprite(Vertex first, const Vertex& second) {
-        first.z = second.z;
-        first.r = second.r, first.g = second.g, first.b = second.b, first.a = second.a;
-        put({first, second});
-    }
-    void triangles(const std::vector<Vertex>& strip) {
-        for (size_t i = 0; i + 2 < strip.size(); ++i) put({strip[i], strip[i + 1], strip[i + 2]});
-    }
-    void fan(const std::vector<Vertex>& v) {
-        for (size_t i = 1; i + 1 < v.size(); ++i) put({v[0], v[i], v[i + 1]});
-    }
-
-private:
-    void put(std::vector<Vertex> primitive) {
-        Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
-        if (!last || m_cut || last->topology != m_topology || !(last->material == m_material)) {
-            Pass pass;
-            pass.name = m_name;
-            pass.topology = m_topology;
-            pass.material = m_material;
-            m_frame.passes.push_back(std::move(pass));
-            last = &m_frame.passes.back();
-            m_cut = false;
-        }
-        last->vertices.insert(last->vertices.end(), primitive.begin(), primitive.end());
-    }
-
-    Frame& m_frame;
-    const char* m_name = "";
-    PassTopology m_topology = PassTopology::Sprites;
-    Material m_material;
-    bool m_cut = false;
-};
-
 Vertex corner(float x, float y, uint32_t z, float u, float v, uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     return {x, y, z, u, v, 1, r, g, b, a};
-}
-
-void emitText(Emitter& out, const TextFrame& text) {
-    for (const TextDraw& d : text.draws) {
-        if (d.kind != TextDraw::Kind::Glyph) continue;
-        Material m;
-        m.source = SourceKind::Texture;
-        m.texture = kGlyphTexture + d.layout;
-        m.coordinates = CoordinateKind::Projective;
-        m.sampling = Sampling::ClampToRegion;
-        m.bilinear = true;
-        m.region = d.glyph.region;
-        m.blend = BlendOp::AlphaOver;
-        m.gouraud = true;
-        out.use("browser text", PassTopology::Triangles, m);
-        std::vector<Vertex> fan;
-        for (const GlyphVertex& g : d.glyph.fan) fan.push_back({g.x, g.y, 0, g.s, g.t, g.q, g.colour[0], g.colour[1], g.colour[2], g.colour[3]});
-        out.fan(fan);
-    }
 }
 
 Material textured(int32_t sheet, bool bilinear, Blend blend) {
@@ -151,27 +88,27 @@ void Chrome::background(Frame& frame, const ChromeState& s) {
     frame.height = s.height;
     frame.textureSet = TextureSet::Browser;
     m_text.beginFrame(s.width, s.height);
-    Emitter out(frame);
+    DrawList out(frame, true);
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
 
-    out.use("browser clear", PassTopology::Sprites, flat({BlendOp::Opaque, 0}));
+    out.state({"browser clear", TargetName::Display, PassTopology::Sprites, flat({BlendOp::Opaque, 0}), false});
     out.sprite(corner(-2, 0, 0, 0, 0, 0, 0, 0, 0x80), corner(w - 2, h, 0, 0, 0, 0, 0, 0, 0x80));
 
     Material gradient = flat({BlendOp::Opaque, 0});
     gradient.gouraud = true;
-    out.use("browser gradient", PassTopology::Triangles, gradient);
+    out.state({"browser gradient", TargetName::Display, PassTopology::Triangles, gradient, false});
     const std::array<std::array<uint8_t, 3>, 4> colours{{{0xac, 0xac, 0xac}, {0x52, 0x52, 0x48}, {0x7a, 0x7a, 0x7a}, {0x2a, 0x2a, 0x20}}};
     const std::array<std::array<float, 2>, 4> where{{{0, 0}, {w, 0}, {0, h}, {w, h}}};
     std::vector<Vertex> strip;
     for (size_t i = 0; i < 4; ++i) strip.push_back(corner(where[i][0], where[i][1], 4, 0, 0, colours[i][0], colours[i][1], colours[i][2], 0x80));
-    out.triangles(strip);
+    out.strip(strip);
 
     const int32_t c = s.fadeCounter;
     if (c == 0) return;
     const int32_t layers = ((c < 0 ? c + 3 : c) >> 2) + 4;
     for (int32_t k = 0; k < 8; ++k) {
         const Blend blend = blendOf(*m_program, k < layers ? 6 : 7, 0x80);
-        out.use("browser tiles", PassTopology::Sprites, textured(kBackgroundSheet, false, blend));
+        out.state({"browser tiles", TargetName::Display, PassTopology::Sprites, textured(kBackgroundSheet, false, blend), false});
         const float offset = static_cast<float>(m_program->integer(kTileTable + 4u * static_cast<uint32_t>(k)) + 8) / 16.0f;
         for (int32_t row = 0; row < 4; ++row)
             for (int32_t col = 0; col < 10; ++col) {
@@ -203,7 +140,7 @@ void Chrome::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFr
 }
 
 void Chrome::overlay(Frame& frame, const ChromeState& s) {
-    Emitter out(frame);
+    DrawList out(frame, true);
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
     out.cut();
 
@@ -215,7 +152,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             m_text.putAt(s.rightTitle, s.width - 24 - width, kTitleY, 0x6e, 0x6e, 0, 0x80, kRightTitleRatio, text);
         }
         if (s.saveTitle) saveTitle(*s.saveTitle, s, text);
-        emitText(out, text);
+        emitText(out, text, "browser text");
         out.cut();
     }
 
@@ -223,7 +160,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
         const int32_t length = dialogLength(s.pal);
         const int32_t n = std::min(s.dialogCount, length);
         const Blend panel = blendOf(*m_program, 3, n * 0x54 / length);
-        out.use("browser dialog panel", PassTopology::Sprites, flat(panel));
+        out.state({"browser dialog panel", TargetName::Display, PassTopology::Sprites, flat(panel), false});
         out.sprite(corner(0, 0, 4, 0, 0, 0, 0, 0, 0x80), corner(w, h, 4, 0, 0, 0, 0, 0, 0x80));
         out.cut();
         std::vector<std::string> lines;
@@ -239,13 +176,13 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             const int32_t y = 16 * static_cast<int32_t>(i) + 0x68 - 8 * (static_cast<int32_t>(lines.size()) - 1);
             m_text.putAt(lines[i], s.width / 2 - width / 2, y, 0x60, 0x60, 0x60, alpha, kDialogRatio, text);
         }
-        emitText(out, text);
+        emitText(out, text, "browser text");
         out.cut();
     }
 
     {
         const float band = s.pal ? 0x20 : 0x1c;
-        out.use("browser bands", PassTopology::Sprites, flat({BlendOp::Opaque, 0}));
+        out.state({"browser bands", TargetName::Display, PassTopology::Sprites, flat({BlendOp::Opaque, 0}), false});
         out.sprite(corner(0, 0, 0xffffe, 0, 0, 0, 0, 0, 0x80), corner(w, band, 0xffffe, 0, 0, 0, 0, 0, 0x80));
         out.sprite(corner(0, h - band, 0xffffe, 0, 0, 0, 0, 0, 0x80), corner(w, h, 0xffffe, 0, 0, 0, 0, 0, 0x80));
         out.cut();
@@ -262,8 +199,8 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             else x = m_program->integer(kGuideX + 16u * static_cast<uint32_t>(row) + 4u * static_cast<uint32_t>(picture));
             TextFrame text;
             m_text.putAt(slot.label, x + 0x1c, kGuideLabelY, 0x60, 0x60, 0x60, alpha, kGuideRatio, text);
-            emitText(out, text);
-            out.use("browser guide picture", PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_program, 1)));
+            emitText(out, text, "browser text");
+            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_program, 1)), false});
             const float u = picture >= 2 ? 32.5f : 0.5f, v = picture == 1 || picture == 2 ? 32.5f : 0.5f;
             const float fx = static_cast<float>(x), fy = static_cast<float>(kGuideTop) + 0.5f;
             const uint8_t a = static_cast<uint8_t>(alpha);
@@ -273,7 +210,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
     }
 
     if (s.fadeAlpha >= 0) {
-        out.use("browser fade", PassTopology::Sprites, flat(blendOf(*m_program, 1)));
+        out.state({"browser fade", TargetName::Display, PassTopology::Sprites, flat(blendOf(*m_program, 1)), false});
         const uint8_t a = static_cast<uint8_t>(s.fadeAlpha);
         out.sprite(corner(0, 0, 0xfffff, 0, 0, 0, 0, 0, a), corner(w, h, 0xffffd, 0, 0, 0, 0, 0, a));
     }
@@ -281,24 +218,24 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
 }
 
 DetailText Chrome::detail(Frame& frame, const ChromeState& s, const DetailPage& page, const DetailView& view, const DetailConstants& constants) {
-    Emitter out(frame);
+    DrawList out(frame, true);
     out.cut();
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
     if (page.kind != 0) {
         Material gradient = flat(blendOf(*m_program, 3, detailBlend(view.count, page.transparency, view.pal)));
         gradient.gouraud = true;
-        out.use("browser detail gradient", PassTopology::Triangles, gradient);
+        out.state({"browser detail gradient", TargetName::Display, PassTopology::Triangles, gradient, false});
         const std::array<std::array<float, 2>, 4> where{{{0, 0}, {w, 0}, {0, h}, {w, h}}};
         std::vector<Vertex> strip;
         for (size_t i = 0; i < 4; ++i) {
             const auto colour = [&](size_t k) { return static_cast<uint8_t>(page.colours[4 * i + k]); };
             strip.push_back(corner(where[i][0], where[i][1], kDetailGradientZ, 0, 0, colour(0), colour(1), colour(2), 0x80));
         }
-        out.triangles(strip);
+        out.strip(strip);
         out.cut();
     }
     if (view.shade != 0) {
-        out.use("browser detail shade", PassTopology::Sprites, flat(blendOf(*m_program, 2)));
+        out.state({"browser detail shade", TargetName::Display, PassTopology::Sprites, flat(blendOf(*m_program, 2)), false});
         const auto grey = static_cast<uint8_t>(4 * view.shade);
         out.sprite(corner(0, 0, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80), corner(w, h, kDetailShadeZ, 0, 0, grey, grey, grey, 0x80));
         out.cut();
@@ -308,7 +245,7 @@ DetailText Chrome::detail(Frame& frame, const ChromeState& s, const DetailPage& 
     TextFrame glyphs;
     for (const DetailString& line : text.strings)
         m_text.putAt(line.text, line.x, line.y, line.colour[0], line.colour[1], line.colour[2], line.colour[3], line.ratio, glyphs);
-    emitText(out, glyphs);
+    emitText(out, glyphs, "browser text");
     out.cut();
     return text;
 }

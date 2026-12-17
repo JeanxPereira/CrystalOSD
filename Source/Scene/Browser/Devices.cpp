@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "Scene/Browser/Chrome.hpp"
+#include "Scene/DrawList.hpp"
 
 namespace scene::browser {
 
@@ -45,47 +46,6 @@ constexpr int32_t kIdNo = 0x32;
 constexpr int32_t kIdUnformatted = 0x2d;
 constexpr int32_t kIdNoData = 0x50;
 constexpr int32_t kIdStatusUnformatted = 0x51;
-
-class TextEmitter {
-public:
-    explicit TextEmitter(Frame& frame) : m_frame(frame) {}
-
-    void emit(const TextFrame& text) {
-        for (const TextDraw& d : text.draws) {
-            if (d.kind != TextDraw::Kind::Glyph) continue;
-            Material m;
-            m.source = SourceKind::Texture;
-            m.texture = kGlyphTexture + d.layout;
-            m.coordinates = CoordinateKind::Projective;
-            m.sampling = Sampling::ClampToRegion;
-            m.bilinear = true;
-            m.region = d.glyph.region;
-            m.blend = BlendOp::AlphaOver;
-            m.gouraud = true;
-            std::vector<Vertex> fan;
-            for (const GlyphVertex& g : d.glyph.fan) fan.push_back({g.x, g.y, 0, g.s, g.t, g.q, g.colour[0], g.colour[1], g.colour[2], g.colour[3]});
-            Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
-            if (!last || !m_joined || last->topology != PassTopology::Triangles || !(last->material == m)) {
-                Pass pass;
-                pass.name = "browser row text";
-                pass.topology = PassTopology::Triangles;
-                pass.material = m;
-                m_frame.passes.push_back(std::move(pass));
-                last = &m_frame.passes.back();
-            }
-            m_joined = true;
-            for (size_t i = 1; i + 1 < fan.size(); ++i) {
-                last->vertices.push_back(fan[0]);
-                last->vertices.push_back(fan[i]);
-                last->vertices.push_back(fan[i + 1]);
-            }
-        }
-    }
-
-private:
-    Frame& m_frame;
-    bool m_joined = false;
-};
 
 // HDD OSD 0x255868 with the format at 0x366490: colour code, word, four blanks, colour code, word.
 std::string formatChoice(int32_t yesColour, const std::string& yes, int32_t noColour, const std::string& no) {
@@ -685,8 +645,10 @@ void Devices::drawText(Text& text, Frame& frame, int32_t width) const {
             text.putAt(line, width / 2 - text.widthAt(line, kBodyRatio) / 2, kStatusY, 0x60, 0x60, 0x60, status->alpha, kBodyRatio, out);
         }
     }
-    TextEmitter emitter(frame);
-    emitter.emit(out);
+    DrawList list(frame, true);
+    const bool glyphs = std::any_of(out.draws.begin(), out.draws.end(), [](const TextDraw& d) { return d.kind == TextDraw::Kind::Glyph; });
+    if (glyphs) list.cut();
+    emitText(list, out, "browser row text");
     text.assignGlyphs(frame);
 }
 

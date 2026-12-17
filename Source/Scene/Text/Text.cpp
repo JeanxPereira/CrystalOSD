@@ -8,6 +8,8 @@
 #include <string>
 #include <utility>
 
+#include "Scene/DrawList.hpp"
+
 namespace scene {
 
 namespace {
@@ -1102,5 +1104,32 @@ std::vector<uint8_t> glyphCacheImage(const Font& font, const GlyphCache& cache) 
     return out;
 }
 
+// The text's draws, all to the display with its field half line. A glyph is a Gouraud, textured,
+// blended fan (PRIM 0x5D) of the glyph cache, ST, region clamp to its cell, bilinear (TEX1 0x60), blend 0x44, depth
+// test always (Font_PutsPackets' TEST 0x30000); the hint's picture is DrawIcon's rectangle (func_00233770) of a clock
+// texture bound with blend 0x44 and depth test always (func_002349E0).
+void emitText(DrawList& out, const TextFrame& text, const char* glyphName) {
+    for (const TextDraw& d : text.draws) {
+        if (d.kind == TextDraw::Kind::Glyph) {
+            Material m = fromTexture(kGlyphTexture + d.layout, CoordinateKind::Projective, Sampling::ClampToRegion);
+            m.region = d.glyph.region;
+            m.blend = BlendOp::AlphaOver;
+            m.gouraud = true;
+            out.state({glyphName, TargetName::Display, PassTopology::Triangles, m, false});
+            std::vector<Vertex>& fan = out.scratch();
+            for (const GlyphVertex& g : d.glyph.fan) fan.push_back({g.x, g.y, 0, g.s, g.t, g.q, g.colour[0], g.colour[1], g.colour[2], g.colour[3]});
+            out.fan(fan);
+            continue;
+        }
+        const Rect& r = d.icon;
+        out.state({"hint picture", TargetName::Display, PassTopology::Sprites, withState(fromTexture(d.texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::AlphaOver, DepthTest::Always),
+                 false});
+        const auto corner = [&](int32_t x, int32_t y, int32_t u, int32_t v) {
+            return Vertex{float(x) / 16.0f, float(y) / 16.0f, static_cast<uint32_t>(r.z) & 0xffffff, float(u & 0xffff) / 16.0f, float(v & 0xffff) / 16.0f, 1,
+                          static_cast<uint8_t>(r.colour[0]), static_cast<uint8_t>(r.colour[1]), static_cast<uint8_t>(r.colour[2]), static_cast<uint8_t>(r.colour[3])};
+        };
+        out.sprite(corner(r.x0, r.y0, r.u0, r.v0), corner(r.x1, r.y1, r.u1, r.v1));
+    }
+}
 
 }

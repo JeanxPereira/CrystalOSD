@@ -16,33 +16,10 @@ namespace scene {
 
 namespace {
 
-// The text's draws, all to the display with its field half line. A glyph is a Gouraud, textured,
-// blended fan (PRIM 0x5D) of the glyph cache, ST, region clamp to its cell, bilinear (TEX1 0x60), blend 0x44, depth
-// test always (Font_PutsPackets' TEST 0x30000); the hint's picture is DrawIcon's rectangle (func_00233770) of a clock
-// texture bound with blend 0x44 and depth test always (func_002349E0).
-void emitText(DrawList& out, const TextFrame& text) {
-    for (const TextDraw& d : text.draws) {
-        if (d.kind == TextDraw::Kind::Glyph) {
-            if (d.layout != 0) throw std::runtime_error("text: the cache is laid out again after a glyph of this frame was drawn from it");
-            Material m = fromTexture(kGlyphTexture, CoordinateKind::Projective, Sampling::ClampToRegion);
-            m.region = d.glyph.region;
-            m.blend = BlendOp::AlphaOver;
-            m.gouraud = true;
-            out.state({"text", TargetName::Display, PassTopology::Triangles, m, false});
-            std::vector<Vertex>& fan = out.scratch();
-            for (const GlyphVertex& g : d.glyph.fan) fan.push_back({g.x, g.y, 0, g.s, g.t, g.q, g.colour[0], g.colour[1], g.colour[2], g.colour[3]});
-            out.fan(fan);
-            continue;
-        }
-        const Rect& r = d.icon;
-        out.state({"hint picture", TargetName::Display, PassTopology::Sprites, withState(fromTexture(d.texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::AlphaOver, DepthTest::Always),
-                 false});
-        const auto corner = [&](int32_t x, int32_t y, int32_t u, int32_t v) {
-            return Vertex{float(x) / 16.0f, float(y) / 16.0f, static_cast<uint32_t>(r.z) & 0xffffff, float(u & 0xffff) / 16.0f, float(v & 0xffff) / 16.0f, 1,
-                          static_cast<uint8_t>(r.colour[0]), static_cast<uint8_t>(r.colour[1]), static_cast<uint8_t>(r.colour[2]), static_cast<uint8_t>(r.colour[3])};
-        };
-        out.sprite(corner(r.x0, r.y0, r.u0, r.v0), corner(r.x1, r.y1, r.u1, r.v1));
-    }
+void emitClockText(DrawList& out, const TextFrame& text) {
+    for (const TextDraw& d : text.draws)
+        if (d.kind == TextDraw::Kind::Glyph && d.layout != 0) throw std::runtime_error("text: the cache is laid out again after a glyph of this frame was drawn from it");
+    emitText(out, text, "text");
 }
 
 }
@@ -158,7 +135,7 @@ Frame Clock::frame(const FrameInputs& in) {
         out.cut();
         if (m_text) {
             PagesFrame drawn = m_text->pages(*pages);
-            emitText(out, drawn.text);
+            emitClockText(out, drawn.text);
             m_unmodelled = std::move(drawn.unmodelled);
             if (drawn.titleWidth) m_menusState.page.titleWidth = *drawn.titleWidth;
             out.cut();
@@ -184,7 +161,7 @@ Frame Clock::frame(const FrameInputs& in) {
             text.ramps = textRampsOf(m_menusState, in.textRamps ? *in.textRamps : m_textRamps);
         }
         TextFrame drawn = m_text->frame(text);
-        emitText(out, drawn);
+        emitClockText(out, drawn);
         frame.glyphs = std::move(drawn.glyphs);
         out.cut();
     }

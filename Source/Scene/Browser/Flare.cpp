@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include "Scene/Browser/IconDraw.hpp"
+#include "Scene/DrawList.hpp"
 #include "Scene/Opening/Vu0.hpp"
 
 namespace scene::browser {
@@ -264,6 +265,7 @@ void Flare::draw(Frame& frame, const Mat4& viewProjection) const {
     const float offsetX = kGsOrigin - static_cast<float>(frame.width) / 2.0f;
     const float offsetY = kGsOrigin - static_cast<float>(frame.height) / 2.0f;
     const auto word = [](int32_t c) { return static_cast<uint8_t>(c & 0xff); };
+    DrawList out(frame, true);
     const auto sprite = [&](int32_t sheet, float size) {
         Material m;
         m.source = SourceKind::Texture;
@@ -271,16 +273,13 @@ void Flare::draw(Frame& frame, const Mat4& viewProjection) const {
         m.sampling = Sampling::Clamp;
         m.bilinear = true;
         m.blend = BlendOp::Add;
-        Pass pass;
-        pass.name = "browser flare";
-        pass.topology = PassTopology::Sprites;
-        pass.material = m;
+        out.cut();
+        out.state({"browser flare", TargetName::Display, PassTopology::Sprites, m, false});
         const float x0 = whole(toInt(X - size)), x1 = whole(toInt(X + size));
         const float y0 = whole(toInt(Y - size * 0.5f)), y1 = whole(toInt(Y + size * 0.5f));
         const uint8_t cr = word(m_s.colour[0]), cg = word(m_s.colour[1]), cb = word(m_s.colour[2]), ca = word(m_s.colour[3]);
-        pass.vertices.push_back({x0 / kSubpixel - offsetX, y0 / kSubpixel - offsetY, kSpriteZ, 0.0f, 0.0f, 1.0f, cr, cg, cb, ca});
-        pass.vertices.push_back({x1 / kSubpixel - offsetX, y1 / kSubpixel - offsetY, kSpriteZ, kTexelMax, kTexelMax, 1.0f, cr, cg, cb, ca});
-        frame.passes.push_back(std::move(pass));
+        out.sprite({x0 / kSubpixel - offsetX, y0 / kSubpixel - offsetY, kSpriteZ, 0.0f, 0.0f, 1.0f, cr, cg, cb, ca},
+                   {x1 / kSubpixel - offsetX, y1 / kSubpixel - offsetY, kSpriteZ, kTexelMax, kTexelMax, 1.0f, cr, cg, cb, ca});
     };
     if (0.0f < m_s.f0) sprite(kSheetFirst, m_s.f0);
     if (0.0f < m_s.e8) sprite(kSheetSecond, m_s.e8);
