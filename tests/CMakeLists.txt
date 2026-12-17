@@ -21,4 +21,5 @@ crystal_test(BrowserDetailTest SOURCES app/BrowserDetailTest.cpp ${BROWSER_SAVES
 crystal_test(AssetsTest SOURCES assets/AssetsTest.cpp LIBRARIES ClockAssets ClockStb Scene nlohmann_json::nlohmann_json
     ARGUMENTS ${CMAKE_BINARY_DIR}/assets-scratch)
 crystal_test(DeviceTest SOURCES render/DeviceTest.cpp LIBRARIES ClockRender)
+add_test(NAME NoEeAddressTest COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR}/Source -P ${CMAKE_CURRENT_SOURCE_DIR}/NoEeAddress.cmake)
 crystal_test(NativeRendererTest SOURCES render/NativeRendererTest.cpp LIBRARIES ClockRender Scene ARGUMENTS ${CLOCK_BIN_DIR}/shaders)

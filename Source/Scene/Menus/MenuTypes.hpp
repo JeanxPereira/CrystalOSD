@@ -78,12 +78,11 @@ struct VersionRow {
     bool operator==(const VersionRow&) const = default;
 };
 constexpr size_t kVersionRows = 0x20;
-// The record (title, count, shown rows, selected, first shown), the job
-// handle, the button panel words (func_002266C0, func_002266C8, func_002266E0, func_002266D0) and how long the job has been asked.
+// The record (title, count, shown rows, selected, first shown), the button
+// panel words (func_002266C0, func_002266C8, func_002266E0, func_002266D0) and how long the job has been asked.
 struct VersionPage {
     int32_t title = 0x59, count = 0, shown = 6, selected = 0, first = 0;
     std::array<VersionRow, kVersionRows> rows{};
-    int32_t job = 0;
     int32_t panelOn = 0, panelAlpha = 0, arrows = 0;
     std::array<int32_t, 4> hints{1, 1, 1, 1};
     int32_t polls = 0;

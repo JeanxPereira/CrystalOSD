@@ -605,8 +605,6 @@ void configPage(MenuWorld& w, MenuExternals& ext, std::vector<std::string>& note
     }
 }
 
-constexpr int32_t kVersionJob = 0x0020aad8;
-
 int32_t versionFraction(const Ramp& ramp, int32_t scale) { return ramp.length == 0 ? 0 : static_cast<int32_t>(int64_t(ramp.counter) * scale / ramp.length); }
 
 int32_t versionAlpha(const MenusState& m) {
@@ -700,7 +698,6 @@ void mainMenu(MenuWorld& w, const MenuExternals& ext, std::vector<std::string>& 
 void Menus::versionOpen(MenusState& m, std::vector<SoundCommand>* sounds) {
     if (m.versionRamp.state != 0) return;
     send(sounds, 4, 0xF);
-    m.version.job = kVersionJob;
     m.version.polls = 0;
     show(m.versionRamp);
 }
