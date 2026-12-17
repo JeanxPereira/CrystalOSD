@@ -11,9 +11,6 @@ namespace scene {
 namespace {
 
 constexpr int32_t kStep = 3000;
-constexpr uint32_t kAspectConfirm = 0x00227d30, kAdjustEnter = 0x00226fd0, kAdjustConfirm = 0x00227b90, kAdjustCancel = 0x00227be8;
-constexpr uint32_t kValueList = 0x00228660;
-constexpr uint32_t kEditor = 0x00227ad0, kAdjustString = 0x00227420, kItemString = 0x00228470, kConfigEntries = 0x002b2bf0;
 
 enum class Slot { Enter, Confirm, Cancel };
 
@@ -69,7 +66,7 @@ void setGate(MenuWorld& w, int32_t value) {
 }
 
 ConfigEntry& entryOf(MenuWorld& w) {
-    const int64_t index = (int64_t(w.menus.page.entries) - kConfigEntries) / 0x38 + w.menus.page.selected;
+    const int64_t index = int64_t(w.menus.page.firstEntry) + w.menus.page.selected;
     if (index < 0 || index > 8) throw std::runtime_error("the selected entry is outside the list");
     return w.menus.entries[static_cast<size_t>(index)];
 }
@@ -134,19 +131,19 @@ void adjustmentOpens(MenuWorld& w, const MenuExternals& ext, const ConfigEntry& 
 
 void callback(MenuWorld& w, MenuExternals& ext, Slot slot, std::vector<std::string>& notes) {
     ConfigEntry& entry = entryOf(w);
-    const uint32_t address = slot == Slot::Enter ? entry.enter : slot == Slot::Confirm ? entry.confirm : entry.cancel;
-    switch (address) {
-    case kAspectConfirm:
+    const EntryCall call = slot == Slot::Enter ? entry.enter : slot == Slot::Confirm ? entry.confirm : entry.cancel;
+    switch (call) {
+    case EntryCall::AspectConfirm:
         if (ext.configDirty && w.items[0] != aspectOf(ext)) (*ext.configDirty)[0] = 1;
         break;
-    case kAdjustEnter: adjustmentOpens(w, ext, entry); break;
-    case kAdjustConfirm:
+    case EntryCall::AdjustEnter: adjustmentOpens(w, ext, entry); break;
+    case EntryCall::AdjustConfirm:
         if (w.rtcWrite && ext.mechaconParam)
             *w.rtcWrite = rtcOf({w.items[6], w.items[7], w.items[8], w.items[9], w.items[10], w.items[11]}, zoneOf(ext.mechaconParam->at(0)));
         w.clock.scaleTarget = 1;
         spritesShow(w);
         break;
-    case kAdjustCancel:
+    case EntryCall::AdjustCancel:
         timeFromClock(w, ext, notes);
         w.clock.scaleTarget = 1;
         spritesShow(w);
@@ -157,14 +154,14 @@ void callback(MenuWorld& w, MenuExternals& ext, Slot slot, std::vector<std::stri
 
 void adjustmentFrame(MenuWorld& w, const MenuExternals& ext) {
     ConfigEntry& entry = entryOf(w);
-    if (entry.frameCallback == kValueList) {
+    if (entry.frameCallback == EntryCall::ValueList) {
         if (w.clock.menuRamp.state == 0) {
             if (ext.pad.pressed & pad::Left) send(w.sounds, 6, 0xFFFF);
             if (ext.pad.pressed & pad::Right) send(w.sounds, 6, 0xFFFF);
         }
         return;
     }
-    if (entry.frameCallback != kEditor) return;
+    if (entry.frameCallback != EntryCall::Editor) return;
     if (w.clock.menuRamp.state == 0) {
         const uint32_t pressed = ext.pad.pressed, repeat = ext.pad.repeating;
         const int32_t count = entry.valueCount;
@@ -212,8 +209,8 @@ void valueIndex(ConfigEntry& entry, int32_t item) {
 
 void stringCallback(MenuWorld& w, const MenuExternals& ext) {
     ConfigEntry& entry = entryOf(w);
-    if (entry.stringCallback == kAdjustString) orderFields(w, ext);
-    else if (entry.stringCallback == kItemString && entry.item == 0) valueIndex(entry, w.items[0]);
+    if (entry.stringCallback == EntryCall::AdjustString) orderFields(w, ext);
+    else if (entry.stringCallback == EntryCall::ItemString && entry.item == 0) valueIndex(entry, w.items[0]);
 }
 
 void listMove(MenuWorld& w, int32_t direction) {
@@ -253,7 +250,6 @@ void crossfadeStart(ListFade& fade, int32_t selected) {
 }
 
 constexpr int32_t kRemoteItem = 0x13, kOptionsPeriod = 31400, kGlowStep = 310;
-constexpr uint32_t kItemChange = 0x0022cc58, kZoneChange = 0x0022ccc0, kZoneOpen = 0x0022ca80, kZoneHook = 0x0022cdb0;
 constexpr int32_t kTimeFormat = 13, kDateFormat = 14, kCity = 15, kSummerTime = 16, kCityLimit = 0x80;
 
 int32_t& optionItem(MenuWorld& w, int32_t n) {
@@ -352,7 +348,7 @@ void optionsOpen(MenuWorld& w) {
     Menus::show(o.fresh);
     p.page.glow = 0;
     for (size_t r = 0; r < p.rows.size(); ++r) {
-        if (p.rows[r].rest[0] == kZoneOpen) zoneOpens(w, p, r);
+        if (p.rows[r].rest[0] == EntryCall::ZoneOpen) zoneOpens(w, p, r);
         else indexFromItem(w, p, r);
     }
     Menus::show(p.page.ramp);
@@ -385,7 +381,7 @@ void optionsMove(MenuWorld& w, OptionsPage& p, int32_t to) {
 
 void rowChanged(MenuWorld& w, OptionsPage& p, size_t r) {
     ConfigEntry& row = p.rows[r];
-    if (row.rest[1] == kItemChange || row.rest[1] == kZoneChange) optionItem(w, row.item) = p.words[r].at(static_cast<size_t>(row.valueIndex));
+    if (row.rest[1] == EntryCall::ItemChange || row.rest[1] == EntryCall::ZoneChange) optionItem(w, row.item) = p.words[r].at(static_cast<size_t>(row.valueIndex));
 }
 
 // HDD OSD 0x22B5F8
@@ -402,7 +398,7 @@ void optionsList(MenuWorld& w, MenuExternals& ext, OptionsPage& p) {
         // HDD OSD 0x22BBD8
         page.glow = 0;
         ConfigEntry& row = p.rows[static_cast<size_t>(page.selected)];
-        if (row.rest[0] == kZoneOpen) w.menus.options.toggle = 0;
+        if (row.rest[0] == EntryCall::ZoneOpen) w.menus.options.toggle = 0;
         setGate(w, 0);
         page.level = 1;
         send(w.sounds, 4);
@@ -417,7 +413,7 @@ void optionsValue(MenuWorld& w, MenuExternals& ext, OptionsPage& p) {
     const size_t r = static_cast<size_t>(page.selected);
     ConfigEntry& row = p.rows[r];
     uint32_t pressed = ext.pad.pressed;
-    if (row.rest[2] == kZoneHook) pressed |= ext.pad.held & (pad::Left | pad::Right);
+    if (row.rest[2] == EntryCall::ZoneHook) pressed |= ext.pad.held & (pad::Left | pad::Right);
     pressed &= pad::Left | pad::Right | pad::Cross | pad::Circle;
     if (pressed & pad::Left) {
         const int32_t index = row.valueIndex - 1;

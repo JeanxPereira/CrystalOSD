@@ -17,8 +17,6 @@ namespace {
 // A Version row not filled yet holds null pointers (the record's count is 3 from the start, its table zero): the page draws the string at
 // address 0 of the console's RAM, the first eight bytes of the kernel's exception vector, before the job's list is in.
 constexpr char kNullPointerText[] = "\x01\x80\x1a\x3c\x38\x59\x59\xff";
-constexpr uint32_t kZoneChange = 0x0022ccc0;
-constexpr uint32_t kClockString = 0x00227420, kItemString = 0x00228470, kItemStringJump = 0x00227c60, kClockEdit = 0x00227ad0, kRowEdit = 0x00228660;
 
 int32_t clampTo(int32_t v, int32_t top) { return v < 0 ? 0 : v > top ? top : v; }
 int32_t by128(int64_t x) { return static_cast<int32_t>((x < 0 ? x + 127 : x) >> 7); }
@@ -87,9 +85,9 @@ struct Text::Character {
     bool fresh = false;
 };
 
-Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const ProgramImage> program, std::shared_ptr<const TextData> data, const TextInputs& inputs)
-    : m_fontFile(std::move(font)), m_program(std::move(program)), m_data(std::move(data)), m_cache(inputs.cache), m_font(inputs.font), m_ramps(inputs.ramps), m_settings(inputs.settings) {
-    if (!m_fontFile || !m_program || !m_data) throw std::runtime_error("text: no font or program");
+Text::Text(std::shared_ptr<const Font> font, std::shared_ptr<const TextData> data, std::shared_ptr<const MenuData> menus, const TextInputs& inputs)
+    : m_fontFile(std::move(font)), m_data(std::move(data)), m_menus(std::move(menus)), m_cache(inputs.cache), m_font(inputs.font), m_ramps(inputs.ramps), m_settings(inputs.settings) {
+    if (!m_fontFile || !m_data || !m_menus) throw std::runtime_error("text: no font or program");
     // The library's context is read from the capture (scene.json's input.font); without it there is no cache to draw from.
     if (m_cache.list.empty()) throw std::runtime_error("text: the glyph cache is empty (the input has no font context); build the clock without text");
     m_libraryColour = m_font.colour;
@@ -632,10 +630,9 @@ void Text::mainMenuItems(const PagesInputs& in, TextFrame& out) {
     if (r.mainMenu.state != 2) return;
     if (r.config.state != 0 || r.version.state != 0 || r.dialogClosing.state != 0 || r.firstRun.state != 0 || in.pending != 0) return;
     const int32_t alpha = menuAlphaOf(r, in.tail, in.overlayLevel);
-    const ProgramImage& p = *m_program;
     setRatio(1.0f);
     for (int32_t n = 0; n < in.mainMenu.count; ++n) {
-        const int32_t id = p.integer(in.mainMenu.items + 16u * static_cast<uint32_t>(n));
+        const int32_t id = m_menus->mainMenuIds.at(static_cast<size_t>(n));
         menuItem(430, half(in.height) - 14 + 16 * n, n == in.mainMenu.selected ? m_data->chosenColour : m_data->plainColour, alpha, languageString(id), out);
     }
 }
@@ -675,7 +672,7 @@ void Text::versionPage(const PagesInputs& in, TextFrame& out) {
 
 // browser_str_related (0x00231388): the title, the widest entry's width (browser_str_related2), the arrow and the one or two
 // entries of the crossfade (R4).
-std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::vector<uint32_t>& unmodelled) {
+std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::vector<EntryCall>& unmodelled) {
     const TextRamps& r = in.ramps;
     const TextData& p = *m_data;
     const int32_t top = pal() ? 0x65 : 0x58;
@@ -706,7 +703,7 @@ std::optional<int32_t> Text::list(const PagesInputs& in, TextFrame& out, std::ve
 }
 
 // func_002311E8: one entry of the list, its name under the title and its value under that.
-void Text::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFrame& out, std::vector<uint32_t>& unmodelled) {
+void Text::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFrame& out, std::vector<EntryCall>& unmodelled) {
     const TextData& p = *m_data;
     const int32_t top = pal() ? 0x65 : 0x58;
     const int32_t chosenY = static_cast<int32_t>(std::trunc(double(top) + (pal() ? p.listPalChosen : 24.0)));
@@ -725,9 +722,8 @@ void Text::listEntry(const PagesInputs& in, int32_t index, int32_t alpha, TextFr
 
 // The entry's callback at +0x18 (its value), or at +0x1C while it is being changed.
 bool Text::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
-    const ProgramImage& p = *m_program;
-    const uint32_t callback = editing ? entry.frameCallback : entry.stringCallback;
-    if (callback == kClockString) {
+    const EntryCall callback = editing ? entry.frameCallback : entry.stringCallback;
+    if (callback == EntryCall::AdjustString) {
         // func_00226E68: the first three fields in the order of the date format, from the template at D_003655B0.
         std::array<AdjustField, 6> fields = in.adjustFields;
         const auto field = [&](size_t n) { return m_data->adjustTemplate[n]; };
@@ -738,23 +734,23 @@ bool Text::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x
         default: break;
         }
         return clockValue(in, entry, fields, x, y, alpha, false, out);
-    } else if (callback == kClockEdit) {
+    } else if (callback == EntryCall::Editor) {
         return clockValue(in, entry, in.adjustFields, x, y, alpha, true, out);
-    } else if (callback == kItemString || callback == kItemStringJump) {
+    } else if (callback == EntryCall::ItemString || callback == EntryCall::ItemStringJump) {
         // func_002283C0: the row of the value table the item holds, then clock_config_get_item_str's string for it.
         if (entry.item < 0 || static_cast<size_t>(entry.item) >= in.items.size()) return false;
         const int32_t value = in.items[static_cast<size_t>(entry.item)];
-        const uint32_t table = entry.valueTable;
+        const std::vector<ValueRow>& table = valueTable(entry);
         int32_t index = entry.valueIndex;
-        if (value != p.integer(table + 32u * static_cast<uint32_t>(index))) {
+        if (value != table.at(static_cast<size_t>(index)).word) {
             index = 0;
-            if (entry.valueCount > 0 && value != p.integer(table)) {
+            if (entry.valueCount > 0 && value != table.at(0).word) {
                 for (int32_t row = 1; row < entry.valueCount; ++row)
-                    if (value == p.integer(table + 32u * static_cast<uint32_t>(row))) { index = row; break; }
+                    if (value == table.at(static_cast<size_t>(row)).word) { index = row; break; }
             }
         }
-        menuItem(x, y, m_data->valueColour, alpha, languageString(p.integer(table + 32u * static_cast<uint32_t>(index) + 4)), out);
-    } else if (callback == kRowEdit) {
+        menuItem(x, y, m_data->valueColour, alpha, languageString(table.at(static_cast<size_t>(index)).stringId), out);
+    } else if (callback == EntryCall::ValueList) {
         valueRow(entry, x, y, alpha, out);
     } else {
         return false;
@@ -764,8 +760,8 @@ bool Text::entryValue(const PagesInputs& in, const ConfigEntry& entry, int32_t x
 
 // func_002284F8: every value of the entry side by side, 16 apart, centred on x; the chosen one in D_002B2540.
 void Text::valueRow(const ConfigEntry& entry, int32_t x, int32_t y, int32_t alpha, TextFrame& out) {
-    const ProgramImage& p = *m_program;
-    const auto name = [&](int32_t row) { return languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(row) + 4)); };
+    const std::vector<ValueRow>& table = valueTable(entry);
+    const auto name = [&](int32_t row) { return languageString(table.at(static_cast<size_t>(row)).stringId); };
     int32_t total = 0;
     for (int32_t row = 0; row < entry.valueCount; ++row) total += widthOf(name(row), out);
     total += (entry.valueCount - 1) * 16;
@@ -814,28 +810,26 @@ bool Text::clockValue(const PagesInputs& in, const ConfigEntry& entry, const std
 
 // HDD OSD 0x22BE28, 0x22CE38: the string of the row's chosen value; a Time Zone row's is the city's name.
 std::string Text::optionsValueName(const OptionsPage& page, size_t row) {
-    const ProgramImage& p = *m_program;
     const ConfigEntry& entry = page.rows.at(row);
-    if (entry.rest[1] == kZoneChange) return languageString(m_data->zoneNames.at(page.words.at(row).at(static_cast<size_t>(entry.valueIndex))));
-    return languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(entry.valueIndex) + 4));
+    if (entry.rest[1] == EntryCall::ZoneChange) return languageString(m_data->zoneNames.at(page.words.at(row).at(static_cast<size_t>(entry.valueIndex))));
+    return languageString(valueTable(entry).at(static_cast<size_t>(entry.valueIndex)).stringId);
 }
 
 // HDD OSD 0x22BED0, 0x22BE28, 0x22C450: the row's value line. Inside the row (`editing`) every value side by side when they fit
 // between 24 and the width less 24, the chosen one in D_002B2540, the others in D_002B2550; otherwise the chosen one between the
 // arrows. Outside it the chosen value in D_002B2560.
 void Text::optionsValues(const OptionsPage& page, size_t row, int32_t x, int32_t y, int32_t alpha, bool editing, TextFrame& out) {
-    const ProgramImage& p = *m_program;
     const ConfigEntry& entry = page.rows.at(row);
     if (!editing) {
         menuItem(x, y, m_data->valueColour, alpha, optionsValueName(page, row), out);
         return;
     }
-    const bool zone = entry.rest[1] == kZoneChange;
+    const bool zone = entry.rest[1] == EntryCall::ZoneChange;
     int32_t total = 0, widest = 0;
     std::vector<std::string> names;
     if (!zone)
         for (int32_t v = 0; v < entry.valueCount; ++v) {
-            names.push_back(languageString(p.integer(entry.valueTable + 32u * static_cast<uint32_t>(v) + 4)));
+            names.push_back(languageString(valueTable(entry).at(static_cast<size_t>(v)).stringId));
             const int32_t width = widthOf(names.back(), out);
             total += width;
             widest = std::max(widest, width);

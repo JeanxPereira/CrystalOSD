@@ -26,17 +26,25 @@ constexpr uint32_t Triangle = 0x10, Cross = 0x20, Circle = 0x40, Square = 0x80;
 constexpr uint32_t Up = 0x1000, Right = 0x2000, Down = 0x4000, Left = 0x8000;
 }
 
-// One entry of System Configuration's list, 0x38 bytes; callbacks are EE addresses.
+// The callbacks of an entry that the menus' code tells apart; any other function is Other, none is None.
+enum class EntryCall : uint8_t {
+    None, AspectConfirm, AdjustEnter, AdjustConfirm, AdjustCancel, ValueList, Editor, AdjustString, ItemString, ItemStringJump,
+    ItemChange, ZoneChange, ZoneOpen, ZoneHook, Other
+};
+
+// One entry of System Configuration's list; `tableId` is its value table in MenuData::valueTables, -1 when it has none.
 struct ConfigEntry {
     int32_t id = 0, valueCount = 0, valueIndex = 0, item = 0;
-    uint32_t valueTable = 0, enter = 0, stringCallback = 0, frameCallback = 0, confirm = 0, cancel = 0, focus = 0;
-    std::array<int32_t, 3> rest{};
+    int32_t tableId = -1;
+    EntryCall enter = EntryCall::None, stringCallback = EntryCall::None, frameCallback = EntryCall::None, confirm = EntryCall::None, cancel = EntryCall::None,
+              focus = EntryCall::None;
+    std::array<EntryCall, 3> rest{};
     bool operator==(const ConfigEntry&) const = default;
 };
 // Level 0 the list, 1 inside an entry, 2 waiting for the save.
 struct ConfigPage {
     int32_t word0 = 0;
-    uint32_t entries = 0;
+    int32_t firstEntry = 0;
     int32_t count = 0, titleWidth = 0, selected = 0, word14 = 0, level = 0;
     Ramp ramp;
     int32_t word2c = 0, word30 = 0, glow = 0;
@@ -44,7 +52,6 @@ struct ConfigPage {
 };
 struct MainMenu {
     int32_t word0 = 0;
-    uint32_t items = 0;
     int32_t count = 0, word0c = 0, selected = 0, word14 = 0;
     Ramp ramp;
     bool operator==(const MainMenu&) const = default;
@@ -104,6 +111,8 @@ struct OptionsDialog {
     std::array<int32_t, 10> items{};
 };
 constexpr int32_t kOptionsClock = 0, kOptionsKeyboard = 1, kOptionsMouse = 2;
+// The non-zero word the first of MenusState::pagePointers holds: the page buffer is in use.
+constexpr int32_t kPageBufferInUse = 1;
 
 // What the menus own; the clock owns the rest of what they write (MenuWorld).
 struct MenusState {

@@ -9,10 +9,6 @@ namespace scene {
 
 namespace {
 
-constexpr uint32_t kLanguageTables = 0x2AD200;
-constexpr uint32_t kZoneTable = 0x2AD988;
-constexpr uint32_t kZoneCount = 0x2AE5A0;
-constexpr uint32_t kPalTvRatio = 0x36FB9C;
 constexpr int32_t kLanguages = 8;
 constexpr int32_t kCacheBytes = 0x1000;
 constexpr int32_t kCacheHead = 0x3A0;
@@ -24,12 +20,12 @@ constexpr float kHalf = 0.5f;
 
 }
 
-ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_ptr<const TextData> textData, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
+ColdFontOut coldFont(std::shared_ptr<const MenuData> menuData, std::shared_ptr<const TextData> textData, std::shared_ptr<const Font> font, bool pal, uint32_t gsAllocator) {
     const RoundTowardZero truncating;
     TextInputs inputs;
     FontState& s = inputs.font;
     s.ratio = 1.0f;
-    s.tv = (pal ? program->single(kPalTvRatio) : 1.0f) * kHalf;
+    s.tv = (pal ? textData->palTvRatio : 1.0f) * kHalf;
     s.colour = {1.0f, 1.0f, 1.0f, 1.0f};
     s.blank = font->header16(0x54);
     s.ascent = font->header16(0x50);
@@ -49,20 +45,18 @@ ColdFontOut coldFont(std::shared_ptr<const ProgramImage> program, std::shared_pt
     laidOut.cellH = 4;
     inputs.cache = laidOut;
 
-    Text text(font, program, std::move(textData), inputs);
+    const TextData& strings = *textData;
+    Text text(font, std::move(textData), std::move(menuData), inputs);
     ColdFontOut out;
-    const int32_t zones = program->integer(kZoneCount);
-    for (int32_t language = 0; language < kLanguages; ++language) {
-        const uint32_t table = program->word(kLanguageTables + 4u * static_cast<uint32_t>(language));
+    for (size_t language = 0; language < static_cast<size_t>(kLanguages); ++language) {
         int32_t widest = 0;
-        for (int32_t i = 0; i < zones; ++i) {
-            for (const uint32_t field : {0xCu, 0x4u}) {
-                const uint32_t id = program->word(kZoneTable + static_cast<uint32_t>(i) * 0x18 + field);
-                const int32_t width = text.stringWidth(program->string(program->word(table + 4 * id)));
+        for (size_t i = 0; i < strings.zoneNames.size(); ++i) {
+            for (const int32_t id : {strings.zoneAltNames[i], strings.zoneNames[i]}) {
+                const int32_t width = text.stringWidth(strings.languages[language].at(static_cast<size_t>(id)));
                 if (width > widest) widest = width;
             }
         }
-        out.widths[static_cast<size_t>(language)] = widest;
+        out.widths[language] = widest;
     }
     out.state = text.font();
     out.cache = text.cache();

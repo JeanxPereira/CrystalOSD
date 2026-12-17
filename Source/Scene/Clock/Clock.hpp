@@ -41,8 +41,8 @@ struct ClockInputs {
     // The text: the font file FNTOSD and the program's ELF, and the font state carried. Without the
     // two files the frame has no text.
     std::shared_ptr<const Font> font;
-    std::shared_ptr<const ProgramImage> program;
     std::shared_ptr<const TextData> textData;
+    std::shared_ptr<const MenuData> menuData;
     TextInputs text;
     std::optional<MenusInputs> menus;            // absent: the clock screen alone, as before
     bool passNames = true;                       // false: the passes carry no names (labels, trace and parity read them)
@@ -105,7 +105,7 @@ private:
     TextRamps m_textRamps;
     bool m_passNames;
     std::vector<std::string> m_notes;
-    std::vector<uint32_t> m_unmodelled;
+    std::vector<EntryCall> m_unmodelled;
     std::vector<SoundCommand> m_sounds;
     std::optional<DateWords> m_rtcWrite;
 };

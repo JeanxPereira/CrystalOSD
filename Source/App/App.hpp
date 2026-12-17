@@ -103,7 +103,6 @@ private:
     bool m_browserTextures = false;
     std::shared_ptr<const assets::IconImage> m_browserIcons;
 
-    std::shared_ptr<const scene::ProgramImage> m_program;
     std::shared_ptr<const scene::ProgramData> m_programData;
     std::shared_ptr<const scene::Font> m_font;
     std::optional<scene::ColdAssets> m_coldAssets;

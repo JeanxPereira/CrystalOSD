@@ -33,7 +33,7 @@ struct TextData {
     std::string formatYear, format02, format2, fixedOpen, fixedClose, slash, space, colon;
     std::string valueTemplate12, valueTemplate24, fieldMorning, fieldAfternoon;
 
-    float dateRatio = 0, hintRatio = 0, versionRatio = 0, optionsDivisor = 0;
+    float dateRatio = 0, hintRatio = 0, versionRatio = 0, optionsDivisor = 0, palTvRatio = 0;
     PalScale palY, hintPalY, iconPalY;
     std::array<double, 3> versionPal{};
     double listPalChosen = 0, listPalValue = 0;
@@ -46,7 +46,7 @@ struct TextData {
 
     TextColour hintColour{}, chosenColour{}, plainColour{}, valueColour{}, titleColour{};
     std::array<AdjustField, 3> adjustTemplate{};
-    std::vector<int32_t> zoneNames;
+    std::vector<int32_t> zoneNames, zoneAltNames;
 };
 
 }

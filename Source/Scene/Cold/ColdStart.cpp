@@ -27,14 +27,14 @@ constexpr float kScreenFar = 65536.0f;
 // HDD OSD 1.10U 0x225DB0 module_clock_init_resources and the thread set-up, in the order of its calls
 ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     const RoundTowardZero truncating;
-    const ProgramImage& p = *assets.program;
+    const MenuData& menuData = *assets.menus;
     const cold::ColdData& d = *assets.data;
     const ColdCameraOut camera = coldCamera(d.camera, in.pal, in.screenWidth, in.screenHeight, in.field);
     const ColdTimeOut time = coldTime(d.time, in.rtc, in.timeZone, in.summerTime, in.pal);
     const ColdLengths lengths = coldLengths(in.pal);
-    const ColdSettingsWords words = coldSettingsWords(p, in);
+    const ColdSettingsWords words = coldSettingsWords(menuData, in);
     const int32_t videoMode = in.pal ? 2 : 1;
-    const ColdConfigOut config = coldConfig(p, words, videoMode, lengths, time);
+    const ColdConfigOut config = coldConfig(menuData, words, videoMode, lengths, time);
     const ColdStateOut state = coldState(d.state, lengths, time.time, in.randState);
 
     ColdStartOut out;
@@ -116,17 +116,17 @@ ColdStartOut coldStart(const ColdAssets& assets, const ColdInputs& in) {
     c.text.settings = {config.items[13], config.items[14], config.param, videoMode};
 
     if (assets.font) {
-        const ColdFontOut font = coldFont(assets.program, assets.text, assets.font, in.pal, in.gsAllocator);
+        const ColdFontOut font = coldFont(assets.menus, assets.text, assets.font, in.pal, in.gsAllocator);
         c.text.cache = font.cache;
         c.text.font = font.state;
         c.font = assets.font;
-        c.program = assets.program;
         c.textData = assets.text;
+        c.menuData = assets.menus;
     }
 
     MenusInputs menus;
     MenusState& m = menus.menus;
-    m.options = coldOptions(p);
+    m.options = coldOptions(menuData);
     m.page = config.page;
     m.entries = config.entries;
     m.mainMenu = config.menu;

@@ -167,6 +167,7 @@ add_library(Scene STATIC
     Source/Scene/Menus/Menus.cpp
     Source/Scene/Program/LoadBrowser.cpp
     Source/Scene/Program/LoadCold.cpp
+    Source/Scene/Program/LoadMenus.cpp
     Source/Scene/Program/LoadOpening.cpp
     Source/Scene/Program/LoadText.cpp
     Source/Scene/Program/ProgramData.cpp

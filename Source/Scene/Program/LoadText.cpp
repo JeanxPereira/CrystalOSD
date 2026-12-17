@@ -30,7 +30,8 @@ constexpr uint32_t kChosenColour = 0x002b2540, kPlainColour = 0x002b2550, kValue
 constexpr uint32_t kArrow = 0x003702c0;                          // "o018"
 constexpr uint32_t kLeftArrow = 0x003701e8, kRightArrow = 0x003701f0;  // the arrows of a value line
 constexpr uint32_t kOptionsDivisor = 0x0036fbb4, kZoneTable = 0x002ad988, kZoneCount = 0x002ae5a0;
-constexpr uint32_t kZoneEntry = 24, kZoneName = 4;
+constexpr uint32_t kZoneEntry = 24, kZoneName = 4, kZoneAltName = 0xC;
+constexpr uint32_t kPalTvRatio = 0x0036fb9c;
 constexpr uint32_t kAdjustTemplate = 0x003655b0;                 // year, month, day: item, lowest, highest (func_00226E68)
 constexpr uint32_t kFormatYear = 0x00370160, kFormat02 = 0x00370168, kFormat2 = 0x00370170;  // "%04d", "%02d", "%2d"
 constexpr uint32_t kFixedOpen = 0x00370178, kFixedClose = 0x00370180;                        // "p@0", "p00"
@@ -84,6 +85,7 @@ TextData loadTextData(const ProgramImage& p) {
     d.hintRatio = p.single(kHintRatio);
     d.versionRatio = p.single(kVersionRatio);
     d.optionsDivisor = p.single(kOptionsDivisor);
+    d.palTvRatio = p.single(kPalTvRatio);
     d.palY = scaleOf(p, kPalMultiply, kPalDivide);
     d.hintPalY = scaleOf(p, kHintPalMultiply, kHintPalDivide);
     d.iconPalY = scaleOf(p, kIconPalMultiply, kIconPalDivide);
@@ -111,7 +113,10 @@ TextData loadTextData(const ProgramImage& p) {
     d.titleColour = colourOf(p, kTitleColour);
     for (uint32_t n = 0; n < 3; ++n) d.adjustTemplate[n] = {p.integer(kAdjustTemplate + 12 * n), p.integer(kAdjustTemplate + 12 * n + 4), p.integer(kAdjustTemplate + 12 * n + 8)};
     const int32_t zones = p.integer(kZoneCount);
-    for (int32_t i = 0; i < zones; ++i) d.zoneNames.push_back(p.integer(kZoneTable + kZoneEntry * static_cast<uint32_t>(i) + kZoneName));
+    for (int32_t i = 0; i < zones; ++i) {
+        d.zoneNames.push_back(p.integer(kZoneTable + kZoneEntry * static_cast<uint32_t>(i) + kZoneName));
+        d.zoneAltNames.push_back(p.integer(kZoneTable + kZoneEntry * static_cast<uint32_t>(i) + kZoneAltName));
+    }
     return d;
 }
 

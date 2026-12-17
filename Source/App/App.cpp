@@ -134,11 +134,10 @@ void App::createRenderer() {
 void App::createColdAssets() {
     // The clock starts as the console's does: the program's initial values, the init functions, the host's inputs (scene/ColdStart.cpp).
     const scene::RodMesh cubeMesh = m_assets.cubeAsset ? rodMeshOf(*m_assets.cubeAsset) : scene::loadRodMesh(m_options.cubeMesh);
-    m_program = std::make_shared<const scene::ProgramImage>(std::move(m_assets.programFile));
-    m_programData = scene::loadProgramData(*m_program);
+    m_programData = scene::loadProgramData(scene::ProgramImage(std::move(m_assets.programFile)));
     if (!m_assets.fontFile.empty()) m_font = std::make_shared<const scene::Font>(std::move(m_assets.fontFile));
     else std::printf("no FNTOSD: the clock runs without text\n");
-    m_coldAssets = scene::ColdAssets{m_program, std::shared_ptr<const scene::cold::ColdData>(m_programData, &m_programData->cold), std::shared_ptr<const scene::TextData>(m_programData, &m_programData->text), m_font, m_assets.meshAsset ? rodMeshOf(*m_assets.meshAsset) : scene::loadRodMesh(m_options.mesh), cubeMesh};
+    m_coldAssets = scene::ColdAssets{std::shared_ptr<const scene::MenuData>(m_programData, &m_programData->menus), std::shared_ptr<const scene::cold::ColdData>(m_programData, &m_programData->cold), std::shared_ptr<const scene::TextData>(m_programData, &m_programData->text), m_font, m_assets.meshAsset ? rodMeshOf(*m_assets.meshAsset) : scene::loadRodMesh(m_options.mesh), cubeMesh};
 }
 
 void App::initImGui() {

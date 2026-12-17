@@ -79,8 +79,8 @@ std::string titleOf(const scene::Text& text, const std::vector<int32_t>& ids) {
 
 BrowserScreen::BrowserScreen(bool pal, const CardPaths& cards, const BrowserText& text)
     : m_pal(pal), m_cards(cards), m_slots(readCards(cards)), m_shell(presentOf(m_slots), pal), m_devices(m_slots, pal) {
-    if (text.font && text.program && text.textData && text.data) {
-        m_text.emplace(text.font, text.program, text.textData, text.inputs);
+    if (text.font && text.textData && text.menuData && text.data) {
+        m_text.emplace(text.font, text.textData, text.menuData, text.inputs);
         m_chrome.emplace(std::shared_ptr<const scene::browser::ChromeData>(text.data, &text.data->chrome), *m_text);
         m_detailConstants = text.data->detail;
         const scene::TextSettings& settings = text.inputs.settings;
