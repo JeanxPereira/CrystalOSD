@@ -201,7 +201,7 @@ add_library(BootScreens STATIC Source/App/Screens/OpeningScreen.cpp Source/App/S
 target_link_libraries(BootScreens PUBLIC Scene ClockScreen HostInputs ClockAssets)
 
 if(NOT CLOCK_BUILD_TESTS)
-add_executable(CrystalOSD Source/App/Main.cpp Source/App/Golden/Golden.cpp Source/App/Golden/GoldenScenario.cpp Source/App/Golden/Pictures.cpp Source/App/Debug/DebugPanel.cpp Source/App/Debug/Png.cpp Source/App/Debug/Profile.cpp Source/App/ClockAssets.cpp)
+add_executable(CrystalOSD Source/App/Main.cpp Source/App/App.cpp Source/App/AppBoot.cpp Source/App/AppGolden.cpp Source/App/AppLoop.cpp Source/App/ConsoleTime.cpp Source/App/Options.cpp Source/App/SoakScript.cpp Source/App/StartupAssets.cpp Source/App/Golden/Golden.cpp Source/App/Golden/GoldenScenario.cpp Source/App/Golden/Pictures.cpp Source/App/Debug/DebugPanel.cpp Source/App/Debug/Png.cpp Source/App/Debug/Profile.cpp Source/App/ClockAssets.cpp)
 target_link_libraries(CrystalOSD PRIVATE ClockRender Scene ImGui ClockAssets ClockInput BootScreens HostInputs ClockAudioLive)
 target_compile_definitions(CrystalOSD PRIVATE
     CLOCK_SHADERS="${CLOCK_BIN_DIR}/shaders" CLOCK_SCREENSHOTS="${CMAKE_SOURCE_DIR}/out/screenshots")
