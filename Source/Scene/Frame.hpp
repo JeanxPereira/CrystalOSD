@@ -106,8 +106,13 @@ struct GlyphCache {
 
 // `glyphs`: the glyph cache the text's passes sample; `laterGlyphs`: the
 // cache laid out again within the frame (a glyph of another font block), layout n sampled as kGlyphTexture + n.
+constexpr int32_t kLayoutWidth = 640;
+constexpr int32_t layoutLeft(int32_t width) { return (width - kLayoutWidth) / 2; }
+
+// `left`: where the 640-wide layout starts inside the frame; not part of the scene's hash.
 struct Frame {
     int32_t width = 640, height = 224;
+    int32_t left = 0;
     std::vector<Pass> passes;
     GlyphCache glyphs;
     std::vector<GlyphCache> laterGlyphs;

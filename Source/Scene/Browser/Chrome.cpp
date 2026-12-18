@@ -194,7 +194,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             TextFrame text;
             m_text.putAt(slot.label, x + 0x1c, kGuideLabelY, 0x60, 0x60, 0x60, alpha, kGuideRatio, text);
             emitText(out, text, "browser text");
-            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_data, 1)), false});
+            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_data, 1)), false, std::nullopt, Anchor::Centre});
             const float u = picture >= 2 ? 32.5f : 0.5f, v = picture == 1 || picture == 2 ? 32.5f : 0.5f;
             const float fx = static_cast<float>(x), fy = static_cast<float>(kGuideTop) + 0.5f;
             const uint8_t a = static_cast<uint8_t>(alpha);

@@ -1,5 +1,6 @@
 #include "Scene/DrawList.hpp"
 
+#include <stdexcept>
 #include <utility>
 
 namespace scene {
@@ -82,6 +83,11 @@ void DrawList::put(std::array<Vertex, N> primitive) {
             v.b = primitive.back().b;
             v.a = primitive.back().a;
         }
+    if (m_state.anchor != Anchor::Frame) {
+        if (m_state.material.source == SourceKind::Target) throw std::logic_error("an anchored pass cannot sample a target");
+        const float offset = m_state.anchor == Anchor::Centre ? float(m_frame.left) : m_state.anchor == Anchor::Right ? float(m_frame.width - kLayoutWidth) : 0.0f;
+        for (Vertex& v : primitive) v.x += offset;
+    }
     Pass* last = m_frame.passes.empty() ? nullptr : &m_frame.passes.back();
     if (!last || m_cut || last->mesh || last->target != m_state.target || last->topology != m_state.topology || !(last->material == m_state.material) ||
         last->edgeSmoothing != m_state.edgeSmoothing || last->scissor != m_state.scissor) {

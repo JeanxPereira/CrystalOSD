@@ -61,9 +61,10 @@ Material fromTarget(TargetName target, bool colourOnly) {
     return m;
 }
 
-void begin(DrawList& out, const char* name, TargetName target, const Material& material, std::optional<std::array<int32_t, 4>> scissor = std::nullopt) {
+void begin(DrawList& out, const char* name, TargetName target, const Material& material, std::optional<std::array<int32_t, 4>> scissor = std::nullopt,
+           Anchor anchor = Anchor::Frame) {
     out.cut();
-    out.state({name, target, PassTopology::Sprites, material, false, scissor});
+    out.state({name, target, PassTopology::Sprites, material, false, scissor, anchor});
 }
 
 }
@@ -133,7 +134,7 @@ void Flat::logo(const FlatInputs& in, DrawList& out) {
     m.depthTest = DepthTest::GreaterEqual;
     m.depthWrite = false;
     m.blendConstant = static_cast<uint8_t>(in.logoAlpha);
-    begin(out, "logo", TargetName::Display, m);
+    begin(out, "logo", TargetName::Display, m, std::nullopt, Anchor::Centre);
     const uint8_t alpha = static_cast<uint8_t>(in.logoAlpha);
     texturedSprite(out, kLogoPlace[0], kLogoSource, 0xfffffe, 0x80, alpha);
     const int32_t lower[4] = {kLogoSource[0], kLogoSource[1] + 0x20, kLogoSource[2], kLogoSource[3]};

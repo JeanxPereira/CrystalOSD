@@ -17,6 +17,8 @@ using Colour = std::array<int32_t, 4>;
 inline uint8_t byteOf(float value, float scale) { return static_cast<uint8_t>(std::lround(value * scale)); }
 inline uint32_t depthOf(float z) { return static_cast<uint32_t>(static_cast<int64_t>(z * 16.0f)) & 0xffffff; }
 
+enum class Anchor { Frame, Centre, Left, Right };
+
 struct DrawState {
     std::string name;
     TargetName target = TargetName::Display;
@@ -24,6 +26,7 @@ struct DrawState {
     Material material;
     bool edgeSmoothing = false;
     std::optional<std::array<int32_t, 4>> scissor;
+    Anchor anchor = Anchor::Frame;
 };
 
 class DrawList {
