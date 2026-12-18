@@ -66,7 +66,7 @@ public:
     std::vector<uint8_t> readTarget(scene::TargetName target);
     // `image` is in COLOR_ATTACHMENT_OPTIMAL and is left so; the target is fitted in `extent` at `aspect`
     // (width / height of the shown picture) with black around it.
-    void present(VkCommandBuffer cmd, VkImage image, VkExtent2D extent, scene::TargetName shown, float aspect);
+    void present(VkCommandBuffer cmd, VkImage image, scene::TargetName shown, VkRect2D placed);
 
 
 private:

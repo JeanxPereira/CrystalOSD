@@ -8,6 +8,7 @@
 
 #include "App/App.hpp"
 #include "App/Debug/Png.hpp"
+#include "App/Host/OutputShape.hpp"
 #include "Core/Log.hpp"
 
 namespace app {
@@ -15,20 +16,6 @@ namespace app {
 namespace {
 
 constexpr double kStep = 1001.0 / 60000.0;
-
-// The picture is 640 x 448 (two 224-line fields) at a scale of height / 448; "window" takes the largest that fits.
-render::NativeOutput outputFor(const PanelState& panel, VkExtent2D window, float aspect) {
-    uint32_t height = 448;
-    switch (panel.resolution) {
-    case Resolution::Native: height = 448; break;
-    case Resolution::Double: height = 896; break;
-    case Resolution::Quadruple: height = 1792; break;
-    case Resolution::Window:
-        height = std::max<uint32_t>(2, std::min<uint32_t>(window.height, static_cast<uint32_t>(float(window.width) / aspect)));
-        break;
-    }
-    return {std::max<uint32_t>(1, (640 * height + 224) / 448), height, panel.samples};
-}
 
 }
 
@@ -177,8 +164,11 @@ bool App::presentFrame(Uint64 now) {
         SDL_Delay(10);
         return false;
     }
-    const float aspect = m_panel.tvAspect ? 4.0f / 3.0f : 640.0f / 448.0f;
-    const render::NativeOutput output = outputFor(m_panel, device.swapchainExtent(), aspect);
+    const VkExtent2D window = device.swapchainExtent();
+    const int32_t frameWidth = 640;
+    const Placement placed = fitPicture({window.width, window.height}, pictureAspect(frameWidth, m_panel.tvAspect));
+    const Size size = outputFor(m_panel, {window.width, window.height}, frameWidth);
+    const render::NativeOutput output{size.width, size.height, m_panel.samples};
     if (!(output == renderer.output())) {
         renderer.configure(output);
         m_fresh = true;
@@ -194,7 +184,7 @@ bool App::presentFrame(Uint64 now) {
     const Uint64 presentStart = SDL_GetTicksNS();
     const bool newFrame = m_fresh;
     m_fresh = false;
-    renderer.present(context->cmd, context->image, device.swapchainExtent(), m_panel.shown, aspect);
+    renderer.present(context->cmd, context->image, m_panel.shown, {{placed.x, placed.y}, {placed.width, placed.height}});
 
     VkRenderingAttachmentInfo colour{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     colour.imageView = context->view;
