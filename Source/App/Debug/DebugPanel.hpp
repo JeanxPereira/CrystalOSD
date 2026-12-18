@@ -30,12 +30,14 @@ struct PanelState {
     float volume = 1.0f;
     bool cleanSound = false;
     bool vectorText = false;
+    Graphics graphics;
 };
 
 // What the panel shows.
 struct PanelInfo {
     uint32_t outputWidth = 0, outputHeight = 0;
     uint32_t sampleCounts = 1;
+    bool deepColour = false;
     uint64_t logicFrames = 0;
     float framesPerSecond = 0;
     uint32_t validationErrors = 0;

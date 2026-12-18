@@ -3,6 +3,7 @@
 #include <stb_image.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -15,6 +16,7 @@ namespace render {
 namespace {
 
 constexpr VkFormat kColourFormat = VK_FORMAT_R8G8B8A8_UNORM;
+constexpr VkFormat kDeepFormat = VK_FORMAT_R16G16B16A16_UNORM;
 constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
 
 struct PushState {
@@ -49,7 +51,7 @@ void barrier(VkCommandBuffer cmd, VkImage image, VkImageAspectFlags aspect, VkIm
     b.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     b.image = image;
-    b.subresourceRange = {aspect, 0, 1, 0, 1};
+    b.subresourceRange = {aspect, 0, VK_REMAINING_MIP_LEVELS, 0, 1};
     VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
     dependency.imageMemoryBarrierCount = 1;
     dependency.pImageMemoryBarriers = &b;
@@ -228,6 +230,8 @@ NativeRenderer::NativeRenderer(Device& device, const std::filesystem::path& shad
     m_vertex = module("Native.vert.spv");
     m_meshVertex = module("Mesh.vert.spv");
     m_fragment = module("Native.frag.spv");
+    m_presentVertex = module("Present.vert.spv");
+    m_presentFragment = module("Present.frag.spv");
 
     const VkDescriptorSetLayoutBinding bindings[2] = {{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
                                                       {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
@@ -250,12 +254,14 @@ NativeRenderer::NativeRenderer(Device& device, const std::filesystem::path& shad
     layout.pPushConstantRanges = &push;
     check(vkCreatePipelineLayout(d, &layout, nullptr, &m_layout), "pipeline layout");
 
+    // 0 to 3: nearest or linear, repeat or clamp, the base level only; 4 and 5: trilinear, repeat or clamp.
     for (size_t i = 0; i < m_samplers.size(); ++i) {
+        const bool trilinear = i >= 4;
         VkSamplerCreateInfo s{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
-        s.magFilter = s.minFilter = i & 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
-        s.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        s.addressModeU = s.addressModeV = s.addressModeW = i & 2 ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        s.maxLod = 0.0f;
+        s.magFilter = s.minFilter = trilinear || i & 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+        s.mipmapMode = trilinear ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        s.addressModeU = s.addressModeV = s.addressModeW = (trilinear ? i & 1 : i & 2) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+        s.maxLod = trilinear ? VK_LOD_CLAMP_NONE : 0.0f;
         check(vkCreateSampler(d, &s, nullptr, &m_samplers[i]), "sampler");
     }
 
@@ -309,6 +315,7 @@ NativeRenderer::~NativeRenderer() {
     destroyImage(m_blank);
     destroyImage(m_atlas);
     for (auto& [key, p] : m_pipelines) vkDestroyPipeline(d, p, nullptr);
+    for (auto& [format, p] : m_presentPipelines) vkDestroyPipeline(d, p, nullptr);
     for (VkSampler s : m_samplers) vkDestroySampler(d, s, nullptr);
     vkDestroyCommandPool(d, m_pool, nullptr);
     vkDestroyPipelineLayout(d, m_layout, nullptr);
@@ -317,10 +324,13 @@ NativeRenderer::~NativeRenderer() {
     vkDestroyShaderModule(d, m_vertex, nullptr);
     vkDestroyShaderModule(d, m_meshVertex, nullptr);
     vkDestroyShaderModule(d, m_fragment, nullptr);
+    vkDestroyShaderModule(d, m_presentVertex, nullptr);
+    vkDestroyShaderModule(d, m_presentFragment, nullptr);
 }
 
-NativeRenderer::Image NativeRenderer::createImage(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkSampleCountFlagBits samples, VkImageAspectFlags aspect) {
+NativeRenderer::Image NativeRenderer::createImage(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkSampleCountFlagBits samples, VkImageAspectFlags aspect, uint32_t levels) {
     Image image;
+    image.levels = levels;
     image.format = format;
     image.aspect = aspect;
     image.width = width;
@@ -329,7 +339,7 @@ NativeRenderer::Image NativeRenderer::createImage(uint32_t width, uint32_t heigh
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = format;
     info.extent = {width, height, 1};
-    info.mipLevels = 1;
+    info.mipLevels = levels;
     info.arrayLayers = 1;
     info.samples = samples;
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -342,7 +352,7 @@ NativeRenderer::Image NativeRenderer::createImage(uint32_t width, uint32_t heigh
     view.image = image.image;
     view.viewType = VK_IMAGE_VIEW_TYPE_2D;
     view.format = format;
-    view.subresourceRange = {aspect, 0, 1, 0, 1};
+    view.subresourceRange = {aspect, 0, levels, 0, 1};
     check(vkCreateImageView(m_device.device(), &view, nullptr, &image.view), "image view");
     return image;
 }
@@ -405,6 +415,40 @@ void NativeRenderer::transition(VkCommandBuffer cmd, Image& image, VkImageLayout
     image.access = access;
 }
 
+void NativeRenderer::generateMipmaps(VkCommandBuffer cmd, Image& image) {
+    const auto level = [&](uint32_t n, VkImageLayout from, VkImageLayout to, VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess) {
+        VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+        b.srcStageMask = b.dstStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+        b.srcAccessMask = srcAccess;
+        b.dstAccessMask = dstAccess;
+        b.oldLayout = from;
+        b.newLayout = to;
+        b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        b.image = image.image;
+        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, n, 1, 0, 1};
+        VkDependencyInfo dependency{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dependency.imageMemoryBarrierCount = 1;
+        dependency.pImageMemoryBarriers = &b;
+        vkCmdPipelineBarrier2(cmd, &dependency);
+    };
+    int32_t w = int32_t(image.width), h = int32_t(image.height);
+    for (uint32_t n = 1; n < image.levels; ++n) {
+        level(n - 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        const int32_t nw = std::max(w / 2, 1), nh = std::max(h / 2, 1);
+        VkImageBlit blit{};
+        blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n - 1, 0, 1};
+        blit.srcOffsets[1] = {w, h, 1};
+        blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, n, 0, 1};
+        blit.dstOffsets[1] = {nw, nh, 1};
+        vkCmdBlitImage(cmd, image.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
+        level(n - 1, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_2_TRANSFER_READ_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        w = nw;
+        h = nh;
+    }
+    image.stage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    image.access = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+}
+
 void NativeRenderer::setTexture(int32_t number, uint32_t width, uint32_t height, std::span<const uint8_t> rgba) {
     setTexture(scene::TextureSet::Clock, number, width, height, rgba);
 }
@@ -418,7 +462,9 @@ void NativeRenderer::setTexture(scene::TextureSet set, int32_t number, uint32_t 
         m_textures.erase(found);
     }
     Texture texture;
-    texture.image = createImage(width, height, kColourFormat, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+    const uint32_t levels = static_cast<uint32_t>(std::bit_width(std::max(width, height)));
+    texture.image = createImage(width, height, kColourFormat, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SAMPLE_COUNT_1_BIT,
+                                VK_IMAGE_ASPECT_COLOR_BIT, levels);
     for (size_t i = 3; i < rgba.size(); i += 4) texture.largestAlpha = std::max(texture.largestAlpha, rgba[i]);
     Buffer staging = createBuffer(rgba.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
     std::memcpy(staging.mapped, rgba.data(), rgba.size());
@@ -429,6 +475,7 @@ void NativeRenderer::setTexture(scene::TextureSet set, int32_t number, uint32_t 
         copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         copy.imageExtent = {width, height, 1};
         vkCmdCopyBufferToImage(cmd, staging.buffer, texture.image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        generateMipmaps(cmd, texture.image);
         transition(cmd, texture.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     });
     destroyBuffer(staging);
@@ -549,9 +596,11 @@ void NativeRenderer::configure(const NativeOutput& output) {
     if (output == m_output) return;
     if (output.width == 0 || output.height == 0) throw std::runtime_error("an empty output");
     if (!(m_device.sampleCounts() & output.samples)) throw std::runtime_error("MSAA " + std::to_string(output.samples) + "x is not supported");
+    if (output.deepColour && !deepColourSupported()) throw std::runtime_error("16-bit targets are not supported");
     vkDeviceWaitIdle(m_device.device());
     destroyTargets();
     m_output = output;
+    m_colourFormat = output.deepColour ? kDeepFormat : kColourFormat;
     m_alphaBound = {};
     const auto samples = static_cast<VkSampleCountFlagBits>(output.samples);
     for (size_t i = 0; i <= static_cast<size_t>(scene::TargetName::Work); ++i) createTarget(m_targets[i]);
@@ -573,11 +622,11 @@ void NativeRenderer::configure(const NativeOutput& output) {
 }
 
 void NativeRenderer::createTarget(Target& t) {
-    t.resolved = createImage(m_output.width, m_output.height, kColourFormat,
+    t.resolved = createImage(m_output.width, m_output.height, m_colourFormat,
                              VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                              VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     if (m_output.samples > 1)
-        t.multisampled = createImage(m_output.width, m_output.height, kColourFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+        t.multisampled = createImage(m_output.width, m_output.height, m_colourFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                                      static_cast<VkSampleCountFlagBits>(m_output.samples), VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
@@ -607,7 +656,7 @@ VkPipeline NativeRenderer::pipeline(const scene::Pass& pass, scene::BlendOp blen
     // AA1 writes no depth on an edge pixel, and every pixel of an AA1 line is an edge pixel.
     const bool depthWrite = m.depthWrite && !(pass.topology == scene::PassTopology::Lines && pass.edgeSmoothing);
     const bool mesh = pass.mesh.has_value();
-    const PipelineKey key{static_cast<int>(blendOp), static_cast<int>(m.depthTest), depthWrite, m_output.samples, mesh};
+    const PipelineKey key{static_cast<int>(blendOp), static_cast<int>(m.depthTest), depthWrite, m_output.samples, mesh, m_output.deepColour};
     if (auto found = m_pipelines.find(key); found != m_pipelines.end()) return found->second;
 
     VkPipelineShaderStageCreateInfo stages[2]{};
@@ -650,7 +699,7 @@ VkPipeline NativeRenderer::pipeline(const scene::Pass& pass, scene::BlendOp blen
     dynamic.pDynamicStates = dynamics;
     VkPipelineRenderingCreateInfo rendering{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
     rendering.colorAttachmentCount = 1;
-    rendering.pColorAttachmentFormats = &kColourFormat;
+    rendering.pColorAttachmentFormats = &m_colourFormat;
     rendering.depthAttachmentFormat = kDepthFormat;
     VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     info.pNext = &rendering;
@@ -888,7 +937,9 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
             push.glyph[1] = vector->y;
         }
 
-        const VkSampler sampler = m_samplers[(m.bilinear ? 1 : 0) | (m.sampling == scene::Sampling::Repeat ? 0 : 2)];
+        const bool glyphs = m.texture >= scene::kGlyphTexture && m.texture < scene::kIconTextureBase && frame.textureSet != scene::TextureSet::Opening;
+        const bool smooth = m_smoothTextures && m.source == scene::SourceKind::Texture && !glyphs;
+        const VkSampler sampler = smooth ? m_samplers[4 + (m.sampling == scene::Sampling::Repeat ? 0 : 1)] : m_samplers[(m.bilinear ? 1 : 0) | (m.sampling == scene::Sampling::Repeat ? 0 : 2)];
         if (!pushedImage.valid || pushedImage.sampler != sampler || pushedImage.view != view) {
             const VkDescriptorImageInfo images[2] = {{sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
                                                      {m_samplers[3], m_atlas.image ? m_atlas.view : m_blank.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
@@ -937,7 +988,8 @@ std::vector<uint8_t> NativeRenderer::readTarget(scene::TargetName name) {
     const size_t bytes = size_t(m_output.width) * m_output.height * 4;
     Image& image = target(name).resolved;
     if (!image.image) return std::vector<uint8_t>(bytes, 0);
-    Buffer readback = createBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    const size_t stored = m_colourFormat == kDeepFormat ? bytes * 2 : bytes;
+    Buffer readback = createBuffer(stored, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
     submit([&](VkCommandBuffer cmd) {
         transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
         VkBufferImageCopy copy{};
@@ -947,15 +999,107 @@ std::vector<uint8_t> NativeRenderer::readTarget(scene::TargetName name) {
     });
     check(vmaInvalidateAllocation(m_device.allocator(), readback.allocation, 0, VK_WHOLE_SIZE), "invalidate");
     std::vector<uint8_t> rgba(bytes);
-    std::memcpy(rgba.data(), readback.mapped, bytes);
+    if (stored == bytes) {
+        std::memcpy(rgba.data(), readback.mapped, bytes);
+    } else {
+        const uint16_t* wide = static_cast<const uint16_t*>(readback.mapped);
+        for (size_t i = 0; i < bytes; ++i) rgba[i] = static_cast<uint8_t>((uint32_t(wide[i]) * 255u + 32767u) / 65535u);
+    }
     destroyBuffer(readback);
     for (size_t i = 3; i < bytes; i += 4) rgba[i] = static_cast<uint8_t>(std::lround(rgba[i] * 128.0 / 255.0));
     return rgba;
 }
 
-void NativeRenderer::present(VkCommandBuffer cmd, VkImage image, scene::TargetName shown, VkRect2D placed) {
+bool NativeRenderer::deepColourSupported() const {
+    VkFormatProperties properties{};
+    vkGetPhysicalDeviceFormatProperties(m_device.physicalDevice(), kDeepFormat, &properties);
+    const VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
+    return (properties.optimalTilingFeatures & needed) == needed;
+}
+
+VkPipeline NativeRenderer::presentPipeline(VkFormat format) {
+    if (auto found = m_presentPipelines.find(format); found != m_presentPipelines.end()) return found->second;
+    VkPipelineShaderStageCreateInfo stages[2]{};
+    stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, m_presentVertex, "main", nullptr};
+    stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT, m_presentFragment, "main", nullptr};
+    VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+    VkPipelineInputAssemblyStateCreateInfo assembly{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+    assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    VkPipelineViewportStateCreateInfo viewport{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+    viewport.viewportCount = 1;
+    viewport.scissorCount = 1;
+    VkPipelineRasterizationStateCreateInfo raster{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+    raster.polygonMode = VK_POLYGON_MODE_FILL;
+    raster.cullMode = VK_CULL_MODE_NONE;
+    raster.lineWidth = 1.0f;
+    VkPipelineMultisampleStateCreateInfo multisample{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+    multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineDepthStencilStateCreateInfo depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+    const VkPipelineColorBlendAttachmentState attachment = blendState(scene::BlendOp::Opaque);
+    VkPipelineColorBlendStateCreateInfo blend{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+    blend.attachmentCount = 1;
+    blend.pAttachments = &attachment;
+    const VkDynamicState dynamics[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkPipelineDynamicStateCreateInfo dynamic{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+    dynamic.dynamicStateCount = 2;
+    dynamic.pDynamicStates = dynamics;
+    VkPipelineRenderingCreateInfo rendering{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
+    rendering.colorAttachmentCount = 1;
+    rendering.pColorAttachmentFormats = &format;
+    VkGraphicsPipelineCreateInfo info{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+    info.pNext = &rendering;
+    info.stageCount = 2;
+    info.pStages = stages;
+    info.pVertexInputState = &input;
+    info.pInputAssemblyState = &assembly;
+    info.pViewportState = &viewport;
+    info.pRasterizationState = &raster;
+    info.pMultisampleState = &multisample;
+    info.pDepthStencilState = &depth;
+    info.pColorBlendState = &blend;
+    info.pDynamicState = &dynamic;
+    info.layout = m_layout;
+    VkPipeline p{VK_NULL_HANDLE};
+    check(vkCreateGraphicsPipelines(m_device.device(), VK_NULL_HANDLE, 1, &info, nullptr, &p), "present pipeline");
+    m_presentPipelines.emplace(format, p);
+    return p;
+}
+
+void NativeRenderer::present(VkCommandBuffer cmd, VkImage image, VkImageView view, VkFormat format, VkExtent2D extent, scene::TargetName shown, VkRect2D placed) {
     Image& source = target(shown).resolved;
     if (!source.image) throw std::runtime_error("the shown target has not been drawn");
+    if (m_output.deepColour) {
+        transition(cmd, source, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        VkRenderingAttachmentInfo colour{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        colour.imageView = view;
+        colour.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        colour.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        colour.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        colour.clearValue.color = {{0.0f, 0.0f, 0.0f, 1.0f}};
+        VkRenderingInfo info{VK_STRUCTURE_TYPE_RENDERING_INFO};
+        info.renderArea = {{0, 0}, extent};
+        info.layerCount = 1;
+        info.colorAttachmentCount = 1;
+        info.pColorAttachments = &colour;
+        vkCmdBeginRendering(cmd, &info);
+        const VkViewport viewport{float(placed.offset.x), float(placed.offset.y), float(std::max(placed.extent.width, 1u)), float(std::max(placed.extent.height, 1u)), 0.0f, 1.0f};
+        vkCmdSetViewport(cmd, 0, 1, &viewport);
+        vkCmdSetScissor(cmd, 0, 1, &info.renderArea);
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, presentPipeline(format));
+        const bool exact = placed.extent.width == source.width && placed.extent.height == source.height;
+        const VkDescriptorImageInfo picture{m_samplers[exact ? 2 : 3], source.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        write.dstBinding = 0;
+        write.descriptorCount = 1;
+        write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        write.pImageInfo = &picture;
+        vkCmdPushDescriptorSet(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_layout, 0, 1, &write);
+        vkCmdDraw(cmd, 3, 1, 0, 0);
+        vkCmdEndRendering(cmd);
+        barrier(cmd, image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        return;
+    }
     transition(cmd, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
     barrier(cmd, image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
             VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);

@@ -102,6 +102,7 @@ private:
     std::unique_ptr<render::Device> m_device;
     std::unique_ptr<render::NativeRenderer> m_renderer;
     VkFormat m_swapchainFormat = VK_FORMAT_UNDEFINED;
+    bool m_smoothTextures = false;
     bool m_browserTextures = false;
     std::shared_ptr<const assets::IconImage> m_browserIcons;
 
@@ -132,6 +133,7 @@ private:
     int32_t m_yearOutside = 0;
     std::optional<int32_t> m_pendingYear;
     scene::Frame m_frame;
+    scene::Frame m_previousFrame;
     int32_t m_frameWidth = scene::kLayoutWidth;
     bool m_fresh = false;
     bool m_vectorLoaded = false, m_vectorShown = false;

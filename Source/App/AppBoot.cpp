@@ -266,6 +266,7 @@ std::string App::screenKey() const {
 
 void App::produce() {
     const Uint64 produceStart = SDL_GetTicksNS();
+    std::swap(m_previousFrame, m_frame);
     const SystemClock::time_point now = wallNow() + m_offset;
     m_inputs.time = clockTime(now, settings());
     m_inputs.items = clockItems(now, settings());

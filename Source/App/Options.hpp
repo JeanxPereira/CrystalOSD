@@ -37,6 +37,7 @@ struct Options {
     bool mute = false;
     std::optional<bool> cleanSound;
     std::optional<bool> vectorText;
+    std::optional<Graphics> graphics;
     std::optional<Picture> picture;
     std::optional<Resolution> resolution;
     std::optional<std::pair<int, int>> window;

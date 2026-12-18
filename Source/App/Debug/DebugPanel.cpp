@@ -82,13 +82,20 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
     if (ImGui::RadioButton("vector", state.vectorText)) state.vectorText = true;
     ImGui::Separator();
 
+    ImGui::Text("graphics");
+    if (info.deepColour) ImGui::Checkbox("16-bit colour", &state.graphics.deepColour);
+    ImGui::Checkbox("smooth textures", &state.graphics.smoothTextures);
+    ImGui::Checkbox("supersampled", &state.graphics.supersampled);
+    ImGui::Checkbox("smooth motion", &state.graphics.smoothMotion);
+    ImGui::Separator();
+
     if (ImGui::Button("screenshot")) state.screenshot = true;
     if (!info.lastScreenshot.empty()) ImGui::TextWrapped("%s", info.lastScreenshot.c_str());
     ImGui::End();
 }
 
 PanelConfig lastingOf(const PanelState& state) {
-    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), static_cast<int>(state.picture), state.mute, state.volume, state.cleanSound, state.vectorText};
+    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), static_cast<int>(state.picture), state.mute, state.volume, state.cleanSound, state.vectorText, state.graphics};
 }
 
 void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts) {
@@ -100,6 +107,7 @@ void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts
     state.volume = config.volume;
     state.cleanSound = config.cleanSound;
     state.vectorText = config.vectorText;
+    state.graphics = config.graphics;
 }
 
 }  // namespace app

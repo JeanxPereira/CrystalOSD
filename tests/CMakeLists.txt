@@ -17,4 +17,5 @@ crystal_test(AssetsTest SOURCES assets/AssetsTest.cpp LIBRARIES ClockAssets Cloc
 crystal_test(VectorFontTest SOURCES scene/VectorFontTest.cpp LIBRARIES ClockAssets Scene
     ARGUMENTS ${CMAKE_SOURCE_DIR}/Resources ${CMAKE_SOURCE_DIR}/Fonts/TeXGyreHeros-Regular.otf)
 crystal_test(DrawListTest SOURCES scene/DrawListTest.cpp LIBRARIES Scene)
+crystal_test(InterpolateTest SOURCES scene/InterpolateTest.cpp LIBRARIES Scene)
 add_test(NAME NoEeAddressTest COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR}/Source -P ${CMAKE_CURRENT_SOURCE_DIR}/NoEeAddress.cmake)

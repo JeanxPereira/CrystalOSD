@@ -20,7 +20,8 @@ void App::runGolden() {
     const bool wide = m_options.goldenShape == "16:9";
     m_frameWidth = wide ? kWideFrameWidth : scene::kLayoutWidth;
     const bool doubled = m_options.goldenOutput == "x2-msaa4";
-    m_renderer->configure(render::NativeOutput{uint32_t(m_frameWidth) * (doubled ? 2u : 1u), doubled ? 896u : 448u, doubled ? 4u : 1u});
+    m_renderer->configure(render::NativeOutput{uint32_t(m_frameWidth) * (doubled ? 2u : 1u), doubled ? 896u : 448u, doubled ? 4u : 1u, m_panel.graphics.deepColour});
+    m_renderer->setSmoothTextures(m_panel.graphics.smoothTextures);
     std::optional<GoldenWriter> writer;
     std::optional<GoldenChecker> checker;
     const bool pictures = !m_options.goldenPictures.empty();

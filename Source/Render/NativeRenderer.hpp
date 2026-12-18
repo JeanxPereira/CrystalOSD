@@ -20,10 +20,12 @@
 namespace render {
 
 // The resolution the frame is drawn at (its scale is height / 448: the NTSC frame of two 224-line fields)
-// and the MSAA sample count, which replaces the OSD's edge antialiasing.
+// and the MSAA sample count, which replaces the OSD's edge antialiasing. `deepColour`: the targets keep 16 bits a
+// channel (clamped like the console's 8, so every blend saturates where it did) and the shown picture is dithered.
 struct NativeOutput {
     uint32_t width = 640, height = 448;
     uint32_t samples = 1;
+    bool deepColour = false;
     bool operator==(const NativeOutput&) const = default;
 };
 
@@ -54,6 +56,8 @@ public:
     // The vector glyphs' distance atlas, kept on the GPU, and whether the text passes that name one of its codes draw from it instead of the console's pictures.
     void setVectorAtlas(const scene::VectorAtlas& atlas);
     void setVectorText(bool on) { m_vectorText = on; }
+    // Textures (not the glyph cache) sampled through their mipmaps with trilinear filtering, instead of the GS's own sampling.
+    void setSmoothTextures(bool on) { m_smoothTextures = on; }
     bool hasVectorAtlas() const { return m_atlas.image != VK_NULL_HANDLE; }
     // A mesh the frames draw by record (scene::MeshDraw): kept on the GPU, replaced only by another call.
     void setMesh(scene::MeshId id, const scene::RodMesh& mesh);
@@ -64,9 +68,11 @@ public:
     void record(VkCommandBuffer cmd, const scene::Frame& frame);
     void draw(const scene::Frame& frame);
     std::vector<uint8_t> readTarget(scene::TargetName target);
-    // `image` is in COLOR_ATTACHMENT_OPTIMAL and is left so; the target is fitted in `extent` at `aspect`
-    // (width / height of the shown picture) with black around it.
-    void present(VkCommandBuffer cmd, VkImage image, scene::TargetName shown, VkRect2D placed);
+    // `image` (`view`, of `format` and `extent`) is in COLOR_ATTACHMENT_OPTIMAL and is left so; the target is drawn
+    // at `placed` with black around it.
+    void present(VkCommandBuffer cmd, VkImage image, VkImageView view, VkFormat format, VkExtent2D extent, scene::TargetName shown, VkRect2D placed);
+    // Whether the GPU blends into 16-bit targets (NativeOutput::deepColour).
+    bool deepColourSupported() const;
 
 
 private:
@@ -76,7 +82,7 @@ private:
         VmaAllocation allocation{VK_NULL_HANDLE};
         VkFormat format{VK_FORMAT_UNDEFINED};
         VkImageAspectFlags aspect{VK_IMAGE_ASPECT_COLOR_BIT};
-        uint32_t width{0}, height{0};
+        uint32_t width{0}, height{0}, levels{1};
         VkImageLayout layout{VK_IMAGE_LAYOUT_UNDEFINED};
         VkPipelineStageFlags2 stage{VK_PIPELINE_STAGE_2_NONE};
         VkAccessFlags2 access{0};
@@ -95,20 +101,23 @@ private:
         Image image;
         uint8_t largestAlpha{0};
     };
-    using PipelineKey = std::tuple<int, int, bool, uint32_t, bool>;
+    using PipelineKey = std::tuple<int, int, bool, uint32_t, bool, bool>;
     using TextureKey = std::pair<int32_t, int32_t>;
     static constexpr size_t kTargets = 5;
     static constexpr size_t kMeshes = 2;
     static constexpr size_t kMeshDraws = 2048;
 
-    Image createImage(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkSampleCountFlagBits samples, VkImageAspectFlags aspect);
+    Image createImage(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage, VkSampleCountFlagBits samples, VkImageAspectFlags aspect, uint32_t levels = 1);
     void destroyImage(Image& image);
     Buffer createBuffer(VkDeviceSize size, VkBufferUsageFlags usage);
     void destroyBuffer(Buffer& buffer);
     void destroyTargets();
     void submit(const std::function<void(VkCommandBuffer)>& record);
     void transition(VkCommandBuffer cmd, Image& image, VkImageLayout layout, VkPipelineStageFlags2 stage, VkAccessFlags2 access);
+    // Every level below the first halved from the one above; `image` is in TRANSFER_DST_OPTIMAL and is left so.
+    void generateMipmaps(VkCommandBuffer cmd, Image& image);
     VkPipeline pipeline(const scene::Pass& pass, scene::BlendOp blend);
+    VkPipeline presentPipeline(VkFormat format);
     void createTarget(Target& target);
     void ensureTargets(VkCommandBuffer cmd, const scene::Frame& frame);
     Target& target(scene::TargetName name) { return m_targets[static_cast<size_t>(name)]; }
@@ -120,11 +129,14 @@ private:
 
     Device& m_device;
     VkShaderModule m_vertex{VK_NULL_HANDLE}, m_meshVertex{VK_NULL_HANDLE}, m_fragment{VK_NULL_HANDLE};
+    VkShaderModule m_presentVertex{VK_NULL_HANDLE}, m_presentFragment{VK_NULL_HANDLE};
+    VkFormat m_colourFormat{VK_FORMAT_R8G8B8A8_UNORM};
+    std::map<VkFormat, VkPipeline> m_presentPipelines;
     VkDescriptorSetLayout m_setLayout{VK_NULL_HANDLE}, m_meshSetLayout{VK_NULL_HANDLE};
     VkDescriptorPool m_meshPool{VK_NULL_HANDLE};
     std::array<VkDescriptorSet, 3> m_meshSets{};
     VkPipelineLayout m_layout{VK_NULL_HANDLE};
-    std::array<VkSampler, 4> m_samplers{};
+    std::array<VkSampler, 6> m_samplers{};
     std::map<PipelineKey, VkPipeline> m_pipelines;
     VkCommandPool m_pool{VK_NULL_HANDLE};
     VkCommandBuffer m_commands{VK_NULL_HANDLE};
@@ -147,6 +159,7 @@ private:
     Image m_atlas;
     std::vector<scene::VectorSlot> m_atlasSlots;
     bool m_vectorText{false};
+    bool m_smoothTextures{false};
     std::vector<const scene::VectorSlot*> m_passSlots;
     bool glyphLayoutIs(const scene::Frame& frame, int32_t layout) const;
 };

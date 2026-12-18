@@ -10,12 +10,15 @@
 #include "App/Debug/Png.hpp"
 #include "App/Host/OutputShape.hpp"
 #include "Core/Log.hpp"
+#include "Scene/Interpolate.hpp"
 
 namespace app {
 
 namespace {
 
 constexpr double kStep = 1001.0 / 60000.0;
+// A 4K window supersampled fits; past this side the targets would take more memory than the picture is worth.
+constexpr uint32_t kLargestSupersampled = 8192;
 
 }
 
@@ -40,7 +43,8 @@ void App::runLoop() {
         advanceLogic(delta);
         m_panel.step = false;
         const double sincePresent = double(now - m_lastPresent) * 1e-9;
-        if ((m_panel.paused ? sincePresent < kStep : !m_fresh)) {
+        const bool everyRefresh = m_panel.graphics.smoothMotion && !m_panel.paused;
+        if (!everyRefresh && (m_panel.paused ? sincePresent < kStep : !m_fresh)) {
             const double wait = m_panel.paused ? kStep - sincePresent : kStep - m_owed;
             SDL_DelayPrecise(static_cast<Uint64>(std::max(0.0, wait) * 1e9));
             continue;
@@ -160,6 +164,11 @@ bool App::presentFrame(Uint64 now) {
     if (m_font && m_panel.vectorText && !m_vectorLoaded) loadVectorFont();
     const bool vector = m_font && m_panel.vectorText && renderer.hasVectorAtlas();
     renderer.setVectorText(vector);
+    if (m_panel.graphics.smoothTextures != m_smoothTextures) {
+        m_smoothTextures = m_panel.graphics.smoothTextures;
+        renderer.setSmoothTextures(m_smoothTextures);
+        m_fresh = true;
+    }
     if (vector != m_vectorShown) {
         m_vectorShown = vector;
         m_fresh = true;
@@ -173,8 +182,9 @@ bool App::presentFrame(Uint64 now) {
     const VkExtent2D window = device.swapchainExtent();
     const int32_t frameWidth = m_frame.width;
     const Placement placed = placementFor(m_panel, {window.width, window.height}, frameWidth);
-    const Size size = outputFor(m_panel, {window.width, window.height}, frameWidth);
-    const render::NativeOutput output{size.width, size.height, m_panel.samples};
+    Size size = outputFor(m_panel, {window.width, window.height}, frameWidth);
+    if (m_panel.graphics.supersampled && size.width * 2 <= kLargestSupersampled && size.height * 2 <= kLargestSupersampled) size = {size.width * 2, size.height * 2};
+    const render::NativeOutput output{size.width, size.height, m_panel.samples, m_panel.graphics.deepColour};
     if (!(output == renderer.output())) {
         renderer.configure(output);
         m_fresh = true;
@@ -182,15 +192,17 @@ bool App::presentFrame(Uint64 now) {
     m_info.outputWidth = output.width;
     m_info.outputHeight = output.height;
     const std::string profileScreen = m_options.profile ? screenKey() : std::string();
-    if (m_fresh) {
+    const bool between = m_panel.graphics.smoothMotion && !m_panel.paused;
+    if (m_fresh || between) {
         const Uint64 recordStart = SDL_GetTicksNS();
-        renderer.record(context->cmd, m_frame);
+        if (between) renderer.record(context->cmd, scene::interpolate(m_previousFrame, m_frame, static_cast<float>(std::clamp(m_owed / kStep, 0.0, 1.0))));
+        else renderer.record(context->cmd, m_frame);
         if (m_options.profile) m_profile.add(profileScreen, Stage::Record, double(SDL_GetTicksNS() - recordStart) * 1e-6);
     }
     const Uint64 presentStart = SDL_GetTicksNS();
     const bool newFrame = m_fresh;
     m_fresh = false;
-    renderer.present(context->cmd, context->image, m_panel.shown, {{placed.x, placed.y}, {placed.width, placed.height}});
+    renderer.present(context->cmd, context->image, context->view, device.swapchainFormat(), window, m_panel.shown, {{placed.x, placed.y}, {placed.width, placed.height}});
 
     VkRenderingAttachmentInfo colour{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     colour.imageView = context->view;

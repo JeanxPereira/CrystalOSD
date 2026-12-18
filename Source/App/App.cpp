@@ -192,6 +192,9 @@ void App::restorePanel() {
     if (m_options.mute) m_panel.mute = true;
     if (m_options.cleanSound) m_panel.cleanSound = *m_options.cleanSound;
     if (m_options.vectorText) m_panel.vectorText = *m_options.vectorText;
+    if (m_options.graphics) m_panel.graphics = *m_options.graphics;
+    m_info.deepColour = m_renderer->deepColourSupported();
+    if (!m_info.deepColour) m_panel.graphics.deepColour = false;
     if (m_options.picture) m_panel.picture = *m_options.picture;
     if (m_options.resolution) m_panel.resolution = *m_options.resolution;
     m_savedPanel = lastingOf(m_panel);

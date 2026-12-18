@@ -165,6 +165,7 @@ add_library(Scene STATIC
     Source/Scene/Cold/ColdState.cpp
     Source/Scene/Cold/ColdTime.cpp
     Source/Scene/DrawList.cpp
+    Source/Scene/Interpolate.cpp
     Source/Scene/Menus/Cubes.cpp
     Source/Scene/Menus/Menus.cpp
     Source/Scene/Program/LoadBrowser.cpp

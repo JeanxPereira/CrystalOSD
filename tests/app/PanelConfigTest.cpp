@@ -22,9 +22,9 @@ bool rejects(const std::string& text) {
 int main() {
     const app::PanelConfig defaults;
     CHECK(app::parsePanelConfig("") == defaults);
-    CHECK(app::formatPanelConfig(defaults) == "resolution = native\nmsaa = off\nshow = display\npicture = 4:3\nmute = off\nvolume = 1\nsound = console\ntext = console\n");
+    CHECK(app::formatPanelConfig(defaults) == "resolution = native\nmsaa = off\nshow = display\npicture = 4:3\nmute = off\nvolume = 1\nsound = console\ntext = console\ncolour = console\ntextures = console\nedges = console\nmotion = console\n");
 
-    const app::PanelConfig chosen{2, 4, 1, 3, true, 0.4537f, true, true};
+    const app::PanelConfig chosen{2, 4, 1, 3, true, 0.4537f, true, true, {true, true, true, true}};
     CHECK(app::parsePanelConfig(app::formatPanelConfig(chosen)) == chosen);
     CHECK(app::parsePanelConfig("  msaa=8x \r\n\n# a note\nvolume = 0\n") == (app::PanelConfig{0, 8, 0, 0, false, 0.0f, false, false}));
 
@@ -47,6 +47,21 @@ int main() {
     CHECK(rejects("text = loud\n"));
     CHECK(app::parsePanelConfig("text = vector\n").vectorText);
     CHECK(!app::parsePanelConfig("sound = clean\n").vectorText);
+    CHECK(rejects("colour = rich\n"));
+    CHECK(app::parsePanelConfig("colour = deep\n").graphics.deepColour);
+    CHECK(!app::parsePanelConfig("text = vector\n").graphics.deepColour);
+    CHECK(rejects("textures = sharp\n"));
+    CHECK(app::parsePanelConfig("textures = smooth\n").graphics.smoothTextures);
+    CHECK(rejects("edges = soft\n"));
+    CHECK(app::parsePanelConfig("edges = supersampled\n").graphics.supersampled);
+    CHECK(app::parseGraphics("console") == app::Graphics{});
+    CHECK(app::parseGraphics("modern") == (app::Graphics{true, true, true, true}));
+    CHECK(app::parseGraphics("motion") == (app::Graphics{false, false, false, true}));
+    CHECK(app::parsePanelConfig("motion = smooth\n").graphics.smoothMotion);
+    CHECK(rejects("motion = fast\n"));
+    CHECK(app::parseGraphics("motion,deep") == (app::Graphics{true, false, false, true}));
+    CHECK(!app::parseGraphics("deep,"));
+    CHECK(!app::parseGraphics("shiny"));
 
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "PanelConfigTest";
     std::filesystem::remove_all(folder);

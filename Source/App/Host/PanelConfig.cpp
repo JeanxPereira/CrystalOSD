@@ -22,6 +22,10 @@ constexpr std::array<std::string_view, 4> kPictures{"4:3", "640x448", "16:9", "f
 constexpr std::array<std::string_view, 2> kSwitches{"off", "on"};
 constexpr std::array<std::string_view, 2> kSounds{"console", "clean"};
 constexpr std::array<std::string_view, 2> kTexts{"console", "vector"};
+constexpr std::array<std::string_view, 2> kColours{"console", "deep"};
+constexpr std::array<std::string_view, 2> kFilters{"console", "smooth"};
+constexpr std::array<std::string_view, 2> kEdges{"console", "supersampled"};
+constexpr std::array<std::string_view, 2> kMotions{"console", "smooth"};
 
 std::string_view trim(std::string_view text) {
     const size_t first = text.find_first_not_of(" \t\r");
@@ -36,6 +40,24 @@ int pick(const std::array<std::string_view, N>& names, std::string_view value, s
     throw std::runtime_error(std::format("CrystalOSD.cfg: line {}: {} = {} is not one of the known values", line, key, value));
 }
 
+}
+
+std::optional<Graphics> parseGraphics(std::string_view text) {
+    if (text == "console") return Graphics{};
+    if (text == "modern") return Graphics{true, true, true, true};
+    if (text.empty() || text.back() == ',') return std::nullopt;
+    Graphics graphics;
+    while (!text.empty()) {
+        const size_t comma = text.find(',');
+        const std::string_view part = text.substr(0, comma);
+        if (part == "deep") graphics.deepColour = true;
+        else if (part == "smooth") graphics.smoothTextures = true;
+        else if (part == "supersampled") graphics.supersampled = true;
+        else if (part == "motion") graphics.smoothMotion = true;
+        else return std::nullopt;
+        text = comma == std::string_view::npos ? std::string_view{} : text.substr(comma + 1);
+    }
+    return graphics;
 }
 
 PanelConfig parsePanelConfig(const std::string& text) {
@@ -56,6 +78,10 @@ PanelConfig parsePanelConfig(const std::string& text) {
         else if (key == "mute") config.mute = pick(kSwitches, value, key, line) == 1;
         else if (key == "sound") config.cleanSound = pick(kSounds, value, key, line) == 1;
         else if (key == "text") config.vectorText = pick(kTexts, value, key, line) == 1;
+        else if (key == "colour") config.graphics.deepColour = pick(kColours, value, key, line) == 1;
+        else if (key == "textures") config.graphics.smoothTextures = pick(kFilters, value, key, line) == 1;
+        else if (key == "edges") config.graphics.supersampled = pick(kEdges, value, key, line) == 1;
+        else if (key == "motion") config.graphics.smoothMotion = pick(kMotions, value, key, line) == 1;
         else if (key == "volume") {
             float volume = 0;
             const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), volume);
@@ -73,8 +99,10 @@ std::string formatPanelConfig(const PanelConfig& config) {
     size_t msaa = 0;
     for (size_t i = 0; i < kSamples.size(); ++i)
         if (kSamples[i] == config.samples) msaa = i;
-    return std::format("resolution = {}\nmsaa = {}\nshow = {}\npicture = {}\nmute = {}\nvolume = {}\nsound = {}\ntext = {}\n", kResolutions.at(size_t(config.resolution)), kMsaa[msaa],
-                       kShown.at(size_t(config.shown)), kPictures.at(size_t(config.picture)), kSwitches[config.mute ? 1 : 0], config.volume, kSounds[config.cleanSound ? 1 : 0], kTexts[config.vectorText ? 1 : 0]);
+    return std::format("resolution = {}\nmsaa = {}\nshow = {}\npicture = {}\nmute = {}\nvolume = {}\nsound = {}\ntext = {}\ncolour = {}\ntextures = {}\nedges = {}\nmotion = {}\n", kResolutions.at(size_t(config.resolution)), kMsaa[msaa],
+                       kShown.at(size_t(config.shown)), kPictures.at(size_t(config.picture)), kSwitches[config.mute ? 1 : 0], config.volume, kSounds[config.cleanSound ? 1 : 0], kTexts[config.vectorText ? 1 : 0],
+                       kColours[config.graphics.deepColour ? 1 : 0], kFilters[config.graphics.smoothTextures ? 1 : 0],
+                       kEdges[config.graphics.supersampled ? 1 : 0], kMotions[config.graphics.smoothMotion ? 1 : 0]);
 }
 
 PanelConfig readPanelConfig(const std::filesystem::path& path) {
