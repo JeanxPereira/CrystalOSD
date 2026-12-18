@@ -110,6 +110,7 @@ struct TextDraw {
     Rect icon;
     int32_t texture = 0;
     int32_t layout = 0;
+    Anchor anchor = Anchor::Centre;
 };
 
 // `glyphs`: the cache as GS memory holds it when the text is drawn.
@@ -163,7 +164,7 @@ public:
     // func_00213EE8: the width of a string through calcDrawArea at the font state as it stands.
     int32_t stringWidth(const std::string& text);
     void beginFrame(int32_t width, int32_t height);
-    void putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out);
+    void putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out, Anchor anchor = Anchor::Centre);
     GlyphCache glyphs() const;
     // Every layout the cache had in the frame drawn so far, the first one first; a draw's `layout` indexes this list.
     void assignGlyphs(Frame& frame) const;
@@ -223,12 +224,13 @@ private:
     // D_00370158 and D_0037015C: the width of the clock value's template and the time format it was measured for.
     int32_t m_templateWidth = 0, m_templateFormat = 0;
     bool m_afterPages = false;
+    Anchor m_anchor = Anchor::Centre;
     std::array<int32_t, 4> m_panel8{1, 1, 1, 1};
 };
 
 
-// The text's draws into the list: each glyph a Gouraud fan under `glyphName`, each hint picture a sprite.
-void emitText(DrawList& out, const TextFrame& text, const char* glyphName, Anchor anchor = Anchor::Centre);
+// The text's draws into the list: each glyph a Gouraud fan under `glyphName`, each hint picture a sprite, each at its own anchor.
+void emitText(DrawList& out, const TextFrame& text, const char* glyphName);
 
 // The cache's texture as the GS samples it: each cell's picture one texel in from its
 // corner, through its block's colour table (the GS looks the colour up before it filters); the rest clear.

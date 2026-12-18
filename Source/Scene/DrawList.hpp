@@ -19,6 +19,8 @@ inline uint32_t depthOf(float z) { return static_cast<uint32_t>(static_cast<int6
 
 enum class Anchor { Frame, Centre, Left, Right };
 
+inline Anchor edgeAnchor(int32_t x) { return x * 2 < kLayoutWidth ? Anchor::Left : Anchor::Right; }
+
 struct DrawState {
     std::string name;
     TargetName target = TargetName::Display;

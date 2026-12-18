@@ -21,6 +21,10 @@ int main() {
     Frame frame;
     CHECK(layoutLeft(640) == 0);
     CHECK(layoutLeft(854) == 107);
+    CHECK(edgeAnchor(0x16) == Anchor::Left);
+    CHECK(edgeAnchor(319) == Anchor::Left);
+    CHECK(edgeAnchor(320) == Anchor::Right);
+    CHECK(edgeAnchor(0x1d0) == Anchor::Right);
     CHECK(firstX(frame, Anchor::Centre) == 10);
     CHECK(firstX(frame, Anchor::Right) == 10);
 

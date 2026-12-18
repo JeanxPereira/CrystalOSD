@@ -13,6 +13,7 @@ struct IconDrawCall {
     Mat4 vp = Matrix::identity();
     int32_t counter = 0;
     int32_t stamp = 0;
+    float shiftX = 0.0f;
     IconLights lights;
 };
 

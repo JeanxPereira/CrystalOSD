@@ -30,6 +30,8 @@ bool IconRenderer::draw(Frame& frame, int32_t slot, const IconDrawCall& call) {
     const float offsetY = kGsOrigin - static_cast<float>(frame.height) / 2.0f;
     std::vector<Vertex> vertices;
     iconVertices(data.mesh, shade, offsetX, offsetY, vertices);
+    if (call.shiftX != 0.0f)
+        for (Vertex& v : vertices) v.x += call.shiftX;
     if (vertices.empty()) return true;
     Material m;
     if ((data.mesh.flags & kIconFlagTexture) != 0 && data.textured) {

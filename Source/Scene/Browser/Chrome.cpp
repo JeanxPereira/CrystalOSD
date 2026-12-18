@@ -168,7 +168,7 @@ void Chrome::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFr
         if (lines[i]->empty()) continue;
         const int32_t y = s.pal ? toInt(static_cast<float>(kSaveTitleRows[i]) * scale) : kSaveTitleRows[i];
         const int32_t wide = m_text.widthAt(*lines[i], ratio);
-        m_text.putAt(*lines[i], areaX + areaW - wide, y, 0x6e, 0x6e, 0, title.alpha, ratio, text);
+        m_text.putAt(*lines[i], areaX + areaW - wide, y, 0x6e, 0x6e, 0, title.alpha, ratio, text, Anchor::Right);
     }
 }
 
@@ -179,10 +179,10 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
 
     {
         TextFrame text;
-        m_text.putAt(s.leftTitle, 24, kTitleY, 0x60, 0x60, 0x60, titleAlpha(s.pageFade), kTitleRatio, text);
+        m_text.putAt(s.leftTitle, 24, kTitleY, 0x60, 0x60, 0x60, titleAlpha(s.pageFade), kTitleRatio, text, Anchor::Left);
         if (!s.rightTitle.empty()) {
             const int32_t width = m_text.widthAt(s.rightTitle, kRightTitleRatio);
-            m_text.putAt(s.rightTitle, kLayoutWidth - 24 - width, kTitleY, 0x6e, 0x6e, 0, 0x80, kRightTitleRatio, text);
+            m_text.putAt(s.rightTitle, kLayoutWidth - 24 - width, kTitleY, 0x6e, 0x6e, 0, 0x80, kRightTitleRatio, text, Anchor::Right);
         }
         if (s.saveTitle) saveTitle(*s.saveTitle, s, text);
         emitText(out, text, "browser text");
@@ -230,10 +230,11 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             int32_t x;
             if (slot.slot == 3) x = kLayoutWidth - m_text.widthAt(slot.label, kGuideRatio) - 0x34;
             else x = m_data->guideX.at(static_cast<size_t>(row))[static_cast<size_t>(picture)];
+            const Anchor anchor = slot.slot == 3 ? Anchor::Right : edgeAnchor(x);
             TextFrame text;
-            m_text.putAt(slot.label, x + 0x1c, kGuideLabelY, 0x60, 0x60, 0x60, alpha, kGuideRatio, text);
+            m_text.putAt(slot.label, x + 0x1c, kGuideLabelY, 0x60, 0x60, 0x60, alpha, kGuideRatio, text, anchor);
             emitText(out, text, "browser text");
-            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_data, 1)), false, std::nullopt, Anchor::Centre});
+            out.state({"browser guide picture", TargetName::Display, PassTopology::Sprites, textured(kGuideSheet, true, blendOf(*m_data, 1)), false, std::nullopt, anchor});
             const float u = picture >= 2 ? 32.5f : 0.5f, v = picture == 1 || picture == 2 ? 32.5f : 0.5f;
             const float fx = static_cast<float>(x), fy = static_cast<float>(kGuideTop) + 0.5f;
             const uint8_t a = static_cast<uint8_t>(alpha);

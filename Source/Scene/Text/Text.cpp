@@ -402,6 +402,7 @@ std::optional<float> Text::putCharacter(const Character& c, bool measuring, Text
     TextDraw draw;
     draw.kind = TextDraw::Kind::Glyph;
     draw.layout = static_cast<int32_t>(m_layouts.size());
+    draw.anchor = m_anchor;
     draw.glyph.region = {s0 - 1, s0 + block.width, t0 - 1, t0 + block.height};
     draw.glyph.vectorCode = &block == &font.blocks().front() ? c.code : 0;
     for (size_t k = 0; k < placed.size(); ++k) {
@@ -459,6 +460,7 @@ void Text::icon(int32_t picture, int32_t x, int32_t y, int32_t alpha, const Text
     draw.kind = TextDraw::Kind::Icon;
     draw.icon = r;
     draw.texture = wide ? 8 : 9;
+    draw.anchor = m_anchor;
     out.draws.push_back(draw);
 }
 
@@ -474,6 +476,7 @@ void Text::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFrameI
         if (id == 1) continue;
         const std::string text = languageString(id);
         int32_t x;
+        m_anchor = slot == 3 ? Anchor::Right : edgeAnchor(d.slotX.at(static_cast<size_t>(row))[slot]);
         if (slot == 3) {
             const int32_t reach = widthOf(text, out) + 0x18;
             icon(d.slotPictures[3], in.width - reach - 0x1c, y, alpha, in, out);
@@ -488,6 +491,7 @@ void Text::buttonPanel(int32_t panel, int32_t alpha, int32_t y, const TextFrameI
         setLocate(x, y + 1);
         putString(text, false, out);
     }
+    m_anchor = Anchor::Centre;
     setRatio(1.0f);
 }
 
@@ -523,6 +527,7 @@ TextFrame Text::frame(const TextFrameInputs& in) {
     default: throw std::runtime_error("text: date format " + std::to_string(m_settings.console.dateFormatChoice()) + " gives no string");
     }
     setLocate(0x16, y);
+    m_anchor = Anchor::Left;
     putString(date, false, out);
     // config_get_daylight_saving.
     const std::string mark = m_settings.console.summerTime ? p.summerMark : p.noMark;
@@ -540,7 +545,9 @@ TextFrame Text::frame(const TextFrameInputs& in) {
     const std::string line = format(p.timeLine, {mark, time}, {});
     const int32_t width = widthOf(line, out);
     setLocate(in.width - width - 0x16, y);
+    m_anchor = Anchor::Right;
     putString(line, false, out);
+    m_anchor = Anchor::Centre;
 
     // func_002269E0: the button panels and their alpha; func_00226958: their line, 200 (182 when item 0 is 2).
     int32_t hintY = in.item0 == 2 ? 0xb6 : 0xc8;
@@ -992,11 +999,13 @@ void Text::beginFrame(int32_t width, int32_t height) {
     m_afterPages = false;
 }
 
-void Text::putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out) {
+void Text::putAt(const std::string& text, int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t a, float ratio, TextFrame& out, Anchor anchor) {
     setRatio(ratio);
     setColour(r, g, b, a);
     setLocate(x, y);
+    m_anchor = anchor;
     putString(text, false, out);
+    m_anchor = Anchor::Centre;
 }
 
 int32_t Text::widthAt(const std::string& text, float ratio) {
@@ -1057,7 +1066,7 @@ std::vector<uint8_t> glyphCacheImage(const Font& font, const GlyphCache& cache) 
 // blended fan (PRIM 0x5D) of the glyph cache, ST, region clamp to its cell, bilinear (TEX1 0x60), blend 0x44, depth
 // test always (Font_PutsPackets' TEST 0x30000); the hint's picture is DrawIcon's rectangle (func_00233770) of a clock
 // texture bound with blend 0x44 and depth test always (func_002349E0).
-void emitText(DrawList& out, const TextFrame& text, const char* glyphName, Anchor anchor) {
+void emitText(DrawList& out, const TextFrame& text, const char* glyphName) {
     for (const TextDraw& d : text.draws) {
         if (d.kind == TextDraw::Kind::Glyph) {
             Material m = fromTexture(kGlyphTexture + d.layout, CoordinateKind::Projective, Sampling::ClampToRegion);
@@ -1065,7 +1074,7 @@ void emitText(DrawList& out, const TextFrame& text, const char* glyphName, Ancho
             m.vectorCode = d.glyph.vectorCode;
             m.blend = BlendOp::AlphaOver;
             m.gouraud = true;
-            out.state({glyphName, TargetName::Display, PassTopology::Triangles, m, false, std::nullopt, anchor});
+            out.state({glyphName, TargetName::Display, PassTopology::Triangles, m, false, std::nullopt, d.anchor});
             std::vector<Vertex>& fan = out.scratch();
             for (const GlyphVertex& g : d.glyph.fan) fan.push_back({g.x, g.y, 0, g.s, g.t, g.q, g.colour[0], g.colour[1], g.colour[2], g.colour[3]});
             out.fan(fan);
@@ -1073,7 +1082,7 @@ void emitText(DrawList& out, const TextFrame& text, const char* glyphName, Ancho
         }
         const Rect& r = d.icon;
         out.state({"hint picture", TargetName::Display, PassTopology::Sprites, withState(fromTexture(d.texture, CoordinateKind::Texel, Sampling::Clamp), BlendOp::AlphaOver, DepthTest::Always),
-                 false, std::nullopt, anchor});
+                 false, std::nullopt, d.anchor});
         const auto corner = [&](int32_t x, int32_t y, int32_t u, int32_t v) {
             return Vertex{float(x) / 16.0f, float(y) / 16.0f, static_cast<uint32_t>(r.z) & 0xffffff, float(u & 0xffff) / 16.0f, float(v & 0xffff) / 16.0f, 1,
                           static_cast<uint8_t>(r.colour[0]), static_cast<uint8_t>(r.colour[1]), static_cast<uint8_t>(r.colour[2]), static_cast<uint8_t>(r.colour[3])};

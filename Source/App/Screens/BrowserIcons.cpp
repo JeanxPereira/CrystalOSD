@@ -106,6 +106,7 @@ void BrowserIcons::drawHeader(Frame& frame, const DeviceIcon& icon, const PageLa
     IconDrawCall call;
     call.world = world.world;
     call.vp = IconDraw::headerView(item.mode, false, m_pal, m_vp);
+    call.shiftX = -static_cast<float>(frame.left);
     call.counter = static_cast<int32_t>(m_counter);
     call.stamp = item.stamp;
     call.lights = world.lightArgument ? IconDraw::itemLights(*world.lightArgument, m_tables) : IconDraw::rowLights(device, m_tables);

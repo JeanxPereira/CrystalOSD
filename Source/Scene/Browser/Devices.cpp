@@ -626,9 +626,9 @@ void Devices::drawText(Text& text, Frame& frame, int32_t width) const {
         const DeviceSlot& slot = m_slots[static_cast<size_t>(m_cardSlot)];
         const int32_t headerAlpha = m_detail.active() ? detailHeaderAlpha(m_detail.count(), m_pal) : Chrome::titleAlpha(m_pageIn);
         if (headerAlpha > 0) {
-            text.putAt(concat(text, titleIds(pageDevice())), static_cast<int32_t>(kHeaderX), kHeaderNameY, 0x6e, 0x6e, 0, headerAlpha, kHeaderNameRatio, out);
+            text.putAt(concat(text, titleIds(pageDevice())), static_cast<int32_t>(kHeaderX), kHeaderNameY, 0x6e, 0x6e, 0, headerAlpha, kHeaderNameRatio, out, Anchor::Left);
             const std::string line = slot.state == CardState::Formatted ? formatFree(text.osdString(freeText(slot.kb).id), freeText(slot.kb)) : text.osdString(kIdUnformatted);
-            text.putAt(line, static_cast<int32_t>(kHeaderX), kHeaderFreeY, 0x6e, 0x6e, 0, headerAlpha, kHeaderFreeRatio, out);
+            text.putAt(line, static_cast<int32_t>(kHeaderX), kHeaderFreeY, 0x6e, 0x6e, 0, headerAlpha, kHeaderFreeRatio, out, Anchor::Left);
         }
         const std::optional<StatusLine> status = statusLine();
         if (status && m_format.isOpen()) {
