@@ -99,6 +99,7 @@ struct GlyphVertex {
     std::array<uint8_t, 4> colour{};
 };
 struct GlyphDraw {
+    int32_t vectorCode = 0;
     std::array<int32_t, 4> region{};
     std::array<GlyphVertex, 12> fan{};
 };

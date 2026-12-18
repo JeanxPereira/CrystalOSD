@@ -4,11 +4,13 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_vulkan.h>
 
+#include <chrono>
 #include <cstdio>
 #include <exception>
 #include <filesystem>
 
 #include "App/ClockAssets.hpp"
+#include "Assets/Bytes.hpp"
 #include "Assets/ClockTextures.hpp"
 #include "Assets/IconImage.hpp"
 #include "Core/Log.hpp"
@@ -141,6 +143,20 @@ void App::createColdAssets() {
     m_coldAssets = scene::ColdAssets{std::shared_ptr<const scene::MenuData>(m_programData, &m_programData->menus), std::shared_ptr<const scene::cold::ColdData>(m_programData, &m_programData->cold), std::shared_ptr<const scene::TextData>(m_programData, &m_programData->text), m_font};
 }
 
+void App::loadVectorFont() {
+    m_vectorLoaded = true;
+    try {
+        const auto begin = std::chrono::steady_clock::now();
+        const assets::Bytes file = assets::readFile(vectorFontFile());
+        const scene::VectorAtlas atlas = scene::buildVectorAtlas(file, *m_font);
+        m_renderer->setVectorAtlas(atlas);
+        std::printf("vector text: %s, %ux%u atlas, %.0f ms\n", vectorFontFile().string().c_str(), atlas.width, atlas.height, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count());
+    } catch (const std::exception& error) {
+        core::log(core::Level::Warn, core::Subsystem::App, "vector text: {}; the console's glyphs are drawn", error.what());
+        m_panel.vectorText = false;
+    }
+}
+
 void App::initImGui() {
     m_swapchainFormat = m_device->swapchainFormat();
     IMGUI_CHECKVERSION();
@@ -175,6 +191,7 @@ void App::restorePanel() {
     }
     if (m_options.mute) m_panel.mute = true;
     if (m_options.cleanSound) m_panel.cleanSound = *m_options.cleanSound;
+    if (m_options.vectorText) m_panel.vectorText = *m_options.vectorText;
     m_savedPanel = lastingOf(m_panel);
     m_info.sampleCounts = m_device->sampleCounts();
 }

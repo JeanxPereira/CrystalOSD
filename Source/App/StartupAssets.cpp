@@ -27,6 +27,11 @@ std::filesystem::path resourceFolder(const Options& options) {
     return (base ? std::filesystem::path(base) : std::filesystem::current_path()) / "resources";
 }
 
+std::filesystem::path vectorFontFile() {
+    const char* base = SDL_GetBasePath();
+    return (base ? std::filesystem::path(base) : std::filesystem::current_path()) / "fonts" / "TeXGyreHeros-Regular.otf";
+}
+
 std::optional<StartupAssets> loadStartupAssets(const Options& options) {
     StartupAssets result;
     const std::filesystem::path folder = resourceFolder(options);

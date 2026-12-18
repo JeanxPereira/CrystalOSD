@@ -164,6 +164,13 @@ void App::drawPanel() {
 bool App::presentFrame(Uint64 now) {
     render::Device& device = *m_device;
     render::NativeRenderer& renderer = *m_renderer;
+    if (m_font && m_panel.vectorText && !m_vectorLoaded) loadVectorFont();
+    const bool vector = m_font && m_panel.vectorText && renderer.hasVectorAtlas();
+    renderer.setVectorText(vector);
+    if (vector != m_vectorShown) {
+        m_vectorShown = vector;
+        m_fresh = true;
+    }
     if (m_font && m_frame.textureSet != scene::TextureSet::Opening) renderer.setGlyphCache(*m_font, m_frame);
     auto context = device.beginFrame();
     if (!context) {

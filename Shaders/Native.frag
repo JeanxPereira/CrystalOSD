@@ -4,6 +4,7 @@
 // mode: source (0 none, 1 texture, 2 target), projective, clamp to region, colour only.
 // shade: edge smoothing (alpha 0x80), premultiplied (Cs * As leaves the shader), texel alpha scale (255 texture, 128 target),
 // extent: the size of a target read as a texture, in texels (projective coordinates scale to its picture).
+// shade.w: a vector glyph, drawn from the distance atlas; glyph: the atlas texel of its cell's top left corner (cell pixel 0, 0).
 layout(push_constant) uniform PassState {
     vec4 scene;
     vec4 source;
@@ -11,9 +12,19 @@ layout(push_constant) uniform PassState {
     ivec4 mode;
     ivec4 shade;
     vec4 extent;
+    vec2 glyph;
 } state;
 
 layout(set = 0, binding = 0) uniform sampler2D image;
+layout(set = 0, binding = 1) uniform sampler2D distances;
+
+const float kAtlasScale = 4.0;
+const float kDistanceRange = 8.0;
+const float kOnEdge = 191.0;
+const float kEmbolden = 0.19;
+const float kOutlineWidth = 2.5;
+const float kFillAlpha = 125.0;
+const float kOutlineAlpha = 100.0;
 
 layout(location = 0) noperspective in vec3 inTexture;
 layout(location = 1) noperspective in vec4 inColour;
@@ -36,10 +47,22 @@ void main() {
             vec2 high = (state.region.yw + 1.0) / state.source.xy - 0.5 / state.source.zw;
             uv = clamp(uv, low, high);
         }
-        vec4 texel = texture(image, uv);
-        vec3 texelColour = texel.rgb * 255.0;
-        float texelAlpha = texel.a * float(state.shade.z);
-        if (state.mode.w == 1) texelAlpha = any(greaterThan(texelColour, vec3(0.5))) ? 127.0 : 0.0;
+        vec3 texelColour;
+        float texelAlpha;
+        if (state.shade.w == 1) {
+            vec2 cell = uv * state.source.xy - (state.region.xz + 1.0);
+            float signedDistance = (texture(distances, (state.glyph + cell * kAtlasScale) / vec2(textureSize(distances, 0))).r * 255.0 - kOnEdge) * (kDistanceRange / 255.0);
+            float width = max(fwidth(signedDistance), 1.0 / 64.0);
+            float fill = clamp(0.5 + (signedDistance + kEmbolden) / width, 0.0, 1.0);
+            float band = clamp(0.5 + (signedDistance + kEmbolden + kOutlineWidth) / width, 0.0, 1.0);
+            texelColour = vec3(fill * 255.0);
+            texelAlpha = kOutlineAlpha * band + (kFillAlpha - kOutlineAlpha) * fill;
+        } else {
+            vec4 texel = texture(image, uv);
+            texelColour = texel.rgb * 255.0;
+            texelAlpha = texel.a * float(state.shade.z);
+            if (state.mode.w == 1) texelAlpha = any(greaterThan(texelColour, vec3(0.5))) ? 127.0 : 0.0;
+        }
         // GS modulate: texel * vertex / 128 for colour and alpha.
         colour = min(texelColour * colour / 128.0, vec3(255.0));
         alpha = texelAlpha * alpha / 128.0;

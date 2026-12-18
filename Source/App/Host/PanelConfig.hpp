@@ -14,6 +14,7 @@ struct PanelConfig {
     bool mute = false;
     float volume = 1.0f;
     bool cleanSound = false;
+    bool vectorText = false;
 
     bool operator==(const PanelConfig&) const = default;
 };

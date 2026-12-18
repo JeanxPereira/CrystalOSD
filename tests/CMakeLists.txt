@@ -13,4 +13,6 @@ crystal_test(BrowserIconFileTest SOURCES app/BrowserIconFileTest.cpp LIBRARIES S
 crystal_test(BrowserSavesTest SOURCES app/BrowserSavesTest.cpp ${BROWSER_SAVES} LIBRARIES ClockAssets Scene)
 crystal_test(AssetsTest SOURCES assets/AssetsTest.cpp LIBRARIES ClockAssets ClockStb Scene nlohmann_json::nlohmann_json
     ARGUMENTS ${CMAKE_BINARY_DIR}/assets-scratch)
+crystal_test(VectorFontTest SOURCES scene/VectorFontTest.cpp LIBRARIES ClockAssets Scene
+    ARGUMENTS ${CMAKE_SOURCE_DIR}/Resources ${CMAKE_SOURCE_DIR}/Fonts/TeXGyreHeros-Regular.otf)
 add_test(NAME NoEeAddressTest COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR}/Source -P ${CMAKE_CURRENT_SOURCE_DIR}/NoEeAddress.cmake)

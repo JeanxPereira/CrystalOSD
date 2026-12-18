@@ -51,6 +51,7 @@ private:
 
     void createRenderer();
     void createColdAssets();
+    void loadVectorFont();
     void initImGui();
     void restorePanel();
     void startAudio();
@@ -131,6 +132,7 @@ private:
     std::optional<int32_t> m_pendingYear;
     scene::Frame m_frame;
     bool m_fresh = false;
+    bool m_vectorLoaded = false, m_vectorShown = false;
     uint64_t m_logicFrames = 0;
     std::unique_ptr<audio::LiveAudio> m_audio;
     uint32_t m_threadStartIn = 0;

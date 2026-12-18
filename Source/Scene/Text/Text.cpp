@@ -403,6 +403,7 @@ std::optional<float> Text::putCharacter(const Character& c, bool measuring, Text
     draw.kind = TextDraw::Kind::Glyph;
     draw.layout = static_cast<int32_t>(m_layouts.size());
     draw.glyph.region = {s0 - 1, s0 + block.width, t0 - 1, t0 + block.height};
+    draw.glyph.vectorCode = &block == &font.blocks().front() ? c.code : 0;
     for (size_t k = 0; k < placed.size(); ++k) {
         const Vec4 on = Matrix::apply(screen, placed[k]);
         const float q = 1.0f / on[3];
@@ -1061,6 +1062,7 @@ void emitText(DrawList& out, const TextFrame& text, const char* glyphName) {
         if (d.kind == TextDraw::Kind::Glyph) {
             Material m = fromTexture(kGlyphTexture + d.layout, CoordinateKind::Projective, Sampling::ClampToRegion);
             m.region = d.glyph.region;
+            m.vectorCode = d.glyph.vectorCode;
             m.blend = BlendOp::AlphaOver;
             m.gouraud = true;
             out.state({glyphName, TargetName::Display, PassTopology::Triangles, m, false});

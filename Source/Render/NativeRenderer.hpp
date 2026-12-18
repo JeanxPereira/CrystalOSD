@@ -15,6 +15,7 @@
 #include "Scene/Clock/Rods.hpp"
 #include "Scene/Frame.hpp"
 #include "Scene/Text/Text.hpp"
+#include "Scene/Text/VectorFont.hpp"
 
 namespace render {
 
@@ -50,6 +51,10 @@ public:
     void loadClockTextures(const std::filesystem::path& directory);
     // The glyph cache layouts (scene::kGlyphTexture + n) a frame's text samples; made again only when their cells change.
     void setGlyphCache(const scene::Font& font, const scene::Frame& frame);
+    // The vector glyphs' distance atlas, kept on the GPU, and whether the text passes that name one of its codes draw from it instead of the console's pictures.
+    void setVectorAtlas(const scene::VectorAtlas& atlas);
+    void setVectorText(bool on) { m_vectorText = on; }
+    bool hasVectorAtlas() const { return m_atlas.image != VK_NULL_HANDLE; }
     // A mesh the frames draw by record (scene::MeshDraw): kept on the GPU, replaced only by another call.
     void setMesh(scene::MeshId id, const scene::RodMesh& mesh);
 
@@ -111,6 +116,7 @@ private:
     uint32_t writtenAlphaWith(const scene::Pass& pass, scene::TextureSet set, const std::array<uint32_t, kTargets>& bounds) const;
     void checkAlpha(const scene::Frame& frame);
     void writeMeshSets();
+    const scene::VectorSlot* vectorSlotOf(const scene::Pass& pass) const;
 
     Device& m_device;
     VkShaderModule m_vertex{VK_NULL_HANDLE}, m_meshVertex{VK_NULL_HANDLE}, m_fragment{VK_NULL_HANDLE};
@@ -138,6 +144,10 @@ private:
     std::vector<GpuVertex> m_staging;
     std::vector<std::pair<uint32_t, uint32_t>> m_ranges;
     std::vector<scene::GlyphCache> m_glyphs;
+    Image m_atlas;
+    std::vector<scene::VectorSlot> m_atlasSlots;
+    bool m_vectorText{false};
+    std::vector<const scene::VectorSlot*> m_passSlots;
     bool glyphLayoutIs(const scene::Frame& frame, int32_t layout) const;
 };
 

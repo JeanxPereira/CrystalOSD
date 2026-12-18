@@ -54,6 +54,7 @@ struct Material {
     bool depthWrite = true;
     bool gouraud = false;
     bool perPixelAlpha = false;
+    int32_t vectorCode = 0;
     bool operator==(const Material&) const = default;
 };
 

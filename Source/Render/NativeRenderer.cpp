@@ -24,6 +24,7 @@ struct PushState {
     int32_t mode[4];
     int32_t shade[4];
     float extent[4];
+    float glyph[2];
 };
 
 void check(VkResult result, const char* what) {
@@ -155,6 +156,47 @@ void appendVertices(std::vector<GpuVertex>& out, const scene::Pass& pass, int32_
     }
 }
 
+// A glyph's twelve-vertex fan with its outer edges moved `margin` texels out (in texture space), so the vector glyph's outline and
+// edge smoothing fit in: the fan's x, y, u, v and q are affine in the screen, so the new corners are found by solving u = S q, v = T q.
+void growGlyph(std::vector<scene::Vertex>& fan, float width, float height, float margin) {
+    if (fan.size() != 12) return;
+    const std::array<size_t, 3> basis{2, 4, 7};
+    const auto cross = [&](size_t a, size_t b) { return fan[a].x * fan[b].y - fan[b].x * fan[a].y; };
+    const float det = cross(basis[0], basis[1]) + cross(basis[1], basis[2]) + cross(basis[2], basis[0]);
+    if (std::fabs(det) < 1e-6f) return;
+    const auto fit = [&](auto attribute) {
+        const float f0 = attribute(fan[basis[0]]), f1 = attribute(fan[basis[1]]), f2 = attribute(fan[basis[2]]);
+        const float x0 = fan[basis[0]].x, y0 = fan[basis[0]].y, x1 = fan[basis[1]].x, y1 = fan[basis[1]].y, x2 = fan[basis[2]].x, y2 = fan[basis[2]].y;
+        const float a = (f0 * (y1 - y2) + f1 * (y2 - y0) + f2 * (y0 - y1)) / det;
+        const float b = (f0 * (x2 - x1) + f1 * (x0 - x2) + f2 * (x1 - x0)) / det;
+        return std::array<float, 3>{a, b, f0 - a * x0 - b * y0};
+    };
+    const std::array<float, 3> u = fit([](const scene::Vertex& v) { return v.u; }), t = fit([](const scene::Vertex& v) { return v.v; }), q = fit([](const scene::Vertex& v) { return v.q; });
+    float low[2] = {1e30f, 1e30f}, high[2] = {-1e30f, -1e30f};
+    for (const scene::Vertex& v : fan) {
+        const float s = v.u / v.q * width, r = v.v / v.q * height;
+        low[0] = std::min(low[0], s);
+        high[0] = std::max(high[0], s);
+        low[1] = std::min(low[1], r);
+        high[1] = std::max(high[1], r);
+    }
+    for (scene::Vertex& v : fan) {
+        float s = v.u / v.q * width, r = v.v / v.q * height;
+        s += s <= low[0] + 0.01f ? -margin : s >= high[0] - 0.01f ? margin : 0.0f;
+        r += r <= low[1] + 0.01f ? -margin : r >= high[1] - 0.01f ? margin : 0.0f;
+        const float ks = s / width, kr = r / height;
+        const float a0 = u[0] - ks * q[0], b0 = u[1] - ks * q[1], c0 = ks * q[2] - u[2];
+        const float a1 = t[0] - kr * q[0], b1 = t[1] - kr * q[1], c1 = kr * q[2] - t[2];
+        const float d = a0 * b1 - a1 * b0;
+        if (std::fabs(d) < 1e-9f) continue;
+        v.x = (c0 * b1 - c1 * b0) / d;
+        v.y = (a0 * c1 - a1 * c0) / d;
+        v.q = q[0] * v.x + q[1] * v.y + q[2];
+        v.u = ks * v.q;
+        v.v = kr * v.q;
+    }
+}
+
 // The clock's textures at their 640 x 224 addresses:
 // TEXCFLOW, TEXCKABE, TEXCBUMP, TEXCBINV, TEXCSMOK, TEXCREFA, TEXCNAVI, TEXCBLUR, TEXCSTSL, TEXCMARU.
 constexpr float kTargetTextureWidth = 1024.0f, kTargetTextureHeight = 256.0f;
@@ -187,11 +229,12 @@ NativeRenderer::NativeRenderer(Device& device, const std::filesystem::path& shad
     m_meshVertex = module("Mesh.vert.spv");
     m_fragment = module("Native.frag.spv");
 
-    VkDescriptorSetLayoutBinding binding{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+    const VkDescriptorSetLayoutBinding bindings[2] = {{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+                                                      {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr}};
     VkDescriptorSetLayoutCreateInfo set{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     set.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT;
-    set.bindingCount = 1;
-    set.pBindings = &binding;
+    set.bindingCount = 2;
+    set.pBindings = bindings;
     check(vkCreateDescriptorSetLayout(d, &set, nullptr, &m_setLayout), "set layout");
     const VkDescriptorSetLayoutBinding meshBindings[2] = {{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr}, {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr}};
     VkDescriptorSetLayoutCreateInfo meshSet{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
@@ -264,6 +307,7 @@ NativeRenderer::~NativeRenderer() {
     vkDestroyDescriptorPool(d, m_meshPool, nullptr);
     for (auto& [key, t] : m_textures) destroyImage(t.image);
     destroyImage(m_blank);
+    destroyImage(m_atlas);
     for (auto& [key, p] : m_pipelines) vkDestroyPipeline(d, p, nullptr);
     for (VkSampler s : m_samplers) vkDestroySampler(d, s, nullptr);
     vkDestroyCommandPool(d, m_pool, nullptr);
@@ -389,6 +433,32 @@ void NativeRenderer::setTexture(scene::TextureSet set, int32_t number, uint32_t 
     });
     destroyBuffer(staging);
     m_textures.emplace(key, texture);
+}
+
+void NativeRenderer::setVectorAtlas(const scene::VectorAtlas& atlas) {
+    vkDeviceWaitIdle(m_device.device());
+    destroyImage(m_atlas);
+    m_atlasSlots = atlas.slots;
+    if (atlas.pixels.empty()) return;
+    m_atlas = createImage(atlas.width, atlas.height, VK_FORMAT_R8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+    Buffer staging = createBuffer(atlas.pixels.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+    std::memcpy(staging.mapped, atlas.pixels.data(), atlas.pixels.size());
+    check(vmaFlushAllocation(m_device.allocator(), staging.allocation, 0, VK_WHOLE_SIZE), "flush");
+    submit([&](VkCommandBuffer cmd) {
+        transition(cmd, m_atlas, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        VkBufferImageCopy copy{};
+        copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        copy.imageExtent = {atlas.width, atlas.height, 1};
+        vkCmdCopyBufferToImage(cmd, staging.buffer, m_atlas.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        transition(cmd, m_atlas, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    });
+    destroyBuffer(staging);
+}
+
+const scene::VectorSlot* NativeRenderer::vectorSlotOf(const scene::Pass& pass) const {
+    const int32_t code = pass.material.vectorCode;
+    if (!m_vectorText || !m_atlas.image || code <= 0 || pass.material.source != scene::SourceKind::Texture || static_cast<size_t>(code) >= m_atlasSlots.size()) return nullptr;
+    return m_atlasSlots[static_cast<size_t>(code)].present ? &m_atlasSlots[static_cast<size_t>(code)] : nullptr;
 }
 
 void NativeRenderer::writeMeshSets() {
@@ -692,6 +762,7 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
     vertices.clear();
     ranges.clear();
     meshIndex.clear();
+    m_passSlots.clear();
     int32_t meshDraws = 0;
     for (const scene::Pass& pass : frame.passes) {
         if (pass.mesh) {
@@ -700,10 +771,20 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
                 throw std::runtime_error("pass " + pass.name + ": a mesh draw of a mesh that is not registered or has fewer faces");
             ranges.emplace_back(0, static_cast<uint32_t>(draw.faces) * 6);
             meshIndex.push_back(meshDraws++);
+            m_passSlots.push_back(nullptr);
             continue;
         }
         const size_t first = vertices.size();
-        appendVertices(vertices, pass, frame.depthBits);
+        const scene::VectorSlot* vector = vectorSlotOf(pass);
+        if (const auto cache = vector ? m_textures.find(textureKey(frame.textureSet, pass.material.texture)) : m_textures.end(); vector && cache != m_textures.end()) {
+            scene::Pass grown = pass;
+            growGlyph(grown.vertices, float(cache->second.image.width), float(cache->second.image.height), 2.0f);
+            appendVertices(vertices, grown, frame.depthBits);
+        } else {
+            vector = nullptr;
+            appendVertices(vertices, pass, frame.depthBits);
+        }
+        m_passSlots.push_back(vector);
         ranges.emplace_back(static_cast<uint32_t>(first), static_cast<uint32_t>(vertices.size() - first));
         meshIndex.push_back(-1);
     }
@@ -800,16 +881,26 @@ void NativeRenderer::record(VkCommandBuffer cmd, const scene::Frame& frame) {
         push.mode[2] = m.sampling == scene::Sampling::ClampToRegion;
         push.mode[3] = m.colourOnly;
         push.shade[0] = pass.edgeSmoothing;
+        if (const scene::VectorSlot* vector = m_passSlots[i]) {
+            push.mode[2] = 0;
+            push.shade[3] = 1;
+            push.glyph[0] = vector->x;
+            push.glyph[1] = vector->y;
+        }
 
         const VkSampler sampler = m_samplers[(m.bilinear ? 1 : 0) | (m.sampling == scene::Sampling::Repeat ? 0 : 2)];
         if (!pushedImage.valid || pushedImage.sampler != sampler || pushedImage.view != view) {
-            VkDescriptorImageInfo image{sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-            write.dstBinding = 0;
-            write.descriptorCount = 1;
-            write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-            write.pImageInfo = &image;
-            vkCmdPushDescriptorSet(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_layout, 0, 1, &write);
+            const VkDescriptorImageInfo images[2] = {{sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+                                                     {m_samplers[3], m_atlas.image ? m_atlas.view : m_blank.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}};
+            VkWriteDescriptorSet writes[2]{};
+            for (uint32_t binding = 0; binding < 2; ++binding) {
+                writes[binding] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+                writes[binding].dstBinding = binding;
+                writes[binding].descriptorCount = 1;
+                writes[binding].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                writes[binding].pImageInfo = &images[binding];
+            }
+            vkCmdPushDescriptorSet(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, m_layout, 0, 2, writes);
             pushedImage = {sampler, view, true};
         }
 

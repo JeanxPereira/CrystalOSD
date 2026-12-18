@@ -55,6 +55,7 @@ The console's raw resource files (`TEXIMAGE`, `FNTOSD`, `SNDIMAGE`, `ICOIMAGE`, 
 |---|---|
 | `--skip-boot`, `--clock` | Start at the main menu, or at the clock alone |
 | `--pal`, `--language N`, `--aspect N` | Video mode and console settings for this run |
+| `--text console\|vector` | The console's bitmap glyphs (the default, and what the golden always uses), or the Latin glyphs redrawn from TeX Gyre Heros as distance fields, crisp at any output size |
 | `--golden record\|check <file>` | Record or check the golden frames (`--golden-route browser --card1 <card.ps2>` for the Browser) |
 | `--soak N`, `--validate on\|sync` | An unattended session; Vulkan validation, off unless asked (`sync` adds synchronization checks) |
 
@@ -68,7 +69,7 @@ tools	est.ps1
 
 ## License
 
-CrystalOSD is free software under the [GNU General Public License v3.0](LICENSE). It covers this code only: the console's data in `Resources/` is Sony's. CrystalOSD is an independent project and is not affiliated with Sony Interactive Entertainment. Successor of [CrystalClockVK](https://github.com/JeanxPereira/CrystalClockVK-Legacy) and of the [decompilation](https://github.com/JeanxPereira/CrystalOSD-Decomp-Legacy).
+CrystalOSD is free software under the [GNU General Public License v3.0](LICENSE). It covers this code only: the console's data in `Resources/` is Sony's. `Fonts/TeXGyreHeros-Regular.otf` (the vector text) is TeX Gyre Heros, under the [GUST Font License](Fonts/GUST-FONT-LICENSE.txt); `ThirdParty/stb_truetype.h` and `stb_image.h` are public domain. CrystalOSD is an independent project and is not affiliated with Sony Interactive Entertainment. Successor of [CrystalClockVK](https://github.com/JeanxPereira/CrystalClockVK-Legacy) and of the [decompilation](https://github.com/JeanxPereira/CrystalOSD-Decomp-Legacy).
 
 ---
 

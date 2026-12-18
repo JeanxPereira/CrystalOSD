@@ -117,7 +117,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CLOCK_BIN_DIR})
 add_library(ClockVma STATIC Source/Core/VmaUsage.cpp)
 target_link_libraries(ClockVma PUBLIC VulkanMemoryAllocator Vulkan::Vulkan)
 
-add_library(ClockStb STATIC Source/Core/StbImage.cpp)
+add_library(ClockStb STATIC Source/Core/StbImage.cpp Source/Core/StbTruetype.cpp)
 target_include_directories(ClockStb PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty)
 
 set(SCENE_STRICT_SOURCES
@@ -176,10 +176,11 @@ add_library(Scene STATIC
     Source/Scene/Program/ProgramImage.cpp
     Source/Scene/Text/Font.cpp
     Source/Scene/Text/Text.cpp
+    Source/Scene/Text/VectorFont.cpp
     ${SCENE_STRICT_SOURCES}
 )
 target_include_directories(Scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Source)
-target_link_libraries(Scene PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(Scene PRIVATE nlohmann_json::nlohmann_json ClockStb)
 set_source_files_properties(${SCENE_STRICT_SOURCES} PROPERTIES COMPILE_OPTIONS "-ffp-model=strict;-ffp-contract=off")
 
 add_library(ClockRender STATIC Source/Render/Device.cpp Source/Render/NativeRenderer.cpp)
@@ -214,7 +215,8 @@ target_link_libraries(CrystalOSD PRIVATE ClockRender Scene ImGui ClockAssets Clo
 target_compile_definitions(CrystalOSD PRIVATE
     CLOCK_SHADERS="${CLOCK_BIN_DIR}/shaders" CLOCK_SCREENSHOTS="${CMAKE_SOURCE_DIR}/out/screenshots")
 add_custom_command(TARGET CrystalOSD POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_SOURCE_DIR}/Resources ${CLOCK_BIN_DIR}/resources)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_SOURCE_DIR}/Resources ${CLOCK_BIN_DIR}/resources
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different ${CMAKE_SOURCE_DIR}/Fonts ${CLOCK_BIN_DIR}/fonts)
 endif()
 
 if(CLOCK_BUILD_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt)

@@ -73,13 +73,20 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
     }
     ImGui::Separator();
 
+    ImGui::Text("text");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("console##text", !state.vectorText)) state.vectorText = false;
+    ImGui::SameLine();
+    if (ImGui::RadioButton("vector", state.vectorText)) state.vectorText = true;
+    ImGui::Separator();
+
     if (ImGui::Button("screenshot")) state.screenshot = true;
     if (!info.lastScreenshot.empty()) ImGui::TextWrapped("%s", info.lastScreenshot.c_str());
     ImGui::End();
 }
 
 PanelConfig lastingOf(const PanelState& state) {
-    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), state.tvAspect, state.mute, state.volume, state.cleanSound};
+    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), state.tvAspect, state.mute, state.volume, state.cleanSound, state.vectorText};
 }
 
 void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts) {
@@ -90,6 +97,7 @@ void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts
     state.mute = config.mute;
     state.volume = config.volume;
     state.cleanSound = config.cleanSound;
+    state.vectorText = config.vectorText;
 }
 
 }  // namespace app

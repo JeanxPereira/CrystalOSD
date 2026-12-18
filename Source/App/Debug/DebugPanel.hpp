@@ -27,6 +27,7 @@ struct PanelState {
     bool mute = false;
     float volume = 1.0f;
     bool cleanSound = false;
+    bool vectorText = false;
 };
 
 // What the panel shows.
