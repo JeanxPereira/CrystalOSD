@@ -39,6 +39,7 @@ public:
     void step() override;
     scene::Frame& frame() override { return m_frame; }
     bool done() const override { return m_leave; }
+    void setWidth(int32_t width) override { m_width = width; }
 
     const std::vector<scene::SoundCommand>& sounds() const { return m_sounds; }
     bool spdifPushed() const { return m_spdif; }
@@ -71,6 +72,7 @@ private:
     scene::PadWords m_pad;
     scene::browser::PadRepeat m_repeat;
     bool m_rootCircleReady = true;
+    int32_t m_width = scene::kLayoutWidth;
     bool m_leave = false;
     bool m_spdif = false;
     int m_previousModule = 0;

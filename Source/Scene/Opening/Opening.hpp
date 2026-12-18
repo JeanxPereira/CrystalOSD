@@ -28,6 +28,7 @@ public:
     // where the options' history puts them; lights and cubes are drawn while the camera is nearer than 73.
     Frame frame();
 
+    void setWidth(int32_t width) { m_width = width; }
     bool ended() const { return m_ended; }
     uint32_t randCalls() const { return m_randCalls; }
     uint32_t randState() const;
@@ -54,6 +55,7 @@ private:
     TimelineStep m_step;
     Vec4 m_camera{};
     int32_t m_counter = 1;
+    int32_t m_width = kLayoutWidth;
     bool m_ended = false;
     uint32_t m_randCalls = 0;
     HandOff m_handOff;

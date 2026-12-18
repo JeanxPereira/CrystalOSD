@@ -8,6 +8,7 @@ struct FrameSource {
     virtual void step() = 0;
     virtual scene::Frame& frame() = 0;
     virtual bool done() const = 0;
+    virtual void setWidth(int32_t) {}
 };
 
 }

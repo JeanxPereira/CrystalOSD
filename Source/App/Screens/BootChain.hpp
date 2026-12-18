@@ -29,6 +29,7 @@ public:
     void step() override;
     scene::Frame& frame() override { return *m_active; }
     bool done() const override { return false; }
+    void setWidth(int32_t width) override;
 
     BootPhase phase() const { return m_phase; }
     const char* name() const;
@@ -43,6 +44,7 @@ private:
     ModuleHooks m_hooks;
     int m_gap = 0, m_gapLeft = 0;
     uint32_t m_handOffLeft = 0;
+    int32_t m_width = scene::kLayoutWidth;
     BootPhase m_phase = BootPhase::Opening;
     scene::Frame m_frame;
     scene::Frame* m_active = &m_frame;

@@ -22,7 +22,15 @@ const char* BootChain::name() const {
 void BootChain::startInBrowser() {
     m_opening.reset();
     m_browser = m_hooks.makeBrowser();
+    m_browser->setWidth(m_width);
     m_phase = BootPhase::Browser;
+}
+
+void BootChain::setWidth(int32_t width) {
+    m_width = width;
+    if (m_opening) m_opening->setWidth(width);
+    m_clock->setWidth(width);
+    if (m_browser) m_browser->setWidth(width);
 }
 
 void BootChain::jumpToClock() {
@@ -33,10 +41,12 @@ void BootChain::jumpToClock() {
 void BootChain::blank() {
     m_active = &m_frame;
     m_frame = {};
+    m_frame.width = m_width;
+    m_frame.left = scene::layoutLeft(m_width);
     m_frame.textureSet = scene::TextureSet::Opening;
     m_frame.depthBits = 24;
     scene::DrawList list(m_frame, true);
-    scene::opening::Flat::scissor(list);
+    scene::opening::Flat::scissor(list, m_width);
 }
 
 void BootChain::step() {
@@ -62,6 +72,7 @@ void BootChain::step() {
         blank();
         if (--m_handOffLeft == 0) {
             m_browser = m_hooks.makeBrowser();
+            m_browser->setWidth(m_width);
             m_phase = BootPhase::Browser;
         }
         return;

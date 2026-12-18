@@ -237,6 +237,7 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
     if (m_chrome) {
         scene::browser::ChromeState state;
         state.pal = m_pal;
+        state.width = m_width;
         state.fadeCounter = fadeCounter;
         state.fadeAlpha = fadeAlpha;
         state.pageFade = m_devices.pageIn();
@@ -256,14 +257,17 @@ void BrowserScreen::compose(int fadeCounter, int fadeAlpha) {
             m_devices.drawIcons(frame, m_iconDrawer);
             drawDetail(frame, state);
         });
-        m_devices.drawText(*m_text, m_frame, state.width);
+        m_devices.drawText(*m_text, m_frame, scene::kLayoutWidth);
     } else {
         m_frame = {};
+        m_frame.width = m_width;
+        m_frame.left = scene::layoutLeft(m_width);
         m_frame.depthBits = 24;
         m_frame.textureSet = scene::TextureSet::Opening;
         scene::DrawList list(m_frame, true);
-        scene::opening::Flat::scissor(list);
+        scene::opening::Flat::scissor(list, m_width);
         scene::opening::FlatInputs fade;
+        fade.width = m_width;
         fade.fadeAlpha = fadeAlpha;
         if (fadeAlpha >= 0) scene::opening::Flat::fade(fade, list);
     }

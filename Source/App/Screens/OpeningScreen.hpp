@@ -15,6 +15,7 @@ public:
     void step() override;
     scene::Frame& frame() override { return m_frame; }
     bool done() const override { return m_opening.ended(); }
+    void setWidth(int32_t width) override { m_opening.setWidth(width); }
 
     int32_t counter() const { return m_opening.counter(); }
     int32_t stage() const { return m_opening.timeline().state().stage; }

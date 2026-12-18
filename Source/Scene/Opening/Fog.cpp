@@ -12,10 +12,8 @@ constexpr float kRadiusSquared = 5202.0f;
 constexpr std::array<int32_t, 6> kTextures = {5, 3, 2, 5, 3, 2};
 
 // The clip box at 0x002B0C20, the scroll step at 0x0036F990
-const Vec4 kClipMin = {1728.0f, 1936.0f, 0.0f, 5.0f};
-const Vec4 kClipMax = {2368.0f, 2160.0f, 0.0f, 16777215.0f};
 constexpr uint32_t kStepBits = 0x38d1b717;
-constexpr int32_t kCornerX = 1728 * 16, kCornerY = 1936 * 16;
+constexpr int32_t kCornerY = 1936 * 16;
 
 }
 
@@ -39,8 +37,11 @@ Fog::Fog() {
         }
 }
 
-void Fog::draw(const Mat4& worldToScreen, DrawList& out) {
+void Fog::draw(const Mat4& worldToScreen, DrawList& out, const Screen& screen) {
     using V = Matrix;
+    const float left = static_cast<float>(screen.cornerX());
+    const Vec4 clipMin = {left, 1936.0f, 0.0f, 5.0f}, clipMax = {left + static_cast<float>(screen.width), 2160.0f, 0.0f, 16777215.0f};
+    const int32_t cornerX = screen.cornerX() * 16;
     const float step = asFloat(kStepBits);
     for (int layer = 0; layer < 6; ++layer) {
         float scroll = m_offsets[layer] + (14.0f - static_cast<float>(layer)) * step * (static_cast<float>(layer) + 1.0f) * 0.5f;
@@ -70,7 +71,7 @@ void Fog::draw(const Mat4& worldToScreen, DrawList& out) {
                     const Vec4& v = m_mesh[index(k)];
                     corners[k] = {v[0], v[1], v[2] - drop, v[3]};
                 }
-                if (V::clipAll(kClipMin, kClipMax, worldToScreen, corners)) continue;
+                if (V::clipAll(clipMin, clipMax, worldToScreen, corners)) continue;
                 std::array<Vertex, 4> quad;
                 for (int k = 0; k < 4; ++k) {
                     const Vec4 p = V::apply(worldToScreen, corners[k]);
@@ -82,7 +83,7 @@ void Fog::draw(const Mat4& worldToScreen, DrawList& out) {
                     const float along = (static_cast<float>(k & 1) * 0.5f + static_cast<float>(column & 1) * 0.5f - scroll) * q;
                     const int32_t level = m_brightness[index(k)][2];
                     Vertex& v = quad[k];
-                    v.x = static_cast<float>(sx - kCornerX) * 0.0625f;
+                    v.x = static_cast<float>(sx - cornerX) * 0.0625f;
                     v.y = static_cast<float>(sy - kCornerY) * 0.0625f;
                     v.z = static_cast<uint32_t>(sz) & 0xffffff;
                     v.u = along;

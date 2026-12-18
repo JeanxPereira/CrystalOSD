@@ -17,6 +17,7 @@ struct TowerShape {
     std::array<std::array<Vec4, 4>, 6> position{}, normal{};
     std::array<int32_t, 24> signs{};
     std::array<bool, 6> top{};
+    float offsetX = kTowerOffsetX;
 };
 
 // What one cell sets: the matrices, the height, the lit and side brightness and the texture span.

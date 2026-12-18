@@ -46,8 +46,8 @@ constexpr uint32_t kMirrorBits[6][4] = {{0x0u, 0x0u, 0xbf800000u, 0x3f800000u}, 
 constexpr float kFixedPairs[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
 
 constexpr float kPi = 3.14159274101257324f, kTwoPi = 6.28318548202514648f;
-constexpr int32_t kWidth = 640, kHeight = 224;
-constexpr int32_t kOffsetX = 1728 * 16, kOffsetY = 1936 * 16;
+constexpr int32_t kHeight = 224;
+constexpr int32_t kOffsetY = 1936 * 16;
 
 struct Lib {
     static Vec4 normalize(const Vec4& v) {
@@ -82,10 +82,14 @@ Cubes::Cubes(const CubeData& data) {
     }
 }
 
-void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, int32_t field) {
+void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, int32_t field, const Screen& screen) {
     using L = Lib;
     using V = Matrix;
-    constexpr Vec4 kClipMin{1728.0f, 1936.0f, 0.0f, 5.0f}, kClipMax{2368.0f, 2160.0f, 0.0f, 16777215.0f};
+    const float left = static_cast<float>(screen.cornerX());
+    const Vec4 clipMin{left, 1936.0f, 0.0f, 5.0f}, clipMax{left + static_cast<float>(screen.width), 2160.0f, 0.0f, 16777215.0f};
+    const int32_t offsetX = screen.cornerX() * 16;
+    const int32_t width = screen.width;
+    const float sLimit = static_cast<float>(width) / 1024.0f;
     const Vec4 colour{112.0f, 112.0f, 152.0f, 128.0f};
     std::array<Vec4, 8> vertices{};
     for (size_t i = 0; i < 8; ++i) vertices[i] = {(i & 1) ? 1.8f : -1.8f, (i & 2) ? 1.8f : -1.8f, (i & 4) ? 1.8f : -1.8f, 1.0f};
@@ -108,7 +112,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
         work.turned = V::rotate(V::identity(), state.angles);
         work.toWorld = V::translate(work.turned, state.place);
         work.toScreen = V::multiply(matrices.worldToScreen, work.toWorld);
-        if (V::clipAll(kClipMin, kClipMax, work.toScreen, vertices)) continue;
+        if (V::clipAll(clipMin, clipMax, work.toScreen, vertices)) continue;
 
         const Vec4 origin = V::apply(work.toScreen, {0.0f, 0.0f, 0.0f, 1.0f});
         const float originQ = quotientOrMax(1.0f, origin[3]);
@@ -150,7 +154,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
         cleared.depthWrite = false;
         out.cut();
         out.state({"cube" + std::to_string(n) + " clear", TargetName::Extra, PassTopology::Sprites, cleared, false});
-        out.sprite(Vertex{-1728.0f, -1936.0f, 0, 0, 0, 1, 0, 0, 0, 0}, Vertex{-1088.0f, -1712.0f, 0, 0, 0, 1, 0, 0, 0, 0});
+        out.sprite(Vertex{-left, -1936.0f, 0, 0, 0, 1, 0, 0, 0, 0}, Vertex{-left + static_cast<float>(width), -1712.0f, 0, 0, 0, 1, 0, 0, 0, 0});
         Material copied;
         copied.source = SourceKind::Target;
         copied.sourceTarget = TargetName::Display;
@@ -162,7 +166,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
         copied.depthWrite = false;
         out.cut();
         out.state({"cube" + std::to_string(n) + " copy", TargetName::Extra, PassTopology::Sprites, copied, false});
-        out.sprite(Vertex{0.0f, 0.0f, 0, 0.5f, 0.5f, 1, 128, 128, 128, 0}, Vertex{639.5f, 223.5f, 0, 640.0f, 224.0f, 1, 128, 128, 128, 0});
+        out.sprite(Vertex{0.0f, 0.0f, 0, 0.5f, 0.5f, 1, 128, 128, 128, 0}, Vertex{static_cast<float>(width) - 0.5f, 223.5f, 0, static_cast<float>(width), 224.0f, 1, 128, 128, 128, 0});
 
         // The ten passes.
         for (int32_t p = 0; p < 10; ++p) {
@@ -179,11 +183,11 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
                     const float pull = row.value == kZero ? 0.0f : constants[row.value];
                     for (size_t i = 0; i < 4; ++i) {
                         const CubeCorner& c = work.corners[static_cast<size_t>(face.corners[i])];
-                        const float u = c.screen[0] - 2048.0f + static_cast<float>(kWidth / 2) + face.view[0] * 320.0f * 1.0f * c.q * 4.0f;
+                        const float u = c.screen[0] - 2048.0f + static_cast<float>(width / 2) + face.view[0] * 320.0f * 1.0f * c.q * 4.0f;
                         const float v = c.screen[1] - 2048.0f + static_cast<float>(kHeight / 2) + face.view[1] * 112.0f * 1.0f * c.q * 4.0f;
                         float x = u + (c.screen[0] - work.centre[0]) * pull;
                         float y = v + (c.screen[1] - work.centre[1]) * pull;
-                        const float w1 = static_cast<float>(kWidth) - 1.0f, h1 = static_cast<float>(kHeight) - 1.0f;
+                        const float w1 = static_cast<float>(width) - 1.0f, h1 = static_cast<float>(kHeight) - 1.0f;
                         if (w1 < x) x = w1; else if (x < 1.0f) x = 1.0f;
                         if (h1 < y) y = h1; else if (y < 1.0f) y = 1.0f;
                         pairs[i] = {x, y};
@@ -214,7 +218,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
                         q = 1.0f;
                         s = pairs[i][0] * 0.0009765625f;
                         t = (pairs[i][1] - half) * 0.00390625f;
-                        s = s < 0.0f ? 0.0f : 0.625f < s ? 0.625f : s;
+                        s = s < 0.0f ? 0.0f : sLimit < s ? sLimit : s;
                         t = t < 0.0f ? 0.0f : 0.875f < t ? 0.875f : t;
                     } else {
                         q = c.q;
@@ -234,7 +238,7 @@ void Cubes::draw(const Matrices& matrices, const Vec4& camera, DrawList& out, in
                         rgb[k] = rgb[k] > 0x80 ? 0x80 : rgb[k] < 0 ? 0 : rgb[k];
                     }
                     Vertex& v = corner[i];
-                    v.x = static_cast<float>(c.ints[0] - kOffsetX) / 16.0f;
+                    v.x = static_cast<float>(c.ints[0] - offsetX) / 16.0f;
                     v.y = static_cast<float>(c.ints[1] - kOffsetY) / 16.0f;
                     v.z = static_cast<uint32_t>(c.ints[2]) & 0xffffffu;
                     v.u = s;

@@ -36,6 +36,11 @@ Clock::Clock(const ClockInputs& in)
     }
 }
 
+void Clock::setWidth(int32_t width) {
+    m_constants.width = width;
+    m_head.state().fade.x1 = width << 4;
+}
+
 MenuWorld Clock::menuWorld() {
     return {m_state, m_head.state(), m_orbs.spriteFade, m_menusState, m_cubeState, m_items, m_constants.width, m_constants.height, &m_sounds, &m_rtcWrite};
 }
@@ -45,6 +50,7 @@ Frame Clock::frame(const FrameInputs& in) {
     Frame frame;
     frame.width = m_constants.width;
     frame.height = m_constants.height;
+    frame.left = layoutLeft(m_constants.width);
     DrawList out(frame, m_passNames);
 
     m_state.time = in.time;
@@ -131,7 +137,7 @@ Frame Clock::frame(const FrameInputs& in) {
             m_text->settingsSaved(*ext.settings);
         const TextRamps& constants = in.textRamps ? *in.textRamps : m_textRamps;
         pageRamps = textRampsOf(menusAtPages(before, m_menusState), constants);
-        pages = pagesOf(menusAtPages(before, m_menusState), atMenus, atItems, pageRamps, m_constants.width, m_constants.height);
+        pages = pagesOf(menusAtPages(before, m_menusState), atMenus, atItems, pageRamps, kLayoutWidth, m_constants.height);
         out.cut();
         if (m_text) {
             PagesFrame drawn = m_text->pages(*pages);
@@ -150,7 +156,7 @@ Frame Clock::frame(const FrameInputs& in) {
         text.overlayLevel = m_state.overlayLevel;
         text.tail = m_state.tail;
         text.menu = m_state.menuRamp;
-        text.width = m_constants.width;
+        text.width = kLayoutWidth;
         text.height = m_constants.height;
         if (m_menus) {
             text.items = {m_items[6], m_items[7], m_items[8], m_items[9], m_items[10], m_items[11]};

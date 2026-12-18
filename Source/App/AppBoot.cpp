@@ -79,6 +79,7 @@ scene::Frame App::stepClock() {
         m_inputs.menu.rtcMirror = consoleNow(now, settings()).rtc;
         m_inputs.configItems = m_items;
     }
+    m_clock->setWidth(m_frameWidth);
     produced = m_clock->frame(m_inputs);
     queueSounds(m_clock->sounds());
     if (const auto& saved = m_clock->externals().settings; saved && m_inputs.menu.settings && *saved != *m_inputs.menu.settings) {
@@ -275,6 +276,7 @@ void App::produce() {
     if (m_setUpIn > 0 && --m_setUpIn == 0) clockSetsUp(m_bootClockForced);
     if (m_threadStartIn > 0 && --m_threadStartIn == 0) clockThreadStarts();
     if (m_chain) {
+        m_chain->setWidth(m_frameWidth);
         const BootPhase before = m_chain->phase();
         auto* browserScreen = dynamic_cast<BrowserScreen*>(m_chain->browser());
         if (before == BootPhase::Browser && browserScreen) browserScreen->setPad(m_reader.frame());

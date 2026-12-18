@@ -11,18 +11,20 @@ namespace scene::opening {
 // 0x80), `blurLevel` func_0021D3D0's trip count.
 struct FlatInputs {
     int32_t counter = 0;
+    int32_t width = kLayoutWidth;
     int32_t logoAlpha = 0, fadeAlpha = 0, blurLevel = 0;
     int32_t fillSprites = 2;
 };
 
 // A call adds the passes of its packets that draw: the `Framebuffer` clear sprites land outside the scissor and are not here.
 // OpeningProcess's SCISSOR_1 write (vif1SetSCISSOR_1 with 1, 1, W - 2, H - 2): the towers and the ghost are drawn under it.
-constexpr std::array<int32_t, 4> kProcessScissor{1, 1, 638, 222};
+constexpr std::array<int32_t, 4> processScissor(int32_t width) { return {1, 1, width - 2, 222}; }
+constexpr std::array<int32_t, 4> kProcessScissor = processScissor(kLayoutWidth);
 
 struct Flat {
     // The fill at the frame's start (OpeningProcess).
     static void scissor(const FlatInputs&, DrawList&);
-    static void scissor(DrawList&);
+    static void scissor(DrawList&, int32_t width = kLayoutWidth);
     // func_0021D140(1, 2, 0x50, 0xFFFFFF, 0x80): the store over the frame, FixedOver 0x50.
     static void ghost(const FlatInputs&, DrawList&);
     // func_0021CF38: the page just drawn at half width into the store.
@@ -37,8 +39,8 @@ struct Flat {
     static void bars(const FlatInputs&, DrawList&);
 
     // The helpers' own arguments, for tests: the picture's height, a bar's rows.
-    static int32_t pictureHeight();
-    static int32_t barRows();
+    static int32_t pictureHeight(int32_t width = kLayoutWidth);
+    static int32_t barRows(int32_t width = kLayoutWidth);
 };
 
 

@@ -6,6 +6,7 @@
 #include "Scene/Math/Numeric.hpp"
 #include "Scene/DrawList.hpp"
 #include "Scene/Math/Matrix.hpp"
+#include "Scene/Opening/Types.hpp"
 
 namespace scene::opening {
 
@@ -13,13 +14,14 @@ struct LightStats {
     int32_t quadsDrawn = 0;
 };
 
+// quadsDrawn counts the quads inside the 640-wide screen whatever the frame's width: it feeds the random calls.
 // draw takes the world-to-screen matrix; the matrix block's first matrix (the lights' base) is the unit matrix.
 // A sprite packet or trail with nothing to draw adds no pass.
 class Lights {
 public:
     static constexpr int kLights = 4, kRing = 128;
     explicit Lights(uint32_t phase);
-    void draw(int32_t counter, const Mat4& worldToScreen, DrawList& out);
+    void draw(int32_t counter, const Mat4& worldToScreen, DrawList& out, const Screen& screen = {});
 
     int32_t head() const { return m_head; }
     int32_t tail() const { return m_tail; }

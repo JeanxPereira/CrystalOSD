@@ -7,7 +7,7 @@ namespace scene::opening {
 
 namespace {
 
-constexpr int32_t kWidth = 640, kHeight = 224;
+constexpr int32_t kHeight = 224;
 constexpr uint32_t kFarthest = 0xffffff;
 constexpr float kPixel = 0.0625f;
 
@@ -75,35 +75,37 @@ void Flat::scissor(const FlatInputs& in, DrawList& out) {
     m.depthTest = DepthTest::Always;
     m.depthWrite = true;
     begin(out, "scissor", TargetName::Display, m);
-    for (int i = 0; i < in.fillSprites; ++i) out.sprite(corner(0, 0, 0, 0, 0, 0, 0, 0, 0), corner(static_cast<float>(kWidth), static_cast<float>(kHeight), 0, 0, 0, 0, 0, 0, 0));
+    for (int i = 0; i < in.fillSprites; ++i) out.sprite(corner(0, 0, 0, 0, 0, 0, 0, 0, 0), corner(static_cast<float>(in.width), static_cast<float>(kHeight), 0, 0, 0, 0, 0, 0, 0));
 }
 
-void Flat::scissor(DrawList& out) {
-    scissor(FlatInputs{}, out);
+void Flat::scissor(DrawList& out, int32_t width) {
+    FlatInputs in;
+    in.width = width;
+    scissor(in, out);
 }
 
-void Flat::ghost(const FlatInputs&, DrawList& out) {
+void Flat::ghost(const FlatInputs& in, DrawList& out) {
     Material m = fromTarget(TargetName::Store, true);
     m.blend = BlendOp::FixedOver;
     m.blendConstant = 0x50;
     m.depthTest = DepthTest::Always;
-    begin(out, "ghost", TargetName::Display, m, kProcessScissor);
-    const int32_t place[4] = {0, 0, kWidth, kHeight}, source[4] = {0, 0, kWidth >> 1, kHeight};
+    begin(out, "ghost", TargetName::Display, m, processScissor(in.width));
+    const int32_t place[4] = {0, 0, in.width, kHeight}, source[4] = {0, 0, in.width >> 1, kHeight};
     texturedSprite(out, place, source, kFarthest, 0x80, 0x80);
 }
 
-void Flat::copyToStore(const FlatInputs&, DrawList& out) {
+void Flat::copyToStore(const FlatInputs& in, DrawList& out) {
     begin(out, "copy", TargetName::Store, fromTarget(TargetName::Display, false));
-    const int32_t place[4] = {0, 0, kWidth >> 1, kHeight}, source[4] = {0, 0, kWidth, kHeight};
+    const int32_t place[4] = {0, 0, in.width >> 1, kHeight}, source[4] = {0, 0, in.width, kHeight};
     texturedSprite(out, place, source, kFarthest, kTextureColour, kTextureColour);
 }
 
 void Flat::blur(const FlatInputs& in, DrawList& out) {
     const int32_t n = in.blurLevel;
-    const int32_t full[4] = {0, 0, kWidth, kHeight};
+    const int32_t full[4] = {0, 0, in.width, kHeight};
     for (int32_t i = 0; i < n; ++i) {
         const int32_t shrink = i * (n - 1);
-        const int32_t small[4] = {0, 0, ((kWidth * 7) >> 3) - 1 - shrink, ((kHeight * 7) >> 3) - 1 - shrink};
+        const int32_t small[4] = {0, 0, ((in.width * 7) >> 3) - 1 - shrink, ((kHeight * 7) >> 3) - 1 - shrink};
         begin(out, "blur into extra", TargetName::Extra, fromTarget(TargetName::Display, false));
         texturedSprite(out, small, full, kFarthest, kTextureColour, kTextureColour);
         begin(out, "blur back", TargetName::Display, fromTarget(TargetName::Extra, false));
@@ -118,7 +120,7 @@ void Flat::fade(const FlatInputs& in, DrawList& out) {
     m.depthWrite = false;
     begin(out, "fade", TargetName::Display, m);
     const uint8_t alpha = static_cast<uint8_t>(in.fadeAlpha >= 0 && in.fadeAlpha < 0x81 ? in.fadeAlpha : 0x80);
-    const int32_t rect[4] = {0, 0, kWidth, kHeight};
+    const int32_t rect[4] = {0, 0, in.width, kHeight};
     const uint8_t colour[4] = {0, 0, 0, alpha};
     flatSprite(out, rect, colour, kFarthest);
 }
@@ -141,26 +143,27 @@ void Flat::logo(const FlatInputs& in, DrawList& out) {
     texturedSprite(out, kLogoPlace[1], lower, 0xfffffe, 0x80, alpha);
 }
 
-void Flat::bars(const FlatInputs&, DrawList& out) {
+void Flat::bars(const FlatInputs& in, DrawList& out) {
     Material m;
     m.blend = BlendOp::SubtractFixed;
     m.blendConstant = 0x80;
     m.depthTest = DepthTest::Always;
     m.depthWrite = false;
     begin(out, "bars", TargetName::Display, m);
-    const int32_t open = pictureHeight(), bar = barRows();
-    const int32_t above[4] = {0, 0, kWidth, bar}, below[4] = {0, bar + open, kWidth, bar};
+    const int32_t open = pictureHeight(in.width), bar = barRows(in.width);
+    if (bar <= 0) return;
+    const int32_t above[4] = {0, 0, in.width, bar}, below[4] = {0, bar + open, in.width, bar};
     flatSprite(out, above, kBarColour, kFarthest);
     flatSprite(out, below, kBarColour, kFarthest);
 }
 
-int32_t Flat::pictureHeight() {
-    const float width = static_cast<float>(kWidth * 9);
-    return toInt(width * asFloat(kShapeY) / (asFloat(kShapeX) * 16.0f));
+int32_t Flat::pictureHeight(int32_t width) {
+    const float scaled = static_cast<float>(width * 9);
+    return toInt(scaled * asFloat(kShapeY) / (asFloat(kShapeX) * 16.0f));
 }
 
-int32_t Flat::barRows() {
-    const int32_t x = kHeight - pictureHeight() + 1;
+int32_t Flat::barRows(int32_t width) {
+    const int32_t x = kHeight - pictureHeight(width) + 1;
     return (x + static_cast<int32_t>(static_cast<uint32_t>(x) >> 31)) >> 1;
 }
 

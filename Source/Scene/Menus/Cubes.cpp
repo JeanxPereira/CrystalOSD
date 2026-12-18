@@ -222,7 +222,7 @@ std::vector<CubeDraw> Cubes::frame(CubeState& c, HeadState& head, const ClockSta
     const uint32_t level = static_cast<uint32_t>(clock.level);
     const uint32_t trips = level < 5 ? 5 - level : 0;
     for (uint32_t k = 0; k < trips; ++k) {
-        const int32_t x = 0x13f4 - 0x20 * static_cast<int32_t>(k);
+        const int32_t x = blurShrinkX(w) - 0x20 * static_cast<int32_t>(k);
         c.chain.x1 = x;
         c.chain.y1 = 0x954 - 0x10 * static_cast<int32_t>(k);
         c.chain.u1 = (w << 4) + 8;

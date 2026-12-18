@@ -49,7 +49,7 @@ public:
 
     // Per cube: turn, matrices, clip test, work record, then up to ten passes in the table's order (away faces into Extra, toward faces
     // into Display), the faces of a pass split wherever the antialiasing of a refracting face changes. field: the frame counter's parity.
-    void draw(const Matrices& matrices, const Vec4& cameraPosition, DrawList& out, int32_t field = 0);
+    void draw(const Matrices& matrices, const Vec4& cameraPosition, DrawList& out, int32_t field = 0, const Screen& screen = {});
 
 private:
     struct State {

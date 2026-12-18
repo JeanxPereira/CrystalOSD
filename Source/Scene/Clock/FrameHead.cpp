@@ -1,5 +1,6 @@
 #include "Scene/Clock/FrameHead.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <utility>
@@ -11,7 +12,7 @@ namespace scene {
 
 namespace {
 
-constexpr int32_t kBlurX = 0x13f4, kBlurY = 0x954, kStretchY = 0x95c;
+constexpr int32_t kBlurY = 0x954, kStretchY = 0x95c;
 
 uint64_t wide(int32_t v) { return static_cast<uint64_t>(static_cast<int64_t>(v)); }
 
@@ -57,7 +58,7 @@ void rectangle(DrawList& out, const Rect& r, const ClockConstants& k, const char
 // Shrink into work buffer 1, stretch back.
 void blurTrips(DrawList& out, HeadState& s, const ClockConstants& screen, int64_t trips, const char* name) {
     for (int64_t k = 0; k < trips; ++k) {
-        const int32_t x = kBlurX - 0x20 * static_cast<int32_t>(k);
+        const int32_t x = blurShrinkX(screen.width) - 0x20 * static_cast<int32_t>(k);
         s.blur.x1 = x;
         s.blur.y1 = kBlurY - 0x10 * static_cast<int32_t>(k);
         s.blur.u1 = (screen.width << 4) + 8;
@@ -228,7 +229,7 @@ void FrameHead::overlay(DrawList& out, const ClockState& clock, const ClockConst
     tickRamp(s.vignetteRamp);
     if (clock.mode == 0) {
         s.ring.alpha = s.vignetteRamp.length != 0 ? s.vignetteRamp.counter * 0x80 / s.vignetteRamp.length : 0;
-        s.ring.cx = 0x10a0;
+        s.ring.cx = 0x10a0 + (layoutLeft(k.width) << 4);
         s.ring.cy = (k.height / 2) << 4;
         if (s.vignetteRamp.state != 0) vignette(out, s.ring, k);
     }
@@ -248,7 +249,7 @@ void FrameHead::bars(DrawList& out, const ClockState& clock, const ClockConstant
     if (item0 != 0 && item0 != 2) return;
     s.bars.x1 = k.width << 4;
     const float picture = static_cast<float>(k.width) / clock.proportions.ax * 0.0625f * 9.0f * clock.proportions.ay;
-    const float margin = (static_cast<float>(k.height) - picture) * 0.5f;
+    const float margin = std::max((static_cast<float>(k.height) - picture) * 0.5f, 0.0f);
     s.bars.y0 = 0;
     s.bars.y1 = toInt(margin * 16.0f);
     rectangle(out, s.bars, k, "bars", TargetName::Display, flat(BlendOp::AlphaOver));

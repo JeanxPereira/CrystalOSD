@@ -13,7 +13,7 @@ constexpr float kGlowHalf = 0.8f, kCoreHalf = 0.25f;
 constexpr int32_t kAlphas[2] = {24, 12};
 const Vec4 kClipMin = {1728.0f, 1936.0f, 0.0f, 5.0f};
 const Vec4 kClipMax = {2368.0f, 2160.0f, 0.0f, 16777215.0f};
-constexpr int32_t kCornerX = 1728 * 16, kCornerY = 1936 * 16;
+constexpr int32_t kCornerY = 1936 * 16;
 constexpr int32_t kLightTexture = 8;
 // The FIX field of the lights' ALPHA register as the dump records it (the blend does not read it: C is the source alpha).
 constexpr uint8_t kAlphaFix = 0x80;
@@ -58,9 +58,13 @@ Lights::Lights(uint32_t phase) : m_phase(static_cast<int32_t>(phase)) {
         for (Mat4& m : light) m = Matrix::identity();
 }
 
-void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out) {
+void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out, const Screen& screen) {
     m_stats = {};
     using V = Matrix;
+    const float left = static_cast<float>(screen.cornerX());
+    const Vec4 wideMin = {left, 1936.0f, 0.0f, 5.0f}, wideMax = {left + static_cast<float>(screen.width), 2160.0f, 0.0f, 16777215.0f};
+    const int32_t cornerX = screen.cornerX() * 16;
+    const int32_t leftEdge = screen.cornerX();
     const float ka = asFloat(kFactorBits[0]), kb = asFloat(kFactorBits[1]), kc = asFloat(kFactorBits[2]), kd = asFloat(kFactorBits[3]);
     const Mat4 base = V::identity();
     const Vec4 origin = {0, 0, 0, 1};
@@ -104,15 +108,15 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out) {
 
             for (int pair = 0; pair < 2; ++pair) {
                 const std::array<Vec4, 4> quad = cornersOf(pair);
-                if (V::clipAll(kClipMin, kClipMax, m, quad)) continue;
-                ++m_stats.quadsDrawn;
+                if (!V::clipAll(kClipMin, kClipMax, m, quad)) ++m_stats.quadsDrawn;
+                if (V::clipAll(wideMin, wideMax, m, quad)) continue;
                 const int32_t alpha = kAlphas[pair] * (n + 1) / 5;
                 std::array<Vertex, 4> v;
                 for (int k = 0; k < 4; ++k) {
                     int32_t s[3];
                     float w = 0;
                     transform(m, quad[k], s, w);
-                    v[k].x = static_cast<float>(s[0] - kCornerX) * 0.0625f;
+                    v[k].x = static_cast<float>(s[0] - cornerX) * 0.0625f;
                     v[k].y = static_cast<float>(s[1] - kCornerY) * 0.0625f;
                     v[k].z = static_cast<uint32_t>(s[2]) & 0xffffff;
                     v[k].u = kCoordinates[k][0] * w;
@@ -150,12 +154,12 @@ void Lights::draw(int32_t counter, const Mat4& worldToScreen, DrawList& out) {
             const auto channel = [&](float c) { return toInt(c * levelValue * 0.0078125f); };
             const auto& entry = m_ring[i][at];
             const int32_t before = previousY;
-            const int32_t sx = (entry[0] >> 4) - 0x6c0;
+            const int32_t sx = (entry[0] >> 4) - leftEdge;
             const int32_t sy = (entry[1] >> 4) - 0x790;
             previousY = sy;
-            const bool hidden = entry[2] < 5 || sx < 0 || 640 < sx || sy < 0 || 224 < sy || before < 0 || 640 < before;
+            const bool hidden = entry[2] < 5 || sx < 0 || screen.width < sx || sy < 0 || 224 < sy || before < 0 || 640 < before;
             Vertex v;
-            v.x = static_cast<float>(entry[0] - kCornerX) * 0.0625f;
+            v.x = static_cast<float>(entry[0] - cornerX) * 0.0625f;
             v.y = static_cast<float>(entry[1] - kCornerY) * 0.0625f;
             v.z = static_cast<uint32_t>(entry[2]) & 0xffffff;
             v.r = static_cast<uint8_t>(channel(kColours[i][0]));

@@ -165,7 +165,7 @@ bool App::presentFrame(Uint64 now) {
         return false;
     }
     const VkExtent2D window = device.swapchainExtent();
-    const int32_t frameWidth = 640;
+    const int32_t frameWidth = m_frame.width;
     const Placement placed = fitPicture({window.width, window.height}, pictureAspect(frameWidth, m_panel.tvAspect));
     const Size size = outputFor(m_panel, {window.width, window.height}, frameWidth);
     const render::NativeOutput output{size.width, size.height, m_panel.samples};

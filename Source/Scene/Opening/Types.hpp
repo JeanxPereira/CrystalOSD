@@ -3,7 +3,15 @@
 #include <cstdint>
 #include <optional>
 
+#include "Scene/Frame.hpp"
+
 namespace scene::opening {
+
+// The frame the opening draws into: the 3D is centred on GS 2048, so a frame wider than 640 shows more to the sides.
+struct Screen {
+    int32_t width = kLayoutWidth, height = 224;
+    int32_t cornerX() const { return 0x800 - (width >> 1); }
+};
 
 // The play history, 21 entries of 22 bytes (a name, a count, a mask of the entry's cells, the main cell).
 struct HistoryEntry {

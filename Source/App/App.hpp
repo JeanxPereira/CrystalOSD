@@ -131,6 +131,7 @@ private:
     int32_t m_yearOutside = 0;
     std::optional<int32_t> m_pendingYear;
     scene::Frame m_frame;
+    int32_t m_frameWidth = scene::kLayoutWidth;
     bool m_fresh = false;
     bool m_vectorLoaded = false, m_vectorShown = false;
     uint64_t m_logicFrames = 0;

@@ -43,7 +43,7 @@ void towerVertices(const TowerShape& shape, const TowerCell& cell, std::vector<V
             v.g = static_cast<uint8_t>(colour[1]);
             v.b = static_cast<uint8_t>(colour[2]);
             v.a = static_cast<uint8_t>(colour[3]);
-            v.x = static_cast<float>(static_cast<uint32_t>(toInt(place[0] * 16.0f)) & 0xffff) / 16.0f - kTowerOffsetX;
+            v.x = static_cast<float>(static_cast<uint32_t>(toInt(place[0] * 16.0f)) & 0xffff) / 16.0f - shape.offsetX;
             v.y = static_cast<float>(static_cast<uint32_t>(toInt(place[1] * 16.0f)) & 0xffff) / 16.0f - kTowerOffsetY;
             v.z = static_cast<uint32_t>(toInt(place[2] * 16.0f)) >> 4;
         }

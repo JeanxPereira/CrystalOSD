@@ -73,11 +73,15 @@ Frame Opening::frame() {
     Frame out;
     out.textureSet = TextureSet::Opening;
     out.depthBits = 24;
+    out.width = m_width;
+    out.left = layoutLeft(m_width);
+    const Screen screen{m_width, out.height};
 
     const Matrices& m = m_step.matrices;
     const int32_t counter = m_counter;
     FlatInputs flat;
     flat.counter = counter;
+    flat.width = m_width;
     flat.logoAlpha = m_step.logoAlpha;
     flat.fadeAlpha = m_step.fadeAlpha;
     flat.blurLevel = m_step.blurLevel;
@@ -85,14 +89,14 @@ Frame Opening::frame() {
 
     DrawList list(out, true);
     Flat::scissor(flat, list);
-    m_towers.draw(counter, towerMatrices(m), m_camera, list);
+    m_towers.draw(counter, towerMatrices(m), m_camera, list, screen);
     Flat::ghost(flat, list);
     Flat::copyToStore(flat, list);
-    m_fog.draw(m.worldToScreen, list);
+    m_fog.draw(m.worldToScreen, list, screen);
     if (m_camera[2] < kNearEnough) {
-        m_lights.draw(counter, m.worldToScreen, list);
+        m_lights.draw(counter, m.worldToScreen, list, screen);
         m_randCalls += kRandCallsPerQuad * static_cast<uint32_t>(m_lights.stats().quadsDrawn);
-        m_cubes.draw(m, m_camera, list, counter & 1);
+        m_cubes.draw(m, m_camera, list, counter & 1, screen);
     }
     if (m_step.blurLevel > 0) Flat::blur(flat, list);
     if (m_step.fadeAlpha >= 0) Flat::fade(flat, list);

@@ -29,6 +29,8 @@ struct TubeConstants {
 };
 
 // The head's own state: what the head, overlay, bars and column keep between frames.
+constexpr int32_t blurShrinkX(int32_t width) { return (width << 3) - 12; }
+
 struct HeadState {
     Ramp greyRamp;
     std::array<int32_t, 3> greys{};

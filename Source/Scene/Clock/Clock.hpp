@@ -69,6 +69,7 @@ class Clock {
 public:
     explicit Clock(const ClockInputs& inputs);
     Frame frame(const FrameInputs& in);
+    void setWidth(int32_t width);
 
     const ClockState& state() const { return m_state; }
     const HeadState& head() const { return m_head.state(); }

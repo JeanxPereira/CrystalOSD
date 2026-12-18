@@ -65,6 +65,47 @@ Material flat(Blend blend) {
     return m;
 }
 
+using CornerColours = std::array<std::array<uint8_t, 3>, 4>;
+
+// The 640-wide gradient as the console draws it, centred; a wider frame gets a quad on each side, the corner colours carried on
+// along their rows and clamped.
+void gradientQuad(DrawList& out, DrawState state, const CornerColours& colours, int32_t width, float height, uint32_t z) {
+    const float layout = static_cast<float>(kLayoutWidth);
+    state.anchor = Anchor::Centre;
+    out.state(state);
+    const std::array<std::array<float, 2>, 4> where{{{0, 0}, {layout, 0}, {0, height}, {layout, height}}};
+    std::vector<Vertex> strip;
+    for (size_t i = 0; i < 4; ++i) strip.push_back(corner(where[i][0], where[i][1], z, 0, 0, colours[i][0], colours[i][1], colours[i][2], 0x80));
+    out.strip(strip);
+    const int32_t left = layoutLeft(width);
+    if (left == 0) return;
+    const auto carried = [&](size_t near, size_t far, size_t k, float sign) {
+        const float step = (static_cast<float>(colours[far][k]) - static_cast<float>(colours[near][k])) * static_cast<float>(left) / layout;
+        return static_cast<uint8_t>(std::clamp(std::lround(static_cast<float>(colours[near][k]) - sign * step), 0L, 255L));
+    };
+    state.anchor = Anchor::Frame;
+    out.state(state);
+    const float l = static_cast<float>(left), r = static_cast<float>(left + kLayoutWidth), edge = static_cast<float>(width);
+    strip.clear();
+    for (size_t i = 0; i < 4; ++i) {
+        const size_t row = i & 2, near = row, far = row + 1;
+        const bool leftHand = (i & 1) == 0;
+        const float x = leftHand ? 0.0f : l;
+        const auto channel = [&](size_t k) { return leftHand ? carried(near, far, k, 1.0f) : colours[near][k]; };
+        strip.push_back(corner(x, where[i][1], z, 0, 0, channel(0), channel(1), channel(2), 0x80));
+    }
+    out.strip(strip);
+    strip.clear();
+    for (size_t i = 0; i < 4; ++i) {
+        const size_t row = i & 2, near = row + 1, far = row;
+        const bool rightHand = (i & 1) != 0;
+        const float x = rightHand ? edge : r;
+        const auto channel = [&](size_t k) { return rightHand ? carried(near, far, k, 1.0f) : colours[near][k]; };
+        strip.push_back(corner(x, where[i][1], z, 0, 0, channel(0), channel(1), channel(2), 0x80));
+    }
+    out.strip(strip);
+}
+
 }
 
 Chrome::Chrome(std::shared_ptr<const ChromeData> data, Text& text) : m_data(std::move(data)), m_text(text) {}
@@ -80,8 +121,9 @@ int32_t Chrome::guideAlpha(int32_t counter) {
 void Chrome::background(Frame& frame, const ChromeState& s) {
     frame.width = s.width;
     frame.height = s.height;
+    frame.left = layoutLeft(s.width);
     frame.textureSet = TextureSet::Browser;
-    m_text.beginFrame(s.width, s.height);
+    m_text.beginFrame(kLayoutWidth, s.height);
     DrawList out(frame, true);
     const float w = static_cast<float>(s.width), h = static_cast<float>(s.height);
 
@@ -90,22 +132,19 @@ void Chrome::background(Frame& frame, const ChromeState& s) {
 
     Material gradient = flat({BlendOp::Opaque, 0});
     gradient.gouraud = true;
-    out.state({"browser gradient", TargetName::Display, PassTopology::Triangles, gradient, false});
-    const std::array<std::array<uint8_t, 3>, 4> colours{{{0xac, 0xac, 0xac}, {0x52, 0x52, 0x48}, {0x7a, 0x7a, 0x7a}, {0x2a, 0x2a, 0x20}}};
-    const std::array<std::array<float, 2>, 4> where{{{0, 0}, {w, 0}, {0, h}, {w, h}}};
-    std::vector<Vertex> strip;
-    for (size_t i = 0; i < 4; ++i) strip.push_back(corner(where[i][0], where[i][1], 4, 0, 0, colours[i][0], colours[i][1], colours[i][2], 0x80));
-    out.strip(strip);
+    const CornerColours colours{{{0xac, 0xac, 0xac}, {0x52, 0x52, 0x48}, {0x7a, 0x7a, 0x7a}, {0x2a, 0x2a, 0x20}}};
+    gradientQuad(out, {"browser gradient", TargetName::Display, PassTopology::Triangles, gradient, false}, colours, s.width, h, 4);
 
     const int32_t c = s.fadeCounter;
     if (c == 0) return;
     const int32_t layers = ((c < 0 ? c + 3 : c) >> 2) + 4;
+    const int32_t spare = (frame.left + 63) / 64;
     for (int32_t k = 0; k < 8; ++k) {
         const Blend blend = blendOf(*m_data, k < layers ? 6 : 7, 0x80);
-        out.state({"browser tiles", TargetName::Display, PassTopology::Sprites, textured(kBackgroundSheet, false, blend), false});
+        out.state({"browser tiles", TargetName::Display, PassTopology::Sprites, textured(kBackgroundSheet, false, blend), false, std::nullopt, Anchor::Centre});
         const float offset = static_cast<float>(m_data->tileOffsets[static_cast<size_t>(k)] + 8) / 16.0f;
         for (int32_t row = 0; row < 4; ++row)
-            for (int32_t col = 0; col < 10; ++col) {
+            for (int32_t col = -spare; col < 10 + spare; ++col) {
                 const float x = static_cast<float>(col * 64) + offset, y = static_cast<float>(row * 64) + offset;
                 out.sprite(corner(x, y, 5, 0, 0, 0x80, 0x80, 0x80, 0x80), corner(x + 64, y + 64, 5, 63, 63, 0x80, 0x80, 0x80, 0x80));
             }
@@ -116,8 +155,8 @@ void Chrome::background(Frame& frame, const ChromeState& s) {
 // the area (width / 2 + 8 to width - 24), each line right-aligned at y 31 and 45, scaled by 0x36FDA4 (0x36FDB4 for
 // kinds 0x11 and 0x12) on PAL.
 void Chrome::saveTitle(const RightSaveTitle& title, const ChromeState& s, TextFrame& text) {
-    const int32_t areaX = s.width / 2 + 8;
-    const int32_t areaW = s.width - 24 - areaX;
+    const int32_t areaX = kLayoutWidth / 2 + 8;
+    const int32_t areaW = kLayoutWidth - 24 - areaX;
     float ratio = 1.0f;
     for (uint32_t i = 2; i < 8; ++i) {
         ratio = m_data->saveTitleRatios[i];
@@ -143,7 +182,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
         m_text.putAt(s.leftTitle, 24, kTitleY, 0x60, 0x60, 0x60, titleAlpha(s.pageFade), kTitleRatio, text);
         if (!s.rightTitle.empty()) {
             const int32_t width = m_text.widthAt(s.rightTitle, kRightTitleRatio);
-            m_text.putAt(s.rightTitle, s.width - 24 - width, kTitleY, 0x6e, 0x6e, 0, 0x80, kRightTitleRatio, text);
+            m_text.putAt(s.rightTitle, kLayoutWidth - 24 - width, kTitleY, 0x6e, 0x6e, 0, 0x80, kRightTitleRatio, text);
         }
         if (s.saveTitle) saveTitle(*s.saveTitle, s, text);
         emitText(out, text, "browser text");
@@ -168,7 +207,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
         for (size_t i = 0; i < lines.size(); ++i) {
             const int32_t width = m_text.widthAt(lines[i], kDialogRatio);
             const int32_t y = 16 * static_cast<int32_t>(i) + 0x68 - 8 * (static_cast<int32_t>(lines.size()) - 1);
-            m_text.putAt(lines[i], s.width / 2 - width / 2, y, 0x60, 0x60, 0x60, alpha, kDialogRatio, text);
+            m_text.putAt(lines[i], kLayoutWidth / 2 - width / 2, y, 0x60, 0x60, 0x60, alpha, kDialogRatio, text);
         }
         emitText(out, text, "browser text");
         out.cut();
@@ -189,7 +228,7 @@ void Chrome::overlay(Frame& frame, const ChromeState& s) {
             const int32_t picture = s.videoSwap && slot.slot == 1 ? 2 : s.videoSwap && slot.slot == 2 ? 1 : slot.slot;
             const int32_t alpha = guideAlpha(slot.counter);
             int32_t x;
-            if (slot.slot == 3) x = s.width - m_text.widthAt(slot.label, kGuideRatio) - 0x34;
+            if (slot.slot == 3) x = kLayoutWidth - m_text.widthAt(slot.label, kGuideRatio) - 0x34;
             else x = m_data->guideX.at(static_cast<size_t>(row))[static_cast<size_t>(picture)];
             TextFrame text;
             m_text.putAt(slot.label, x + 0x1c, kGuideLabelY, 0x60, 0x60, 0x60, alpha, kGuideRatio, text);
@@ -218,14 +257,10 @@ DetailText Chrome::detail(Frame& frame, const ChromeState& s, const DetailPage& 
     if (page.kind != 0) {
         Material gradient = flat(blendOf(*m_data, 3, detailBlend(view.count, page.transparency, view.pal)));
         gradient.gouraud = true;
-        out.state({"browser detail gradient", TargetName::Display, PassTopology::Triangles, gradient, false});
-        const std::array<std::array<float, 2>, 4> where{{{0, 0}, {w, 0}, {0, h}, {w, h}}};
-        std::vector<Vertex> strip;
-        for (size_t i = 0; i < 4; ++i) {
-            const auto colour = [&](size_t k) { return static_cast<uint8_t>(page.colours[4 * i + k]); };
-            strip.push_back(corner(where[i][0], where[i][1], kDetailGradientZ, 0, 0, colour(0), colour(1), colour(2), 0x80));
-        }
-        out.strip(strip);
+        CornerColours colours;
+        for (size_t i = 0; i < 4; ++i)
+            for (size_t k = 0; k < 3; ++k) colours[i][k] = static_cast<uint8_t>(page.colours[4 * i + k]);
+        gradientQuad(out, {"browser detail gradient", TargetName::Display, PassTopology::Triangles, gradient, false}, colours, s.width, h, kDetailGradientZ);
         out.cut();
     }
     if (view.shade != 0) {

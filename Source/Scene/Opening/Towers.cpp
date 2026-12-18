@@ -142,7 +142,7 @@ TowerCell Towers::cell(int32_t column, int32_t row, float sine, const TowerMatri
     return cell;
 }
 
-void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, DrawList& out) const {
+void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& camera, DrawList& out, const Screen& screen) const {
     const float sine = swing(counter);
     Material m;
     m.source = SourceKind::Texture;
@@ -155,16 +155,21 @@ void Towers::draw(int32_t counter, const TowerMatrices& matrices, const Vec4& ca
     m.depthTest = DepthTest::GreaterEqual;
     m.depthWrite = true;
     m.gouraud = true;
+    TowerShape shape = m_shape;
+    shape.offsetX = static_cast<float>(screen.cornerX());
+    const float widen = static_cast<float>((screen.width - kLayoutWidth) / 2);
+    shape.low[0] -= widen;
+    shape.high[0] += widen;
     std::vector<Vertex>& triangles = out.scratch();
     for (int c = 0; c < kTowerColumns; ++c)
         for (int r = 0; r < kTowerRows; ++r) {
             const Vec4 d = Matrix::subtract(m_tables.place[c][r], camera);
             const float key = d[1] < 0 ? std::fabs(d[0]) - d[1] : std::fabs(d[0]) + d[1];
             if (!(0 < key) || m_tables.flag[c][r] == 0) continue;
-            towerVertices(m_shape, cell(c, r, sine, matrices), triangles);
+            towerVertices(shape, cell(c, r, sine, matrices), triangles);
         }
     out.cut();
-    out.state({"towers", TargetName::Display, PassTopology::Triangles, m, true, kProcessScissor});
+    out.state({"towers", TargetName::Display, PassTopology::Triangles, m, true, processScissor(screen.width)});
     for (size_t i = 0; i + 2 < triangles.size(); i += 3) out.strip(std::span<const Vertex>(triangles).subspan(i, 3));
 }
 
