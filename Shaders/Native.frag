@@ -22,7 +22,8 @@ const float kAtlasScale = 4.0;
 const float kDistanceRange = 8.0;
 const float kOnEdge = 191.0;
 const float kEmbolden = 0.19;
-const float kOutlineWidth = 2.5;
+const float kOutlineWidth = 2.46;
+const float kOutlineSoftness = 1.2;
 const float kFillAlpha = 125.0;
 const float kOutlineAlpha = 100.0;
 
@@ -54,7 +55,7 @@ void main() {
             float signedDistance = (texture(distances, (state.glyph + cell * kAtlasScale) / vec2(textureSize(distances, 0))).r * 255.0 - kOnEdge) * (kDistanceRange / 255.0);
             float width = max(fwidth(signedDistance), 1.0 / 64.0);
             float fill = clamp(0.5 + (signedDistance + kEmbolden) / width, 0.0, 1.0);
-            float band = clamp(0.5 + (signedDistance + kEmbolden + kOutlineWidth) / width, 0.0, 1.0);
+            float band = smoothstep(0.0, 1.0, 0.5 + (signedDistance + kEmbolden + kOutlineWidth) / max(width, kOutlineSoftness));
             texelColour = vec3(fill * 255.0);
             texelAlpha = kOutlineAlpha * band + (kFillAlpha - kOutlineAlpha) * fill;
         } else {
