@@ -56,6 +56,9 @@ The console's raw resource files (`TEXIMAGE`, `FNTOSD`, `SNDIMAGE`, `ICOIMAGE`, 
 | `--skip-boot`, `--clock` | Start at the main menu, or at the clock alone |
 | `--pal`, `--language N`, `--aspect N` | Video mode and console settings for this run |
 | `--text console\|vector` | The console's bitmap glyphs (the default, and what the golden always uses), or the Latin glyphs redrawn from TeX Gyre Heros as distance fields, crisp at any output size |
+| `--picture 4:3\|640x448\|16:9\|fill` | The picture's shape: the console's 4:3 on 480 lines (the default), the square 640x448 pixels, 16:9 drawn wider (854 pixels across), or wide enough to fill the window; overrides the panel's choice |
+| `--resolution native\|window\|x2\|x4` | The frame's pixel size: 448 lines, the size it is shown at in the window (1:1 when the picture fills it), or two or four times 448 lines; overrides the panel's choice |
+| `--window WxH` | The window's size at start |
 | `--golden record\|check <file>` | Record or check the golden frames (`--golden-route browser --card1 <card.ps2>` for the Browser) |
 | `--soak N`, `--validate on\|sync` | An unattended session; Vulkan validation, off unless asked (`sync` adds synchronization checks) |
 

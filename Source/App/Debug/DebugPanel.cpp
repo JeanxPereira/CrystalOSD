@@ -43,7 +43,9 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
     static const char* targets[] = {"display", "refraction source", "work"};
     int shown = static_cast<int>(state.shown);
     if (ImGui::Combo("show", &shown, targets, 3)) state.shown = static_cast<scene::TargetName>(shown);
-    ImGui::Checkbox("4:3 picture", &state.tvAspect);
+    static const char* pictures[] = {"4:3", "640x448", "16:9", "fill the window"};
+    int picture = static_cast<int>(state.picture);
+    if (ImGui::Combo("picture", &picture, pictures, 4)) state.picture = static_cast<Picture>(picture);
     ImGui::Separator();
 
     ImGui::Checkbox("pause", &state.paused);
@@ -86,14 +88,14 @@ void drawPanel(PanelState& state, const PanelInfo& info) {
 }
 
 PanelConfig lastingOf(const PanelState& state) {
-    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), state.tvAspect, state.mute, state.volume, state.cleanSound, state.vectorText};
+    return {static_cast<int>(state.resolution), state.samples, static_cast<int>(state.shown), static_cast<int>(state.picture), state.mute, state.volume, state.cleanSound, state.vectorText};
 }
 
 void restore(PanelState& state, const PanelConfig& config, uint32_t sampleCounts) {
     state.resolution = static_cast<Resolution>(config.resolution);
     state.samples = (sampleCounts & config.samples) ? config.samples : 1;
     state.shown = static_cast<scene::TargetName>(config.shown);
-    state.tvAspect = config.tvAspect;
+    state.picture = static_cast<Picture>(config.picture);
     state.mute = config.mute;
     state.volume = config.volume;
     state.cleanSound = config.cleanSound;

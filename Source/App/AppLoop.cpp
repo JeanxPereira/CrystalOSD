@@ -36,6 +36,7 @@ void App::runLoop() {
         }
 
         applyPanelTime();
+        chooseFrameWidth();
         advanceLogic(delta);
         m_panel.step = false;
         const double sincePresent = double(now - m_lastPresent) * 1e-9;
@@ -71,6 +72,11 @@ bool App::pollEvents() {
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) open = false;
     }
     return open;
+}
+
+void App::chooseFrameWidth() {
+    int width = 0, height = 0;
+    if (SDL_GetWindowSizeInPixels(m_window, &width, &height) && width > 0 && height > 0) m_frameWidth = frameWidthFor(m_panel, {uint32_t(width), uint32_t(height)});
 }
 
 void App::applyPanelTime() {
@@ -166,7 +172,7 @@ bool App::presentFrame(Uint64 now) {
     }
     const VkExtent2D window = device.swapchainExtent();
     const int32_t frameWidth = m_frame.width;
-    const Placement placed = fitPicture({window.width, window.height}, pictureAspect(frameWidth, m_panel.tvAspect));
+    const Placement placed = placementFor(m_panel, {window.width, window.height}, frameWidth);
     const Size size = outputFor(m_panel, {window.width, window.height}, frameWidth);
     const render::NativeOutput output{size.width, size.height, m_panel.samples};
     if (!(output == renderer.output())) {

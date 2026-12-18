@@ -79,6 +79,7 @@ private:
     void runGolden();
     void runLoop();
     bool pollEvents();
+    void chooseFrameWidth();
     void applyPanelTime();
     void advanceLogic(double delta);
     void updateInfo();

@@ -18,7 +18,7 @@ constexpr std::array<std::string_view, 4> kResolutions{"native", "window", "x2",
 constexpr std::array<std::string_view, 4> kMsaa{"off", "2x", "4x", "8x"};
 constexpr std::array<uint32_t, 4> kSamples{1, 2, 4, 8};
 constexpr std::array<std::string_view, 3> kShown{"display", "refraction", "work"};
-constexpr std::array<std::string_view, 2> kPictures{"4:3", "640x448"};
+constexpr std::array<std::string_view, 4> kPictures{"4:3", "640x448", "16:9", "fill"};
 constexpr std::array<std::string_view, 2> kSwitches{"off", "on"};
 constexpr std::array<std::string_view, 2> kSounds{"console", "clean"};
 constexpr std::array<std::string_view, 2> kTexts{"console", "vector"};
@@ -52,7 +52,7 @@ PanelConfig parsePanelConfig(const std::string& text) {
         if (key == "resolution") config.resolution = pick(kResolutions, value, key, line);
         else if (key == "msaa") config.samples = kSamples[pick(kMsaa, value, key, line)];
         else if (key == "show") config.shown = pick(kShown, value, key, line);
-        else if (key == "picture") config.tvAspect = pick(kPictures, value, key, line) == 0;
+        else if (key == "picture") config.picture = pick(kPictures, value, key, line);
         else if (key == "mute") config.mute = pick(kSwitches, value, key, line) == 1;
         else if (key == "sound") config.cleanSound = pick(kSounds, value, key, line) == 1;
         else if (key == "text") config.vectorText = pick(kTexts, value, key, line) == 1;
@@ -74,7 +74,7 @@ std::string formatPanelConfig(const PanelConfig& config) {
     for (size_t i = 0; i < kSamples.size(); ++i)
         if (kSamples[i] == config.samples) msaa = i;
     return std::format("resolution = {}\nmsaa = {}\nshow = {}\npicture = {}\nmute = {}\nvolume = {}\nsound = {}\ntext = {}\n", kResolutions.at(size_t(config.resolution)), kMsaa[msaa],
-                       kShown.at(size_t(config.shown)), kPictures[config.tvAspect ? 0 : 1], kSwitches[config.mute ? 1 : 0], config.volume, kSounds[config.cleanSound ? 1 : 0], kTexts[config.vectorText ? 1 : 0]);
+                       kShown.at(size_t(config.shown)), kPictures.at(size_t(config.picture)), kSwitches[config.mute ? 1 : 0], config.volume, kSounds[config.cleanSound ? 1 : 0], kTexts[config.vectorText ? 1 : 0]);
 }
 
 PanelConfig readPanelConfig(const std::filesystem::path& path) {

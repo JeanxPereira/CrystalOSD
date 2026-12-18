@@ -10,7 +10,7 @@ struct PanelConfig {
     int resolution = 0;
     uint32_t samples = 1;
     int shown = 0;
-    bool tvAspect = true;
+    int picture = 0;
     bool mute = false;
     float volume = 1.0f;
     bool cleanSound = false;

@@ -1,11 +1,44 @@
 #include "App/Options.hpp"
 
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 
 #include "Assets/Resources.hpp"
 
 namespace app {
+
+namespace {
+
+std::optional<Picture> parsePicture(const std::string& text) {
+    if (text == "4:3") return Picture::Tv4x3;
+    if (text == "640x448") return Picture::Square640x448;
+    if (text == "16:9") return Picture::Wide16x9;
+    if (text == "fill") return Picture::Fill;
+    return std::nullopt;
+}
+
+std::optional<Resolution> parseResolution(const std::string& text) {
+    if (text == "native") return Resolution::Native;
+    if (text == "window") return Resolution::Window;
+    if (text == "x2") return Resolution::Double;
+    if (text == "x4") return Resolution::Quadruple;
+    return std::nullopt;
+}
+
+std::optional<std::pair<int, int>> parseWindow(const std::string& text) {
+    const size_t cross = text.find('x');
+    if (cross == std::string::npos) return std::nullopt;
+    int width = 0, height = 0;
+    const char* const end = text.data() + text.size();
+    const auto [widthEnd, widthError] = std::from_chars(text.data(), text.data() + cross, width);
+    const auto [heightEnd, heightError] = std::from_chars(text.data() + cross + 1, end, height);
+    if (widthError != std::errc{} || heightError != std::errc{} || widthEnd != text.data() + cross || heightEnd != end) return std::nullopt;
+    if (width < 64 || height < 64 || width > 16384 || height > 16384) return std::nullopt;
+    return std::make_pair(width, height);
+}
+
+}
 
 std::optional<Options> parseOptions(int argc, char** argv) {
     Options options;
@@ -46,6 +79,9 @@ std::optional<Options> parseOptions(int argc, char** argv) {
         else if (arg == "--mute") options.mute = true;
         else if (arg == "--sound" && more && (std::string(argv[i + 1]) == "console" || std::string(argv[i + 1]) == "clean")) options.cleanSound = std::string(argv[++i]) == "clean";
         else if (arg == "--text" && more && (std::string(argv[i + 1]) == "console" || std::string(argv[i + 1]) == "vector")) options.vectorText = std::string(argv[++i]) == "vector";
+        else if (arg == "--picture" && more && parsePicture(argv[i + 1])) options.picture = *parsePicture(argv[++i]);
+        else if (arg == "--resolution" && more && parseResolution(argv[i + 1])) options.resolution = *parseResolution(argv[++i]);
+        else if (arg == "--window" && more && parseWindow(argv[i + 1])) options.window = *parseWindow(argv[++i]);
         else if (arg == "--audio-wav" && more) options.audioWav = argv[++i];
         else if (arg == "--log" && more) options.logFile = argv[++i];
         else if (arg == "--profile") options.profile = true;
@@ -56,8 +92,9 @@ std::optional<Options> parseOptions(int argc, char** argv) {
         else if (arg == "--golden-compare" && more && (std::string(argv[i + 1]) == "all" || std::string(argv[i + 1]) == "pixels")) options.goldenCompare = std::string(argv[++i]) == "pixels" ? GoldenCompare::Pixels : GoldenCompare::All;
         else if (arg == "--golden-tolerance" && more && parseTolerance(argv[i + 1])) options.goldenTolerance = *parseTolerance(argv[++i]);
         else if (arg == "--golden-output" && more && (std::string(argv[i + 1]) == "native" || std::string(argv[i + 1]) == "x2-msaa4")) options.goldenOutput = argv[++i];
+        else if (arg == "--golden-shape" && more && (std::string(argv[i + 1]) == "4:3" || std::string(argv[i + 1]) == "16:9")) options.goldenShape = argv[++i];
         else {
-            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--mute] [--sound console|clean] [--text console|vector] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--validate on|sync] [--shaders dir]\n"
+            std::fprintf(stderr, "usage: CrystalOSD [--resources dir] [--bios rom.bin] [--soak seconds] [--skip-boot] [--clock] [--browser] [--card1 file.ps2] [--card2 file.ps2] [--pal] [--language N] [--aspect N] [--mute] [--sound console|clean] [--text console|vector] [--picture 4:3|640x448|16:9|fill] [--resolution native|window|x2|x4] [--window WxH] [--audio-wav out.wav] [--log file] [--trace file.jsonl] [--profile] [--golden record|check file] [--golden-output native|x2-msaa4] [--golden-shape 4:3|16:9] [--golden-route menus|browser] [--golden-compare all|pixels] [--golden-pictures file] [--golden-tolerance channel,pixels] [--validate on|sync] [--shaders dir]\n"
                                  "                    [--settings settings.json] [--no-save] [--screenshots dir] [--textures dir] [--mesh rod-mesh.json] [--cube-mesh cube-mesh.json] [--font FNTOSD] [--program hddosd.elf]\n");
             return std::nullopt;
         }
@@ -73,6 +110,8 @@ void applyOverrides(Options& options) {
         options.mute = true;
         options.cleanSound = false;
         options.vectorText = false;
+        options.picture = Picture::Tv4x3;
+        options.resolution = Resolution::Native;
         options.boot = true;
         options.browser = false;
         if (!options.goldenBrowser) options.card1.reset();

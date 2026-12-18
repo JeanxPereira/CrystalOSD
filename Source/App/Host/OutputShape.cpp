@@ -18,9 +18,24 @@ Placement fitPicture(Size window, float aspect) {
     return {int32_t((window.width - std::min(width, window.width)) / 2), int32_t((window.height - std::min(height, window.height)) / 2), width, height};
 }
 
+int32_t frameWidthFor(const PanelState& panel, Size window) {
+    if (panel.picture == Picture::Wide16x9) return kWideFrameWidth;
+    if (panel.picture != Picture::Fill || window.width == 0 || window.height == 0) return scene::kLayoutWidth;
+    const double wanted = 480.0 * window.width / window.height;
+    return int32_t(std::clamp<long>(2 * std::lround(wanted / 2.0), scene::kLayoutWidth, kMaxFrameWidth));
+}
+
+Placement placementFor(const PanelState& panel, Size window, int32_t frameWidth) {
+    const Placement fitted = fitPicture(window, pictureAspect(frameWidth, panel.picture != Picture::Square640x448));
+    const bool wide = panel.picture == Picture::Wide16x9 || panel.picture == Picture::Fill;
+    if (wide && window.width > 0 && window.height > 0 && std::abs(int64_t(fitted.width) - window.width) <= 2 && std::abs(int64_t(fitted.height) - window.height) <= 2)
+        return {0, 0, window.width, window.height};
+    return fitted;
+}
+
 Size outputFor(const PanelState& panel, Size window, int32_t frameWidth) {
     if (panel.resolution == Resolution::Window) {
-        const Placement placed = fitPicture(window, pictureAspect(frameWidth, panel.tvAspect));
+        const Placement placed = placementFor(panel, window, frameWidth);
         return {std::max<uint32_t>(placed.width, 1), std::max<uint32_t>(placed.height, 2)};
     }
     uint32_t height = 448;

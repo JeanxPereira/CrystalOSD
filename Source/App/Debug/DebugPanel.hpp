@@ -10,13 +10,15 @@ namespace app {
 
 enum class Resolution { Native, Window, Double, Quadruple };
 
+enum class Picture { Tv4x3, Square640x448, Wide16x9, Fill };
+
 // What the panel edits; the frame loop reads it and clears the one-shot requests.
 struct PanelState {
     Resolution resolution = Resolution::Native;
     uint32_t samples = 1;
     bool paused = false;
     bool step = false;
-    bool tvAspect = true;
+    Picture picture = Picture::Tv4x3;
     scene::TargetName shown = scene::TargetName::Display;
     int time[3] = {12, 0, 0};
     bool setTime = false;

@@ -19,10 +19,39 @@ int main() {
     PanelState panel;
     panel.resolution = Resolution::Window;
     CHECK((outputFor(panel, {1920, 1080}, 640) == Size{1440, 1080}));
-    panel.tvAspect = false;
+    panel.picture = Picture::Square640x448;
     CHECK((outputFor(panel, {1920, 1080}, 640) == Size{1543, 1080}));
-    panel.tvAspect = true;
+    panel.picture = Picture::Tv4x3;
     CHECK((outputFor(panel, {1920, 1080}, 854) == Size{1920, 1079}));
+    panel.picture = Picture::Wide16x9;
+    CHECK((outputFor(panel, {1920, 1080}, 854) == Size{1920, 1080}));
+    CHECK((placementFor(panel, {1920, 1080}, 854) == Placement{0, 0, 1920, 1080}));
+    CHECK((outputFor(panel, {1000, 1000}, 854) == Size{1000, 562}));
+    panel.picture = Picture::Fill;
+    CHECK((outputFor(panel, {3440, 1440}, 1146) == Size{3440, 1440}));
+    CHECK((placementFor(panel, {2560, 1600}, 768) == Placement{0, 0, 2560, 1600}));
+    CHECK((placementFor(panel, {1000, 1000}, 640) == Placement{0, 125, 1000, 750}));
+    panel.picture = Picture::Tv4x3;
+
+    const auto widthOf = [&](Picture picture, uint32_t w, uint32_t h) {
+        PanelState shown;
+        shown.picture = picture;
+        return frameWidthFor(shown, {w, h});
+    };
+    CHECK(widthOf(Picture::Tv4x3, 3440, 1440) == 640);
+    CHECK(widthOf(Picture::Square640x448, 3440, 1440) == 640);
+    CHECK(widthOf(Picture::Wide16x9, 800, 600) == 854);
+    CHECK(widthOf(Picture::Fill, 1920, 1200) == 768);
+    CHECK(widthOf(Picture::Fill, 2560, 1600) == 768);
+    CHECK(widthOf(Picture::Fill, 1920, 1080) == 854);
+    CHECK(widthOf(Picture::Fill, 3440, 1440) == 1146);
+    CHECK(widthOf(Picture::Fill, 2560, 1080) == 1138);
+    CHECK(widthOf(Picture::Fill, 1280, 896) == 686);
+    CHECK(widthOf(Picture::Fill, 1280, 1024) == 640);
+    CHECK(widthOf(Picture::Fill, 700, 900) == 640);
+    CHECK(widthOf(Picture::Fill, 10000, 100) == 2048);
+    CHECK(widthOf(Picture::Fill, 0, 0) == 640);
+    for (uint32_t w = 300; w < 6000; w += 37) CHECK(widthOf(Picture::Fill, w, 1000) % 2 == 0);
 
     panel.resolution = Resolution::Native;
     CHECK((outputFor(panel, {1920, 1080}, 640) == Size{640, 448}));

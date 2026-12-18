@@ -4,6 +4,7 @@
 #include <set>
 #include <string>
 
+#include "App/Debug/DebugPanel.hpp"
 #include "App/Golden/Golden.hpp"
 #include "App/Golden/Pictures.hpp"
 
@@ -36,12 +37,16 @@ struct Options {
     bool mute = false;
     std::optional<bool> cleanSound;
     std::optional<bool> vectorText;
+    std::optional<Picture> picture;
+    std::optional<Resolution> resolution;
+    std::optional<std::pair<int, int>> window;
     std::filesystem::path audioWav;
     std::filesystem::path logFile;
     std::filesystem::path traceFile;
     std::string golden;
     std::filesystem::path goldenFile;
     std::string goldenOutput = "native";
+    std::string goldenShape = "4:3";
     bool goldenBrowser = false;
     std::filesystem::path goldenPictures;
     GoldenCompare goldenCompare = GoldenCompare::All;

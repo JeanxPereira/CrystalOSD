@@ -110,10 +110,12 @@ std::vector<SoakStep> buildSoakScript(const Options& options, const SoakTargets&
             {34.0, set(Resolution::Native, 2)},
             {36.0, [&] { panel.time[0] = 23; panel.time[1] = 59; panel.time[2] = 50; panel.setTime = true; }},
             {38.0, set(Resolution::Window, 1)},
-            {40.0, [&] { panel.tvAspect = false; }},
+            {40.0, [&] { panel.picture = Picture::Square640x448; }},
             {42.0, resize(1280, 896)},
-            {44.0, [&] { panel.tvAspect = true; }},
+            {44.0, [&] { panel.picture = Picture::Tv4x3; }},
             {46.0, set(Resolution::Double, 4)},
+            {47.0, [&] { panel.picture = Picture::Wide16x9; }},
+            {48.0, [&] { panel.picture = Picture::Fill; }},
             {49.0, [&] { panel.localTime = true; }},
             {51.0, [window] { SDL_MinimizeWindow(window); }},
             {52.0, [window] { SDL_RestoreWindow(window); }},
@@ -121,6 +123,7 @@ std::vector<SoakStep> buildSoakScript(const Options& options, const SoakTargets&
             {55.0, resize(700, 900)},
             {57.0, set(Resolution::Native, 1)},
             {58.0, resize(1280, 896)},
+            {59.0, [&] { panel.picture = Picture::Tv4x3; }},
         };
     }
     std::stable_sort(script.begin(), script.end(), [](const SoakStep& l, const SoakStep& r) { return l.at < r.at; });

@@ -1,6 +1,7 @@
 #include "App/Golden/Pictures.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,10 +25,14 @@ template <class T> bool take(std::ifstream& in, T& value) {
 }
 
 std::optional<PictureTolerance> parseTolerance(const std::string& text) {
+    const size_t comma = text.find(',');
+    if (comma == std::string::npos) return std::nullopt;
     unsigned channel = 0;
-    unsigned long long pixels = 0;
-    char rest = 0;
-    if (std::sscanf(text.c_str(), "%u,%llu%c", &channel, &pixels, &rest) != 2 || channel > 255) return std::nullopt;
+    uint64_t pixels = 0;
+    const char* const end = text.data() + text.size();
+    const auto [channelEnd, channelError] = std::from_chars(text.data(), text.data() + comma, channel);
+    const auto [pixelsEnd, pixelsError] = std::from_chars(text.data() + comma + 1, end, pixels);
+    if (channelError != std::errc{} || pixelsError != std::errc{} || channelEnd != text.data() + comma || pixelsEnd != end || channel > 255) return std::nullopt;
     return PictureTolerance{static_cast<uint8_t>(channel), pixels};
 }
 
@@ -40,6 +45,21 @@ PictureDifference comparePictures(std::span<const uint8_t> want, std::span<const
         difference.worst = std::max(difference.worst, pixel);
         if (pixel > channel) ++difference.over;
     }
+    return difference;
+}
+
+PictureDifference comparePicturesCropped(std::span<const uint8_t> want, uint32_t wantWidth, std::span<const uint8_t> now, uint32_t nowWidth, uint32_t left, uint32_t columns, uint32_t firstRow, uint32_t rowCount, uint8_t channel) {
+    const size_t rows = wantWidth ? want.size() / 4 / wantWidth : 0;
+    if (wantWidth == 0 || now.size() != rows * nowWidth * 4 || want.size() != rows * wantWidth * 4 || columns > wantWidth || size_t(left) + columns > nowWidth || size_t(firstRow) + rowCount > rows) return {255, std::max(want.size(), now.size()) / 4};
+    PictureDifference difference;
+    for (size_t row = firstRow; row < size_t(firstRow) + rowCount; ++row)
+        for (uint32_t column = 0; column < columns; ++column) {
+            const size_t a = (row * wantWidth + column) * 4, b = (row * nowWidth + left + column) * 4;
+            uint32_t pixel = 0;
+            for (size_t c = 0; c < 3; ++c) pixel = std::max(pixel, static_cast<uint32_t>(std::abs(int(want[a + c]) - int(now[b + c]))));
+            difference.worst = std::max(difference.worst, pixel);
+            if (pixel > channel) ++difference.over;
+        }
     return difference;
 }
 

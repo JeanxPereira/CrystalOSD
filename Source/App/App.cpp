@@ -80,7 +80,7 @@ bool App::openWindow() {
         std::fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return false;
     }
-    m_window = SDL_CreateWindow("CrystalOSD", 1280, 896, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | (m_options.isGolden() ? SDL_WINDOW_HIDDEN : 0));
+    m_window = SDL_CreateWindow("CrystalOSD", m_options.window ? m_options.window->first : 1280, m_options.window ? m_options.window->second : 896, SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | (m_options.isGolden() ? SDL_WINDOW_HIDDEN : 0));
     if (!m_window) {
         std::fprintf(stderr, "window: %s\n", SDL_GetError());
         return false;
@@ -192,6 +192,8 @@ void App::restorePanel() {
     if (m_options.mute) m_panel.mute = true;
     if (m_options.cleanSound) m_panel.cleanSound = *m_options.cleanSound;
     if (m_options.vectorText) m_panel.vectorText = *m_options.vectorText;
+    if (m_options.picture) m_panel.picture = *m_options.picture;
+    if (m_options.resolution) m_panel.resolution = *m_options.resolution;
     m_savedPanel = lastingOf(m_panel);
     m_info.sampleCounts = m_device->sampleCounts();
 }

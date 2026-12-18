@@ -24,9 +24,9 @@ int main() {
     CHECK(app::parsePanelConfig("") == defaults);
     CHECK(app::formatPanelConfig(defaults) == "resolution = native\nmsaa = off\nshow = display\npicture = 4:3\nmute = off\nvolume = 1\nsound = console\ntext = console\n");
 
-    const app::PanelConfig chosen{2, 4, 1, false, true, 0.4537f, true, true};
+    const app::PanelConfig chosen{2, 4, 1, 3, true, 0.4537f, true, true};
     CHECK(app::parsePanelConfig(app::formatPanelConfig(chosen)) == chosen);
-    CHECK(app::parsePanelConfig("  msaa=8x \r\n\n# a note\nvolume = 0\n") == (app::PanelConfig{0, 8, 0, true, false, 0.0f, false, false}));
+    CHECK(app::parsePanelConfig("  msaa=8x \r\n\n# a note\nvolume = 0\n") == (app::PanelConfig{0, 8, 0, 0, false, 0.0f, false, false}));
 
     CHECK(rejects("resolution = x3\n"));
     CHECK(rejects("msaa = 16x\n"));
@@ -35,6 +35,13 @@ int main() {
     CHECK(rejects("volume = nan\n"));
     CHECK(rejects("fullscreen = on\n"));
     CHECK(rejects("mute\n"));
+    CHECK(app::parsePanelConfig("picture = 4:3\n").picture == 0);
+    CHECK(app::parsePanelConfig("picture = 640x448\n").picture == 1);
+    CHECK(app::parsePanelConfig("picture = 16:9\n").picture == 2);
+    CHECK(app::parsePanelConfig("picture = fill\n").picture == 3);
+    CHECK(app::formatPanelConfig(app::parsePanelConfig("picture = 16:9\n")).find("picture = 16:9\n") != std::string::npos);
+    CHECK(app::parsePanelConfig("resolution = window\nmsaa = 4x\nshow = work\npicture = 640x448\nmute = on\nvolume = 0.5\n") == (app::PanelConfig{1, 4, 2, 1, true, 0.5f, false, false}));
+    CHECK(rejects("picture = 21:9\n"));
     CHECK(rejects("sound = loud\n"));
     CHECK(app::parsePanelConfig("sound = clean\n").cleanSound);
     CHECK(rejects("text = loud\n"));
